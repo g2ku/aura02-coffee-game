@@ -58,6 +58,7 @@ function setupScene() {
     lights: furn === "design" || upLevel("terrace") > 0, price: Math.min(...Object.values(menuOf()).filter((m) => m.on).map((m) => m.price)), weather: weatherId || "cloud",
     dim: state.screen === "hub",
     theme: themeOf(), decor: state.decor || {},
+    interactive: state.screen === "day", upsell: RUSH.upsellChance, upsellIcon: upsellItem(s).icon,
   });
   if (state.screen === "style") { if (scene.mode !== "style") { scene.clear(); scene.mode = "style"; } scene.idle(6); }
   if (state.screen === "hub") { if (scene.mode !== "hub") { scene.clear(); scene.mode = "hub"; } scene.idle(Math.max(4, Math.min(16, (state.pop || 40) / 8))); scene.configure({ broken: false }); }
@@ -66,6 +67,8 @@ function setupScene() {
 }
 scene.onServe = () => state.screen === "day" && Sound.coin();
 scene.onEnter = () => state.screen === "day" && Sound.bell();
+scene.onSave = (n) => heroAction("save", n);
+scene.onUpsell = (n) => heroAction("upsell", n);
 scene.onCat = () => { haptic(); Sound.tone("meow", [784, 659], { type: "triangle", vol: 0.05, len: 0.18, gap: 0.1 }); };
 
 function changeStat(key, delta) {
@@ -77,6 +80,54 @@ function changeStat(key, delta) {
   const y = window.scrollY;
   go({ customBonuses: b });
   window.scrollTo(0, y);
+}
+
+// ---------- Работа за стойкой: тапы по сцене во время дня ----------
+// Меняем состояние без полного render(), чтобы не сбивать таймер часов.
+function heroAction(kind, n) {
+  const d = state.day;
+  if (state.screen !== "day" || !d) return;
+  const s = shopStats();
+  const plan = DAY_PLANS.find((p) => p.id === d.plan) || DAY_PLANS[0];
+  const t = d.totals, L = state.ledger;
+  let rev, cogs;
+  if (kind === "save") {
+    n = Math.min(t.lost, Math.max(1, Math.round(n * RUSH.saveShare)));
+    if (n <= 0) return;
+    rev = n * s.price * (1 + (plan.priceMod || 0) / 100);
+    cogs = n * s.cupCost;
+    t.served += n; t.lost = Math.max(0, t.lost - n);
+    L.served += n; L.lost = Math.max(0, L.lost - n);
+  } else {
+    const it = upsellItem(s);
+    rev = n * it.price; cogs = n * it.cost;
+    if (it.pastry) { t.pastry += n; L.pastry += n; }
+  }
+  const profit = rev - cogs, tax = rev * CONFIG.taxRate;
+  const h = d.hero || { saved: 0, upsold: 0, profit: 0 };
+  d.hero = { saved: h.saved + (kind === "save" ? n : 0), upsold: h.upsold + (kind === "upsell" ? n : 0), profit: h.profit + profit };
+  t.revenue += rev; t.cogs += cogs;
+  d.profit += profit; d.cashAfter += profit; d.tax += tax;
+  L.revenue += rev; L.cogs += cogs; L.taxAccrued += tax;
+  state.cash += profit; state.taxOwed += tax;
+  const last = state.history[state.history.length - 1];
+  if (last) { last.served = t.served; last.profit = d.profit; }
+  state.bestCups = Math.max(state.bestCups || 0, t.served);
+  state.heroTaps = (state.heroTaps || 0) + 1;
+  kind === "save" ? haptic("medium") : haptic();
+  Sound.coin();
+  save();
+  const box = document.getElementById("heroBox");
+  if (box) box.innerHTML = heroBox(d);
+}
+
+// ---------- Поделиться ----------
+function shareText(text) {
+  const link = `https://t.me/share/url?url=${encodeURIComponent(CONFIG.shareUrl)}&text=${encodeURIComponent(text)}`;
+  haptic();
+  const inTelegram = tg?.platform && tg.platform !== "unknown";
+  try { if (inTelegram && tg.openTelegramLink) return tg.openTelegramLink(link); } catch (_) {}
+  window.open(link, "_blank");
 }
 
 const keepScroll = (patch) => { const y = window.scrollY; go(patch); window.scrollTo(0, y); };
@@ -295,6 +346,16 @@ const actions = {
       effects: [...state.effects, { kind: "capacity", value: -20, daysLeft: 1, source: "dayoff", icon: "🛌", title: "Выходной" }],
       toast: "🛌 Ребята отдыхают по очереди. Завтра работаем медленнее." });
   },
+  "share-day": () => {
+    const d = state.day, t = d.totals;
+    const rec = isRecordDay(d) ? " Это мой рекорд!" : "";
+    shareText(`☕ Моя кофейня Aura02 Coffee, день ${d.dayNum}: ${t.served} чашек, ★ ${d.rating}, ${signMoney(d.profit)} за день.${rec} Сможешь лучше?`);
+  },
+  "share-month": () => {
+    const r = state.report;
+    shareText(`📊 Месяц ${r.month} в моей кофейне Aura02 Coffee: ${signMoney(r.net)}, ☕ ${fmt(r.served)} чашек, ★ ${r.avgRating.toFixed(1)}. Попробуй открыть свою!`);
+  },
+  "share-win": () => shareText(`🏆 Накопил(а) ${money(state.cash)} на вторую кофейню за ${daysWord(state.dayNum)}! Попробуй быстрее.`),
   "day-results": () => { window.scrollTo(0, 0); state.day.profit >= 0 ? Sound.good() : Sound.bad(); go({ screen: "results" }); },
   "after-day": () => { state.queue = afterDayQueue(); proceed(); },
   "event-choice": (el) => applyChoice(currentEvent(), +el.dataset.idx),

@@ -56,8 +56,13 @@ class CafeScene {
     // бариста на картинке успевают ровно столько, сколько продано в этот час
     const base = 1400 / Math.max(1, this.cfg.baristas);
     this.serviceMs = shownServed ? Math.max(120, Math.min(base, spreadMs / shownServed * 0.8)) : base;
-    for (let i = 0; i < shownServed; i++) this.pending.push({ at: now + Math.random() * spreadMs, lost: false, value: revenue ? revenue / shownServed : this.cfg.price });
-    for (let i = 0; i < shownLost; i++) this.pending.push({ at: now + Math.random() * spreadMs, lost: true });
+    const servedGroup = Math.max(1, Math.round(served / Math.max(1, shownServed)));
+    for (let i = 0; i < shownServed; i++) this.pending.push({ at: now + Math.random() * spreadMs, lost: false, group: servedGroup, value: revenue ? revenue / shownServed : this.cfg.price });
+    // один ушедший человечек на сцене = группа реальных гостей, чтобы вместе они давали ровно lost
+    for (let i = 0; i < shownLost; i++) {
+      const group = Math.floor(lost / shownLost) + (i < lost % shownLost ? 1 : 0);
+      this.pending.push({ at: now + Math.random() * spreadMs, lost: true, group });
+    }
     this.pending.sort((a, b) => a.at - b.at);
   }
 
@@ -78,7 +83,26 @@ class CafeScene {
       this.onCat?.();
       return;
     }
-    const g = this.guests.find((g) => Math.abs(g.x - x) < 10 && y > g.y - 34 && y < g.y + 2);
+    const hit = (g, r) => Math.abs(g.x - x) < r && y > g.y - 38 && y < g.y + 6;
+    // работа за стойкой: уговорить уходящего гостя остаться
+    if (this.cfg.interactive) {
+      const lost = this.guests.find((g) => g.lost && g.x < 362 && hit(g, 15));
+      if (lost) {
+        lost.lost = false; lost.state = "enter"; lost.value = this.cfg.price;
+        lost.say = ["Ладно, подожду!", "Ну раз так…", "Уговорили ☕"][(Math.random() * 3) | 0]; lost.sayUntil = this.t + 1500;
+        this.floatText("🙌", lost.x - 4, lost.y - 40, "#8fd18a");
+        this.onSave?.(lost.group || 1);
+        return;
+      }
+      const up = this.guests.find((g) => g.upsell && hit(g, 13));
+      if (up) {
+        up.upsell = false; up.say = "Давайте!"; up.sayUntil = this.t + 1200;
+        this.floatText(this.cfg.upsellIcon || "🥐", up.x - 5, up.y - 40, "#f0c766");
+        this.onUpsell?.(up.group || 1);
+        return;
+      }
+    }
+    const g = this.guests.find((g) => hit(g, 10));
     const lines = ["Вкусно!", "Можно овсяное?", "Wi-Fi есть?", "☕❤️", "Ещё один, пожалуйста", "Отличное место", "Долго...", "Флэт уайт!"];
     if (g) { g.say = lines[(Math.random() * lines.length) | 0]; g.sayUntil = this.t + 1600; }
     else this.floatText("☕", x, y, "#f6ece2");
@@ -87,12 +111,13 @@ class CafeScene {
   // ---------- логика ----------
   queueSlot(i) { return { x: 152 + i * 17, y: 176 }; }
 
-  addGuest(lost, value) {
+  addGuest(lost, value, group = 1) {
     const skins = ["#f1c7a5", "#d9a37c", "#a8714a", "#7a4b2c", "#f5d3b8"];
     const shirts = ["#5b8bd9", "#d96a5b", "#6bb38a", "#c9a24b", "#9a6bd9", "#e0e0e0", "#3c3c46", "#d9739e"];
     const hairs = ["#2a1a10", "#5a3a20", "#c9a06a", "#1a1a1a", "#8a4a2a", "#d9d9d9"];
     this.guests.push({
-      x: 352, y: 176, state: lost ? "peek" : "enter", lost, value,
+      x: 352, y: 176, state: lost ? "peek" : "enter", lost, value, group,
+      upsell: !lost && this.cfg.interactive && Math.random() < (this.cfg.upsell || 0),
       skin: skins[(Math.random() * skins.length) | 0], shirt: shirts[(Math.random() * shirts.length) | 0],
       hair: hairs[(Math.random() * hairs.length) | 0], long: Math.random() < 0.45,
       speed: 85 + Math.random() * 35, phase: Math.random() * 6, timer: 0, cup: false, flip: true,
@@ -103,7 +128,7 @@ class CafeScene {
   update(dt) {
     while (this.pending.length && this.pending[0].at <= this.t) {
       const p = this.pending.shift();
-      this.addGuest(p.lost, p.value);
+      this.addGuest(p.lost, p.value, p.group);
     }
     if (this.idleRate && this.t >= this.nextIdle) {
       if (this.guests.length < 6) this.addGuest(false, this.cfg.price);
@@ -136,7 +161,7 @@ class CafeScene {
         if (first && !g.moving) {
           g.timer += dt;
           if (g.timer > service) {
-            g.cup = true; g.timer = 0;
+            g.cup = true; g.timer = 0; g.upsell = false;
             this.onServe?.();
             this.floatText("+" + Math.round(g.value || this.cfg.price).toLocaleString("ru-RU").replace(/,/g, " "), 130, 120);
             const free = tables.find((t) => !this.guests.some((o) => o.table === t));
@@ -152,7 +177,7 @@ class CafeScene {
       } else if (g.state === "leave") {
         if (move(372, 176)) g.dead = true;
       } else if (g.state === "peek") {
-        if (move(318, 176)) { g.state = "angry"; g.timer = 900; g.say = "😤"; g.sayUntil = this.t + 900; }
+        if (move(318, 176)) { g.state = "angry"; g.timer = this.cfg.interactive ? 1500 : 900; g.say = "😤"; g.sayUntil = this.t + g.timer + 900; }
       } else if (g.state === "angry") {
         g.timer -= dt;
         if (g.timer <= 0) g.state = "leave";
@@ -428,6 +453,12 @@ class CafeScene {
     const c = this.ctx, x = g.x, y = g.y;
     const walk = g.moving ? Math.sin(g.phase * 2) * 3 : 0;
     const sitting = g.state === "sit";
+    // уходящего гостя можно уговорить — красное кольцо под ногами
+    if (g.lost && this.cfg.interactive) {
+      const p = (this.t % 700) / 700;
+      c.strokeStyle = `rgba(239,138,122,${0.9 - p * 0.7})`; c.lineWidth = 1.5;
+      c.beginPath(); c.ellipse(x, y + 1, 7 + p * 6, 2.5 + p * 2, 0, 0, 7); c.stroke();
+    }
     // тень
     c.fillStyle = "rgba(0,0,0,0.25)"; c.beginPath(); c.ellipse(x, y + 1, 7, 2.5, 0, 0, 7); c.fill();
     // ноги
@@ -446,6 +477,16 @@ class CafeScene {
       const cx = g.flip ? x - 9 : x + 6;
       c.fillStyle = "#f6ece2"; c.fillRect(cx, by + 4, 4, 6);
       c.fillStyle = "#3a2619"; c.fillRect(cx, by + 3, 4, 1.5);
+    }
+    // можно допродать — пульсирующий пузырь над головой
+    if (g.upsell && !(g.say && this.t < g.sayUntil)) {
+      const p = 1 + Math.sin(this.t / 160) * 0.08;
+      c.save(); c.translate(x, by - 19); c.scale(p, p);
+      c.fillStyle = "rgba(240,199,102,0.95)"; this.round(-8, -8, 16, 14, 5); c.fill();
+      c.beginPath(); c.moveTo(-2, 6); c.lineTo(0, 9); c.lineTo(2, 6); c.fill();
+      c.font = "9px sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
+      c.fillText(this.cfg.upsellIcon || "🥐", 0, -1);
+      c.restore();
     }
     // реплика
     if (g.say && this.t < g.sayUntil) {

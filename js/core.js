@@ -413,6 +413,16 @@ function defaultMenu() {
 }
 const menuOf = () => state.menu || defaultMenu();
 
+// Что допродаём тапом по гостю: выпечку, если есть витрина, иначе сироп
+const upsellItem = (s = shopStats()) => s.pastry.rate > 0
+  ? { icon: "🥐", price: s.pastry.price, cost: s.pastry.cost * (1 - bonus("economy") / 100), pastry: true }
+  : RUSH.syrup;
+// Рекорд по чашкам среди всех прошлых дней
+function isRecordDay(d) {
+  const prev = state.history.filter((h) => h.day < d.dayNum);
+  return d.dayNum > 2 && prev.length > 0 && d.totals.served > Math.max(...prev.map((h) => h.served));
+}
+
 // Себестоимость одного напитка
 function itemCost(it) {
   const econ = (1 - bonus("economy") / 100) * (1 + upFx("cupCostPct") / 100) * diff().costs;

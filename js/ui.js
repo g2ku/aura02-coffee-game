@@ -181,6 +181,14 @@ function goalsPanel() {
     </div>`;
 }
 
+// Работа за стойкой: итог тапов или подсказка, как играть
+function heroBox(d) {
+  const icon = upsellItem().icon;
+  if (d.hero) return `<div class="hero-box"><span>🙌 Удержал <b>${d.hero.saved}</b></span><span>${icon} Допродал <b>${d.hero.upsold}</b></span><b class="pos">+${money(d.hero.profit)}</b></div>`;
+  if ((state.heroTaps || 0) < RUSH.hintUntil) return `<p class="tap-hint">👆 Тапай по гостям с 😤 у двери — уговоришь остаться. ${icon} над головой — допродай.</p>`;
+  return "";
+}
+
 const decisionWaiting = (d) => d.decision && !d.decision.result && state.dayShown > d.decision.hour;
 
 function decisionPanel(d) {
@@ -609,6 +617,7 @@ const screens = {
         </div>
         <div class="progress"><span style="width:${(shown.length / d.hours.length) * 100}%"></span></div>
         <div class="scene-slot"></div>
+        <div id="heroBox">${heroBox(d)}</div>
         ${decisionPanel(d)}
         ${effectChips(d.effectsToday)}
         <div class="hud two">
@@ -647,6 +656,7 @@ const screens = {
         ${shopHud()}
         <p class="step">Итоги дня ${d.dayNum} · ${WEEKDAYS[d.weekday ?? 0]} · ${d.weather.icon} ${d.weather.name}</p>
         <h2>${d.profit >= 0 ? "🎉" : "😮‍💨"} ${verdict}</h2>
+        ${isRecordDay(d) ? `<p class="record">🏅 Новый рекорд: ${t.served} чашек за день!</p>` : ""}
         <div class="hud two">
           <div><small>Чашек продано</small><b>${t.served}${prev ? ` <span class="${t.served >= prev.served ? "pos" : "neg"}">${t.served >= prev.served ? "▲" : "▼"}${Math.abs(t.served - prev.served)}</span>` : ""}</b></div>
           <div><small>Заработано за день</small><b class="${d.profit >= 0 ? "pos" : "neg"}">${signMoney(d.profit)}</b></div>
@@ -657,6 +667,7 @@ const screens = {
           <div class="kv"><span>Продано выпечки</span><b>${t.pastry}</b></div>
           ${d.top?.length ? `<div class="kv"><span>Хиты дня</span><b class="wrap">${d.top.slice(0, 3).filter((x) => x.n).map((x) => { const it = MENU_ITEMS.find((i) => i.id === x.id); return `${it.icon} ${it.name} ${x.n}`; }).join(" · ")}</b></div>` : ""}
           <div class="kv"><span>Оценка гостей за день</span><b class="gold">${stars(d.rating)} ${d.rating}</b></div>
+          ${d.hero ? `<div class="kv"><span>🙌 Ты за стойкой: удержал ${d.hero.saved}, допродал ${d.hero.upsold}</span><b class="pos">+${money(d.hero.profit)}</b></div>` : ""}
         </div>
         <div class="panel">
           <div class="kv"><span>Выручка</span><b class="pos">+${money(t.revenue)}</b></div>
@@ -669,6 +680,7 @@ const screens = {
           <div class="kv"><span class="muted">🏠 Аренда и зарплаты</span><b class="muted">${monthSoon ? "сегодня" : `через ${daysWord(daysToMonthEnd())}`}</b></div>
         </div>
         ${tips.length ? `<div class="panel"><h3>💡 Советы</h3>${tips.map((x) => `<p class="muted">• ${x}</p>`).join("")}</div>` : ""}
+        <button class="btn ghost small" data-action="share-day">📤 Поделиться днём</button>
       </section>
       ${bar(`<button class="btn primary" data-action="after-day">${monthSoon ? "📊 Итоги месяца" : "Дальше →"}</button>`)}`;
   },
@@ -733,6 +745,7 @@ const screens = {
           <div class="kv"><span>В копилке на налог</span><b>${money(r.reserveEnd)}</b></div>
           ${r.note ? `<p class="note bad">${r.note}</p>` : ""}
         </div>
+        <button class="btn ghost small" data-action="share-month">📤 Поделиться итогами месяца</button>
       </section>
       ${bar(`<button class="btn primary" data-action="proceed">Дальше →</button>`)}`;
   },
@@ -981,6 +994,7 @@ const screens = {
         </div>
         <p class="muted">Теперь на главном экране можно открывать филиалы и собрать сеть.</p>
         <button class="btn primary" data-action="to-hub">Продолжить играть</button>
+        <button class="btn ghost" data-action="share-win">📤 Похвастаться</button>
         <button class="btn ghost" data-action="reset">Новая игра</button>
       </section>`;
   },
