@@ -19,6 +19,7 @@ const unlockLevel = (type, id) => UNLOCK_AT[`${type}:${id}`] || 1;
 
 // Открыто, если хватает уровня — или оно уже у игрока (куплено/включено): ничего не отнимаем
 function isUnlocked(type, id) {
+  if (type === "drink") { const ev = drinkEvent(id); if (ev) return eventActive(ev); } // сезонный напиток — только во время события
   if (curLevel() >= unlockLevel(type, id)) return true;
   switch (type) {
     case "drink": return !!state.menu?.[id]?.on;
@@ -29,7 +30,7 @@ function isUnlocked(type, id) {
   }
   return false;
 }
-const lockText = (type, id) => `откроется на ${unlockLevel(type, id)} уровне`;
+const lockText = (type, id) => (type === "drink" && drinkEvent(id) ? `только во время события «${eventById(drinkEvent(id))?.name}»` : `откроется на ${unlockLevel(type, id)} уровне`);
 
 // Карточка открытия: как показать u из LEVELS[i].unlock
 function unlockCard(u) {
@@ -75,6 +76,7 @@ function addXp(n, opt = {}) {
   if (!state.xpVer || !(n > 0)) return;
   n *= 1 + regFx("xpPct") / 100; // бонус дружбы с постоянными гостями
   state.xp = (state.xp || 0) + n;
+  if (!opt.noQuest) questEvent("xp", n, { nosave: true });
   let up = 0;
   while (curLevel() < MAX_LEVEL && state.xp >= LEVELS[curLevel()].xp) { levelUpOne(); up++; }
   if (opt.float && Math.round(n) >= 1) { popText(`+${Math.round(n)} XP`, "xp"); Sound.xp(); }
@@ -92,6 +94,7 @@ function catchUpDayXp() {
   let cups = 0;
   for (let i = from; i < to; i++) cups += d.hours[i].served;
   d.xpHour = to;
+  questEvent("cups", cups, { nosave: true });
   const gain = cups * XP.cup;
   d.xp = { ...(d.xp || {}), cups: (d.xp?.cups || 0) + gain };
   addXp(gain, { float: true });
@@ -108,6 +111,7 @@ function finishDayXp() {
   const net = branchList().length * BRANCH.xpDay; // за каждую работающую точку сети
   d.xp = { ...(d.xp || {}), day: XP.day, rating: rb, record: rec, net };
   addXp(XP.day + rb + rec + net);
+  questDayEnd(d);
 }
 const dayXpTotal = (d) => d.xp ? Object.values(d.xp).reduce((a, b) => a + b, 0) : 0;
 

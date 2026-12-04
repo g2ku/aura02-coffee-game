@@ -17,8 +17,10 @@ const RegFx = { open: false, el: null, id: "", opts: [], res: null };
 const regById = (id) => REGULARS.find((r) => r.id === id);
 const regOf = (id) => ({ fr: 0, m: 0, n: 0, last: -1, ...(state.regs?.[id] || {}) });
 function regSet(id, patch) { state.regs = { ...(state.regs || {}), [id]: { ...regOf(id), ...patch } }; }
-const regFriends = () => REGULARS.filter((r) => (state.regs?.[r.id]?.fr || 0) >= GUESTS.friendMax);
-const regMet = () => REGULARS.filter((r) => (state.regs?.[r.id]?.n || 0) > 0);
+// В счёт альбома (6/12/24) идут только обычные гости; событийные (ev) — отдельный раздел «праздничных»
+const regMain = () => REGULARS.filter((r) => !r.ev);
+const regFriends = () => regMain().filter((r) => (state.regs?.[r.id]?.fr || 0) >= GUESTS.friendMax);
+const regMet = () => regMain().filter((r) => (state.regs?.[r.id]?.n || 0) > 0);
 const albumOpen = () => isUnlocked("feature", "album");
 const firstName = (r) => r.short || r.name.split(" ")[0];
 const heartRow = (n) => "❤️".repeat(n) + "🤍".repeat(Math.max(0, GUESTS.friendMax - n));
@@ -46,6 +48,7 @@ function regCondOk(r, ctx) {
       case "decor": if (!state.decor?.[v]) return false; break;
       case "weekday": if (isWeekend(ctx.dayNum)) return false; break;
       case "weekend": if (!isWeekend(ctx.dayNum)) return false; break;
+      case "event": if (!eventActive(v)) return false; break; // событийный гость — только пока идёт событие
       case "loc": case "dist": if (curDistId() !== v) return false; break; // живёт в районе: приходит только на точку этого района
       case "points": if (pointCount() < v) return false; break;
       default: return false; // условие из будущих этапов (район, событие) — пока закрыто
@@ -67,18 +70,31 @@ function regHintText(r) {
 // Вызывается из startDay. Не чаще одного гостя в день; чем дольше никого не было, тем выше шанс.
 function rollRegularVisit(dayNum, weather) {
   if (!state.xpVer || !albumOpen() || dayNum < 3) return null;
+  // Награда недельного трека: легендарный гость придёт в первый же день, даже если его условия не выполнены
+  const gid = state.regGuaranteed;
+  if (gid) {
+    state.regGuaranteed = "";
+    if (regById(gid) && regOf(gid).fr < GUESTS.friendMax) { state.regLast = dayNum; return { id: gid, hour: randInt(GUESTS.hours[0], GUESTS.hours[1]), st: "pending" }; }
+  }
   const metAny = regMet().length > 0;
   const gap = dayNum - (state.regLast || 0) - 1;
-  const chance = metAny ? clamp(GUESTS.chance + GUESTS.pity * gap, 0, 1) : 1; // самый первый гость — обязательно
-  if (Math.random() >= chance) return null;
   const ctx = regCtx(dayNum, weather);
   const ok = REGULARS.filter((r) => regOf(r.id).fr < GUESTS.friendMax && regEligible(r, ctx));
-  if (!ok.length) return null;
-  const known = ok.filter((r) => regOf(r.id).n > 0 && regOf(r.id).last < dayNum);
-  const fresh = ok.filter((r) => regOf(r.id).n === 0);
+  const evOk = ok.filter((r) => r.ev); // праздничный гость ждёт своей встречи — зовём его чаще
+  const chance = metAny ? clamp(GUESTS.chance + GUESTS.pity * gap, evOk.length ? 0.9 : 0, 1) : 1; // самый первый гость — обязательно
+  if (Math.random() >= chance || !ok.length) return null;
+  if (evOk.length && Math.random() < 0.6) {
+    const pick = evOk[randInt(0, evOk.length - 1)];
+    state.regLast = dayNum;
+    return { id: pick.id, hour: randInt(GUESTS.hours[0], GUESTS.hours[1]), st: "pending" };
+  }
+  const base = ok.filter((r) => !r.ev);
+  if (!base.length) return null;
+  const known = base.filter((r) => regOf(r.id).n > 0 && regOf(r.id).last < dayNum);
+  const fresh = base.filter((r) => regOf(r.id).n === 0);
   let pick;
   if (known.length && (!fresh.length || Math.random() < GUESTS.returnChance)) pick = pickWeighted(known, (r) => 1 + regOf(r.id).fr * 2);
-  else pick = pickWeighted(fresh.length ? fresh : ok, (r) => GUESTS.rarity[r.rarity].weight);
+  else pick = pickWeighted(fresh.length ? fresh : base, (r) => GUESTS.rarity[r.rarity].weight);
   state.regLast = dayNum;
   return { id: pick.id, hour: randInt(GUESTS.hours[0], GUESTS.hours[1]), st: "pending" };
 }
@@ -129,12 +145,15 @@ function regCorrect(id) {
     state.ledger = { ...state.ledger, eventIncome: (state.ledger.eventIncome || 0) + cash };
   }
   addXp(xp, { float: true, nosave: true });
+  questEvent("regRight", 1, { nosave: true });
+  if (x.n === 0) questEvent("regMeet", 1, { nosave: true });
+  if (maxed) questEvent("regFriend", 1, { nosave: true });
   return { id, ok: true, fr, maxed, xp, cash };
 }
 function regWrong(id) {
   const x = regOf(id);
   regSet(id, { m: x.m + 1, n: x.n + 1, last: state.dayNum });
-  if (x.n === 0) addXp(XP.regMeet, { float: true, nosave: true });
+  if (x.n === 0) { addXp(XP.regMeet, { float: true, nosave: true }); questEvent("regMeet", 1, { nosave: true }); }
   return { id, ok: false, fr: x.fr, maxed: false };
 }
 
@@ -260,10 +279,11 @@ function albumClaim(n) {
   if (!w || (state.albumClaimed || []).includes(n) || regFriends().length < n) return;
   Sound.levelUp(); notify("success");
   addXp(w.xp, { nosave: true });
+  addBeans(w.beans || 0);
   keepScroll({
     cash: state.cash + w.cash, albumClaimed: [...(state.albumClaimed || []), n],
     ledger: { ...state.ledger, eventIncome: (state.ledger.eventIncome || 0) + w.cash },
-    toast: `${w.icon} «${w.name}»: ${money(w.cash)}, ${w.desc}.`,
+    toast: `${w.icon} «${w.name}»: ${money(w.cash)}, ${w.desc}${w.beans ? `, +${beanText(w.beans)}` : ""}.`,
   });
 }
 
@@ -301,10 +321,11 @@ function albumDetail(r) {
 }
 
 function albumScreen() {
-  const total = REGULARS.length, friends = regFriends().length, met = regMet().length;
+  const main = regMain(), evs = REGULARS.filter((r) => r.ev);
+  const total = main.length, friends = regFriends().length, met = regMet().length;
   const sel = REGULARS.find((r) => r.id === state.albumSel);
   const claimed = state.albumClaimed || [];
-  const active = regFriends();
+  const active = REGULARS.filter((r) => regOf(r.id).fr >= GUESTS.friendMax);
   return `
     <section class="screen">
       <p class="step">Альбом гостей</p>
@@ -320,12 +341,15 @@ function albumScreen() {
           const got = claimed.includes(w.n), can = !got && friends >= w.n;
           return `<div class="alb-reward ${got ? "got" : can ? "can" : ""}">
             <span class="ico">${w.icon}</span>
-            <div><b>${esc(w.name)}</b><small>${w.n} друзей · ${money(w.cash)} · +${w.xp} XP · ${esc(w.desc)}</small></div>
+            <div><b>${esc(w.name)}</b><small>${w.n} друзей · ${money(w.cash)} · +${w.xp} XP${w.beans ? ` · +${w.beans} ${BEANS.icon}` : ""} · ${esc(w.desc)}</small></div>
             ${got ? `<span class="pos">✓</span>` : can ? `<button class="btn small primary" data-action="album-claim" data-n="${w.n}">Забрать</button>` : `<span class="muted">${Math.min(friends, w.n)}/${w.n}</span>`}
           </div>`; }).join("")}
       </div>
       <p class="muted">Приходят в обычные дни: над гостем на сцене появляется ⭐ — тапни и угадай, что он обычно берёт. Три верных ответа — дружба и бонус навсегда. Закрытые гости приходят при условии — смотри подсказки под силуэтами.</p>
-      <div class="alb-grid">${REGULARS.map(albumCard).join("")}</div>
+      <div class="alb-grid" data-frame="${esc(state.frame || "")}">${main.map(albumCard).join("")}</div>
+      ${evs.length ? `<div class="panel"><div class="kv"><h3>🎉 Праздничные гости</h3><span class="muted">${evs.filter((r) => regOf(r.id).fr >= GUESTS.friendMax).length} / ${evs.length}</span></div>
+        <p class="muted">Заходят только во время своего события — смотри «Задания». Не входят в счёт наград альбома, но их бонус остаётся навсегда.</p></div>
+        <div class="alb-grid" data-frame="${esc(state.frame || "")}">${evs.map(albumCard).join("")}</div>` : ""}
       ${sel ? albumDetail(sel) : ""}
       <div class="panel">
         <h3>✨ Бонусы друзей</h3>

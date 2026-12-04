@@ -12,6 +12,7 @@ function render() {
   app.classList.toggle("no-anim", state.screen === lastScreen && state.screen !== "story");
   lastScreen = state.screen;
   if (state.screen === "day") preparePeak();
+  if (state.screen === "hub") questTick();
   app.innerHTML = (screens[state.screen] || screens.intro)();
   if (state.screen === "name") {
     document.getElementById("nameInput").addEventListener("keydown", (e) => e.key === "Enter" && actions["confirm-name"]());
@@ -42,7 +43,7 @@ function render() {
 }
 
 // ---------- Системная кнопка «Назад» в Telegram ----------
-const BACK_SELECTOR = '.bar [data-action="to-hub"], .bar [data-action="open-finance"], .bar [data-action="setup-back"], .bar [data-action="back-choose"], .bar [data-action="summary-back"], .bar [data-action="open-network"]';
+const BACK_SELECTOR = '.bar [data-action="to-hub"], .bar [data-action="open-quests"], .bar [data-action="open-finance"], .bar [data-action="setup-back"], .bar [data-action="back-choose"], .bar [data-action="summary-back"], .bar [data-action="open-network"]';
 const tgBack = tg?.BackButton && tg.isVersionAtLeast?.("6.1") ? tg.BackButton : null;
 tgBack?.onClick(() => app.querySelector(BACK_SELECTOR)?.click());
 function updateBackButton() {
@@ -64,7 +65,8 @@ function setupScene() {
     plants: furn === "design" ? 2 : furn === "cozy" ? 1 : 0 + (upLevel("terrace") ? 1 : 0),
     lights: furn === "design" || upLevel("terrace") > 0, price: Math.min(...Object.values(menuOf()).filter((m) => m.on).map((m) => m.price)), weather: weatherId || "cloud",
     dim: state.screen === "hub",
-    theme: ptTheme(), decor: atMain() ? state.decor || {} : {},
+    theme: ptTheme(), decor: atMain() ? { ...(state.decor || {}), ...cosmDecor() } : {},
+    event: activeEvent()?.deco || "",
     interactive: state.screen === "day", upsell: RUSH.upsellChance, upsellIcon: upsellItem(s).icon,
   });
   if (state.screen === "style") { if (scene.mode !== "style") { scene.clear(); scene.mode = "style"; } scene.idle(6); }
@@ -107,11 +109,14 @@ function heroAction(kind, n) {
     cogs = n * s.cupCost;
     t.served += n; t.lost = Math.max(0, t.lost - n);
     L.served += n; L.lost = Math.max(0, L.lost - n);
+    questEvent("saved", n, { nosave: true }); questEvent("cups", n, { nosave: true });
   } else {
     const it = upsellItem(s);
     rev = n * it.price; cogs = n * it.cost;
     if (it.pastry) { t.pastry += n; L.pastry += n; }
+    questEvent("upsold", n, { nosave: true });
   }
+  questEvent("taps", 1, { nosave: true });
   const profit = rev - cogs, tax = rev * CONFIG.taxRate;
   const h = d.hero || { saved: 0, upsold: 0, profit: 0 };
   d.hero = { saved: h.saved + (kind === "save" ? n : 0), upsold: h.upsold + (kind === "upsell" ? n : 0), profit: h.profit + profit };
@@ -236,6 +241,7 @@ const actions = {
     const price = u.levels[lvl];
     if (price > state.cash || upgradeBlocked(u) || !isUnlocked("upgrade", u.id)) return;
     notify("success");
+    questEvent("upgrade", 1, { nosave: true });
     keepScroll({
       cash: state.cash - price,
       upgrades: { ...state.upgrades, [u.id]: lvl + 1 },
@@ -293,7 +299,7 @@ const actions = {
     const box = document.getElementById("importBox");
     try {
       state = importCode(box.value);
-      migrateXp();
+      migrateXp(); migrateNet(); migrateQuests();
       save(); notify("success"); Sound.good();
       window.scrollTo(0, 0);
       go({ toast: `✅ Прогресс загружен: день ${state.dayNum}, ${money(state.cash)}.` });
@@ -308,6 +314,7 @@ const actions = {
     const p = state.dailyPending;
     if (!p) return;
     notify("success"); Sound.good();
+    questEvent("daily", 1, { nosave: true });
     keepScroll({ cash: state.cash + p.reward, dailyPending: null, ledger: { ...state.ledger, eventIncome: state.ledger.eventIncome + p.reward },
       toast: `🎁 +${money(p.reward)} за вход. Серия: ${daysWord(p.streak)}.` });
   },
@@ -393,18 +400,20 @@ app.addEventListener("click", (e) => {
   actions[name](el);
 });
 
-Object.assign(screens, netScreens);
-Object.assign(actions, netActions);
+Object.assign(screens, netScreens, questScreens);
+Object.assign(actions, netActions, questActions);
 
 Sound.on = state.sound !== false;
 migrateXp();
 migrateNet();
+migrateQuests();
 netCheck(); // офлайн-выручка филиалов (до checkDaily: он сохраняет и сдвигает время последнего входа)
 checkDaily();
+questSync(); // задания дня, неделя и сезонное событие (по реальной дате)
 render();
 cloudLoad();
 // Вернулся в игру из фона — филиалы могли накопить выручку
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) { if (state.screen === "hub") save(); return; }
-  if (state.screen === "hub") { netCheck(); render(); }
+  if (state.screen === "hub") { netCheck(); checkDaily(); render(); }
 });

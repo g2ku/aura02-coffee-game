@@ -14,7 +14,7 @@ class CafeScene {
     this.drops = [];
     this.pending = [];      // запланированные появления гостей
     this.cfg = { baristas: 1, machines: 1, pastry: false, plants: 0, weather: "cloud", price: 1200, broken: false, lights: false, terrace: false,
-      theme: { wall: ["#3a2619", "#4a3122"], floor: "#6b4630", brick: 0.03 }, decor: {} };
+      theme: { wall: ["#3a2619", "#4a3122"], floor: "#6b4630", brick: 0.03 }, decor: {}, event: "" };
     this.cat = { x: 178, y: 150, blink: 0, say: "", sayUntil: 0 };
     this.tables = [{ x: 212, y: 196 }, { x: 262, y: 196 }, { x: 300, y: 158 }];
     this.t = 0;
@@ -245,6 +245,8 @@ class CafeScene {
     // окно
     this.drawWindow(166, 34, 110, 90);
     this.drawDecor();
+    this.drawCosm();
+    this.drawSeason(false);
 
     // гирлянда
     if (cfg.lights) {
@@ -299,6 +301,7 @@ class CafeScene {
 
     // столики (передние)
     this.table(212, 196); this.table(262, 196);
+    this.drawSeason(true);
 
     // поломка
     if (cfg.broken) {
@@ -389,6 +392,148 @@ class CafeScene {
       c.fillStyle = "#d96a5b"; c.beginPath(); c.ellipse(0, 0, 2.5, 0.8, 0, 0, 7); c.fill();
       c.restore();
       if (Math.floor(this.t / 900) % 2) { c.fillStyle = "rgba(246,236,226,0.6)"; c.font = "8px serif"; c.fillText("♪", 300 + Math.sin(this.t / 300) * 3, 108 - (this.t / 40) % 14); }
+    }
+  }
+
+  // ---------- Декор за зёрна и за недельный трек (этап 5) ----------
+  drawCosm() {
+    const c = this.ctx, d = this.cfg.decor, t = this.t;
+    if (d.wk_lanterns) { // бумажные фонарики под потолком
+      c.strokeStyle = "rgba(255,255,255,0.3)"; c.lineWidth = 1; c.beginPath(); c.moveTo(176, 2); c.quadraticCurveTo(240, 12, 304, 2); c.stroke();
+      for (let i = 0; i < 5; i++) {
+        const x = 186 + i * 25, y = 5 + Math.sin(i / 4 * Math.PI) * 4 + 4, glow = 0.75 + Math.sin(t / 500 + i) * 0.2;
+        c.fillStyle = i % 2 ? `rgba(240,110,90,${glow})` : `rgba(240,199,102,${glow})`;
+        c.beginPath(); c.ellipse(x, y + 7, 5, 7, 0, 0, 7); c.fill();
+        c.fillStyle = "rgba(60,30,10,0.6)"; c.fillRect(x - 3, y, 6, 1.5); c.fillRect(x - 3, y + 12.5, 6, 1.5);
+      }
+    }
+    if (d.lamp) { // витражная лампа над входом
+      c.strokeStyle = "rgba(255,255,255,0.35)"; c.lineWidth = 1; c.beginPath(); c.moveTo(150, 0); c.lineTo(150, 22); c.stroke();
+      const g = c.createRadialGradient(150, 30, 2, 150, 30, 26); g.addColorStop(0, "rgba(255,200,120,0.35)"); g.addColorStop(1, "rgba(255,200,120,0)");
+      c.fillStyle = g; c.fillRect(120, 6, 60, 50);
+      const cols = ["#d96a5b", "#f0c766", "#5b8bd9", "#6bb38a"];
+      for (let i = 0; i < 4; i++) { c.fillStyle = cols[i]; c.beginPath(); c.moveTo(150, 22); c.lineTo(141 + i * 6, 38); c.lineTo(147 + i * 6, 38); c.closePath(); c.fill(); }
+      c.fillStyle = "rgba(255,240,200,0.9)"; c.beginPath(); c.arc(150, 37, 2.2, 0, 7); c.fill();
+    }
+    if (d.wk_clock) { // часы с кукушкой
+      c.fillStyle = "#6b4630"; this.round(141, 41, 18, 22, 3); c.fill();
+      c.fillStyle = "#f6ece2"; c.beginPath(); c.arc(150, 55, 6, 0, 7); c.fill();
+      const a = t / 6000; c.strokeStyle = "#2a1b12"; c.lineWidth = 1;
+      c.beginPath(); c.moveTo(150, 55); c.lineTo(150 + Math.cos(a) * 4.5, 55 + Math.sin(a) * 4.5); c.moveTo(150, 55); c.lineTo(150 + Math.cos(a / 12) * 3, 55 + Math.sin(a / 12) * 3); c.stroke();
+      c.fillStyle = "#3a2619"; c.beginPath(); c.moveTo(141, 41); c.lineTo(150, 34); c.lineTo(159, 41); c.closePath(); c.fill();
+    }
+    if (d.dombra) { // домбра над дверью
+      c.save(); c.translate(332, 38); c.rotate(-0.28);
+      c.fillStyle = "#7a4a22"; c.fillRect(-1.6, -26, 3.2, 28);
+      c.fillStyle = "#b9783c"; c.beginPath(); c.ellipse(0, 10, 9, 13, 0, 0, 7); c.fill();
+      c.fillStyle = "#3a2619"; c.beginPath(); c.arc(0, 10, 3, 0, 7); c.fill();
+      c.strokeStyle = "rgba(246,236,226,0.8)"; c.lineWidth = 0.6; c.beginPath(); c.moveTo(-0.5, -24); c.lineTo(-1.5, 20); c.moveTo(0.7, -24); c.lineTo(1.5, 20); c.stroke();
+      c.restore();
+    }
+    if (d.wk_trophy) { // кубок на стойке
+      c.fillStyle = "#f0c766"; c.beginPath(); c.moveTo(142, 98); c.lineTo(154, 98); c.lineTo(152, 107); c.lineTo(144, 107); c.closePath(); c.fill();
+      c.fillRect(147, 106, 2, 4); c.fillStyle = "#b98d3a"; c.fillRect(143, 110, 10, 4);
+      c.strokeStyle = "#f0c766"; c.lineWidth = 1; c.beginPath(); c.arc(141, 101, 2.5, -1.5, 1.5, true); c.arc(155, 101, 2.5, 1.6, 4.6, true); c.stroke();
+      c.fillStyle = `rgba(255,255,255,${0.4 + Math.sin(t / 400) * 0.3})`; c.fillRect(145, 100, 1.5, 4);
+    }
+    if (d.monstera) { // большая монстера в левом нижнем углу
+      const x = 22, y = 216;
+      c.fillStyle = "#6b4630"; c.fillRect(x - 9, y - 16, 18, 16); c.fillStyle = "#4a3122"; c.fillRect(x - 10, y - 18, 20, 4);
+      for (let i = 0; i < 7; i++) {
+        const a = -Math.PI / 2 + (i - 3) * 0.42 + Math.sin(t / 1300 + i) * 0.03, len = 30 + (i % 3) * 6;
+        const ex = x + Math.cos(a) * len, ey = y - 18 + Math.sin(a) * len;
+        c.strokeStyle = "#2f6b3a"; c.lineWidth = 2; c.beginPath(); c.moveTo(x, y - 18); c.lineTo(ex, ey); c.stroke();
+        c.fillStyle = i % 2 ? "#3d8a4a" : "#2f7a3e"; c.beginPath(); c.ellipse(ex, ey, 9, 6, a + Math.PI / 2, 0, 7); c.fill();
+      }
+    }
+  }
+
+  // ---------- Сезонное оформление (events) ----------
+  // front = false: фон и пол (за гостями), front = true: частицы поверх сцены
+  drawSeason(front) {
+    const ev = this.cfg.event;
+    if (!ev) return;
+    const c = this.ctx, t = this.t, W = this.W, H = this.H;
+    const swag = (cols, sag, y0, bulb) => { // провисающая нить с лампочками/флажками
+      const segs = 6, sw = W / segs;
+      c.strokeStyle = "rgba(255,255,255,0.28)"; c.lineWidth = 1; c.beginPath(); c.moveTo(0, y0);
+      for (let k = 0; k < segs; k++) c.quadraticCurveTo(k * sw + sw / 2, y0 + 2 * sag, (k + 1) * sw, y0);
+      c.stroke();
+      for (let k = 0; k < segs; k++) for (let j = 1; j < 7; j++) {
+        const s = j / 7, x = k * sw + sw * s, y = y0 + 4 * sag * s * (1 - s), col = cols[(k * 7 + j) % cols.length];
+        bulb(x, y, col, k * 7 + j);
+      }
+    };
+    const pumpkin = (x, y, s) => {
+      c.fillStyle = "#e8742a"; c.beginPath(); c.ellipse(x, y, 9 * s, 7.5 * s, 0, 0, 7); c.fill();
+      c.fillStyle = "#c95a18"; c.beginPath(); c.ellipse(x - 4 * s, y, 4 * s, 7.2 * s, 0, 0, 7); c.fill(); c.beginPath(); c.ellipse(x + 4 * s, y, 4 * s, 7.2 * s, 0, 0, 7); c.fill();
+      c.fillStyle = "#3a6a2a"; c.fillRect(x - 1 * s, y - 10 * s, 2.4 * s, 4 * s);
+      c.fillStyle = `rgba(255,220,100,${0.85 + Math.sin(t / 250 + x) * 0.1})`;
+      c.beginPath(); c.moveTo(x - 5 * s, y - 2 * s); c.lineTo(x - 2 * s, y - 2 * s); c.lineTo(x - 3.5 * s, y - 5 * s); c.closePath(); c.fill();
+      c.beginPath(); c.moveTo(x + 5 * s, y - 2 * s); c.lineTo(x + 2 * s, y - 2 * s); c.lineTo(x + 3.5 * s, y - 5 * s); c.closePath(); c.fill();
+      c.beginPath(); c.moveTo(x - 5 * s, y + 2 * s); c.lineTo(x + 5 * s, y + 2 * s); c.lineTo(x + 3 * s, y + 5 * s); c.lineTo(x - 3 * s, y + 5 * s); c.closePath(); c.fill();
+    };
+    const vase = (x, y, col) => {
+      c.fillStyle = "rgba(180,220,255,0.55)"; c.fillRect(x - 2.5, y - 4, 5, 6);
+      c.strokeStyle = "#4f8f4a"; c.lineWidth = 1; c.beginPath(); c.moveTo(x, y - 4); c.lineTo(x - 3, y - 10); c.moveTo(x, y - 4); c.lineTo(x + 3, y - 10); c.moveTo(x, y - 4); c.lineTo(x, y - 12); c.stroke();
+      c.fillStyle = col; for (const [dx, dy] of [[-3, -10], [3, -10], [0, -12]]) { c.beginPath(); c.arc(x + dx, y + dy, 2.4, 0, 7); c.fill(); }
+    };
+    if (!front) {
+      if (ev === "newyear") {
+        swag(["#e5484d", "#f0c766", "#4ec0ff", "#6bd16b"], 7, 4, (x, y, col, i) => {
+          c.globalAlpha = 0.65 + Math.sin(t / 260 + i) * 0.3; c.fillStyle = col;
+          c.beginPath(); c.arc(x, y + 3, 2.3, 0, 7); c.fill(); c.globalAlpha = 1;
+        });
+        // ёлка у двери
+        const x = 334, y = 214;
+        c.fillStyle = "#5a3a26"; c.fillRect(x - 2.5, y - 8, 5, 8);
+        for (let i = 0; i < 3; i++) { c.fillStyle = i % 2 ? "#2f7a3e" : "#27693a"; c.beginPath(); c.moveTo(x, y - 52 + i * 12); c.lineTo(x - 12 - i * 5, y - 12 - (2 - i) * 4 + 2); c.lineTo(x + 12 + i * 5, y - 12 - (2 - i) * 4 + 2); c.closePath(); c.fill(); }
+        for (let i = 0; i < 7; i++) { c.fillStyle = ["#e5484d", "#f0c766", "#4ec0ff"][i % 3]; c.globalAlpha = 0.6 + Math.sin(t / 300 + i) * 0.35; c.beginPath(); c.arc(x + ((i * 17) % 21) - 10, y - 18 - ((i * 11) % 28), 1.7, 0, 7); c.fill(); }
+        c.globalAlpha = 1; c.fillStyle = "#f0c766"; c.beginPath(); c.arc(x, y - 54, 2.8, 0, 7); c.fill();
+      } else if (ev === "naurys") {
+        swag(["#3aa7e0", "#f5f1e4", "#3da55d", "#f0c766"], 6, 3, (x, y, col) => {
+          c.fillStyle = col; c.beginPath(); c.moveTo(x - 4, y); c.lineTo(x + 4, y); c.lineTo(x, y + 9); c.closePath(); c.fill();
+        });
+        for (const [x, y] of [[232, 154], [126, 168], [330, 176]]) { // тюльпаны в горшках
+          c.fillStyle = "#6b4630"; c.fillRect(x - 3, y, 6, 5);
+          c.strokeStyle = "#3d8a4a"; c.lineWidth = 1; c.beginPath(); c.moveTo(x - 2, y); c.lineTo(x - 3, y - 7); c.moveTo(x, y); c.lineTo(x, y - 9); c.moveTo(x + 2, y); c.lineTo(x + 3, y - 7); c.stroke();
+          c.fillStyle = "#e5484d"; c.beginPath(); c.arc(x - 3, y - 8, 2, 0, 7); c.fill(); c.fillStyle = "#f0c766"; c.beginPath(); c.arc(x, y - 10, 2, 0, 7); c.fill(); c.fillStyle = "#e5484d"; c.beginPath(); c.arc(x + 3, y - 8, 2, 0, 7); c.fill();
+        }
+      } else if (ev === "mar8") {
+        swag(["#f08ab4", "#f6c7d8", "#f0c766", "#e15a8a"], 6, 3, (x, y, col, i) => {
+          c.fillStyle = col; c.font = "7px serif"; c.fillText("♥", x - 3, y + 6 + Math.sin(t / 400 + i) * 0.6);
+        });
+        for (const tb of this.tables) vase(tb.x + 7, tb.y - 6, "#f08ab4");
+        vase(126, 114, "#e15a8a");
+      } else if (ev === "halloween") {
+        swag(["#e8742a", "#8a4fc9", "#e8742a", "#4a3a5a"], 6, 3, (x, y, col, i) => {
+          c.globalAlpha = 0.7 + Math.sin(t / 300 + i) * 0.25; c.fillStyle = col; c.beginPath(); c.arc(x, y + 3, 2.4, 0, 7); c.fill(); c.globalAlpha = 1;
+        });
+        c.strokeStyle = "rgba(255,255,255,0.35)"; c.lineWidth = 0.8; // паутина в углах
+        for (const sx of [0, W]) { const k = sx ? -1 : 1; for (let r = 10; r <= 34; r += 8) { c.beginPath(); c.arc(sx, 0, r, k > 0 ? 0 : Math.PI / 2, k > 0 ? Math.PI / 2 : Math.PI); c.stroke(); } for (let a = 0; a <= 3; a++) { const an = a * Math.PI / 6; c.beginPath(); c.moveTo(sx, 0); c.lineTo(sx + k * Math.cos(an) * 36, Math.sin(an) * 36); c.stroke(); } }
+        pumpkin(118, 111, 0.9); pumpkin(335, 214, 1.15);
+      }
+    } else {
+      if (ev === "newyear") { // снег по всей сцене
+        for (let i = 0; i < 48; i++) {
+          const sp = 14 + (i * 7) % 20, x = (((i * 47.3 + Math.sin(t / 1100 + i) * 9) % W) + W) % W, y = ((t / 1000 * sp + i * 29) % (H + 10)) - 5;
+          c.fillStyle = `rgba(255,255,255,${0.55 + (i % 4) * 0.1})`; c.beginPath(); c.arc(x, y, 0.9 + (i % 3) * 0.45, 0, 7); c.fill();
+        }
+      } else if (ev === "mar8") { // всплывающие сердечки
+        c.font = "9px serif";
+        for (let i = 0; i < 7; i++) { const k = ((t / 5200 + i / 7) % 1), x = 20 + (i * 53) % 320 + Math.sin(t / 700 + i) * 6; c.globalAlpha = Math.sin(k * Math.PI) * 0.85; c.fillStyle = i % 2 ? "#f08ab4" : "#e15a8a"; c.fillText("♥", x, 200 - k * 150); }
+        c.globalAlpha = 1;
+      } else if (ev === "halloween") { // летучие мыши
+        for (let i = 0; i < 3; i++) {
+          const k = ((t / (9000 + i * 2500) + i * 0.37) % 1), x = -20 + k * (W + 40), y = 30 + i * 22 + Math.sin(k * 12 + i) * 10, fl = Math.sin(t / 90 + i) * 3;
+          c.fillStyle = "#1a1220"; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x - 7, y - 5 - fl, x - 11, y + 1); c.quadraticCurveTo(x - 6, y + 1, x, y + 3); c.quadraticCurveTo(x + 6, y + 1, x + 11, y + 1); c.quadraticCurveTo(x + 7, y - 5 - fl, x, y); c.fill();
+        }
+      } else if (ev === "naurys") { // весенние лепестки
+        for (let i = 0; i < 14; i++) {
+          const k = ((t / 9000 + i / 14) % 1), x = (i * 61) % W + Math.sin(t / 800 + i) * 8, y = k * H;
+          c.fillStyle = i % 3 ? "rgba(246,200,215,0.8)" : "rgba(255,240,170,0.8)"; c.beginPath(); c.ellipse(x, y, 2.2, 1.2, t / 500 + i, 0, 7); c.fill();
+        }
+      }
     }
   }
 

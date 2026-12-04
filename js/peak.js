@@ -12,7 +12,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 // Четыре самых ходовых включённых напитка
 function peakDrinks() {
   const menu = menuOf();
-  const on = MENU_ITEMS.filter((it) => menu[it.id]?.on).sort((a, b) => b.pop - a.pop);
+  const on = MENU_ITEMS.filter((it) => menu[it.id]?.on && isUnlocked("drink", it.id)).sort((a, b) => b.pop - a.pop);
   return (on.length >= 3 ? on : MENU_ITEMS.slice(0, 3)).slice(0, 4);
 }
 const peakMult = (combo) => PEAK.combo.filter((n) => combo >= n).length;
@@ -184,6 +184,7 @@ function peakServe(g) {
   const price = menuOf()[g.order]?.price || peakIcon(g.order).base;
   const tip = Math.max(10, Math.round(price * g.kind.pay * PEAK.tipPct * mult * r.tipScale / 10) * 10);
   r.tips += tip;
+  if (g.kind.id === "vip" || g.kind.id === "critic") questEvent(g.kind.id, 1, { nosave: true });
   r.ratingSum += PEAK.rating.ok * g.kind.rating;
   r.guests = r.guests.filter((x) => x !== g);
   peakRemoveCard(g, "ok");
@@ -260,6 +261,10 @@ function peakFinish() {
   d.peaksDone = { ...(d.peaksDone || {}), [r.hour]: "done" };
   d.peak = { hour: r.hour, stage: "result", res };
   d.xp = { ...(d.xp || {}), peak: (d.xp?.peak || 0) + xp };
+  questEvent("peak", 1, { nosave: true });
+  questEvent("orders", r.correct, { nosave: true });
+  questEvent("combo", r.best, { nosave: true });
+  if (total >= PEAK.minGuests) questEvent("peakq", Math.round(q * 100), { nosave: true });
 
   Sound.good(); notify("success");
   go({

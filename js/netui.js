@@ -52,6 +52,7 @@ function netDayPanel(d) {
 
 // ---------- Карта города (SVG) ----------
 const MAP_ROADS = [["center", "tech"], ["center", "uni"], ["center", "bc"], ["center", "station"], ["center", "sleep"], ["center", "mall"], ["center", "embank"], ["uni", "sleep"], ["bc", "station"], ["station", "mall"], ["tech", "bc"], ["tech", "uni"], ["sleep", "embank"], ["mall", "embank"]];
+const MAP_LABEL_UP = new Set(["station", "bc"]); // подпись над кружком, если снизу тесно (Вокзал — ТРЦ, Офисы — Вокзал)
 function cityMap() {
   const open = new Set(branchList().map((b) => b.locId)), mainD = mainDistId();
   const P = (id) => distById(id);
@@ -67,12 +68,12 @@ function cityMap() {
       <circle class="mp-c" r="25"/>
       <text class="mp-i" y="8" text-anchor="middle">${d.icon}</text>
       <circle class="mp-bg" cx="19" cy="-19" r="9"/><text class="mp-b" x="19" y="-15.5" text-anchor="middle">${badge}</text>
-      <text class="mp-l" y="43" text-anchor="middle">${esc(d.short)}</text>
+      <text class="mp-l" y="${MAP_LABEL_UP.has(d.id) ? -33 : 43}" text-anchor="middle">${esc(d.short)}</text>
     </g>`;
   }).join("");
   return `
-    <svg viewBox="0 0 340 290" class="city-map" role="img" aria-label="Карта города">
-      <path class="map-river" d="M0 266 C70 244 112 286 182 272 S290 252 340 270 L340 290 L0 290 Z"/>
+    <svg viewBox="0 0 340 312" class="city-map" role="img" aria-label="Карта города">
+      <path class="map-river" d="M0 274 C70 254 112 296 182 282 S290 262 340 280 L340 312 L0 312 Z"/>
       <ellipse class="map-park" cx="110" cy="160" rx="30" ry="18"/><ellipse class="map-park" cx="232" cy="115" rx="22" ry="14"/><ellipse class="map-park" cx="38" cy="140" rx="20" ry="12"/>
       ${roads}${nodes}
     </svg>`;
@@ -285,6 +286,7 @@ const netActions = {
   "br-up": (el) => {
     const b = branchList().find((x) => x.id === state.brSel);
     if (!b || !buyBranchUp(b, el.dataset.id)) return;
+    questEvent("upgrade", 1, { nosave: true });
     Sound.good(); notify("success"); keepScroll({ toast: `✅ ${BRANCH_UPS.find((x) => x.id === el.dataset.id).name} — готово.` });
   },
   "set-at": (el) => {
@@ -333,6 +335,7 @@ function showChest() {
     if (!e.target.closest("[data-claim]")) return;
     const ico = el.querySelector("#chestIco").getBoundingClientRect();
     const sum = claimChest();
+    questEvent("chest", 1);
     Sound.good(); notify("success");
     el.remove(); ChestFx.open = false; ChestFx.el = null;
     render();

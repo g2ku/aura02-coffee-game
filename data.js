@@ -1176,7 +1176,7 @@ const LEVEL_GROWTH = 1.15;                 // дальше каждый шаг �
 const LEVEL_ROWS = [
   { title: "Открытие", text: "Двери открыты, вывеска горит.", cash: 0, unlock: [] },
   { title: "Первые постоянные", text: "Кто-то вернулся во второй раз. Это уже что-то!", cash: 30_000,
-    unlock: [{ type: "drink", id: "raf" }, { type: "plan", id: "flyers" }, { type: "upgrade", id: "owner_skill" }] },
+    unlock: [{ type: "drink", id: "raf" }, { type: "plan", id: "flyers" }, { type: "upgrade", id: "owner_skill" }, { type: "feature", id: "quests", icon: "📋", name: "Задания дня и зёрна ✨", kind: "3 задания в день, недельный трек, магазин зёрен", where: "open-quests" }] },
   { title: "Запах свежего кофе", text: "Прохожие замедляют шаг у твоей двери.", cash: 35_000,
     unlock: [{ type: "feature", id: "peak", icon: "🔥", name: "Час пик", kind: "Мини-игра за стойкой: утром", where: null }, { type: "drink", id: "tea" }, { type: "upgrade", id: "train_staff" }, { type: "upgrade", id: "helper" }] },
   { title: "Своя кофейня", text: "Пора сделать место по-настоящему своим.", cash: 40_000,
@@ -1309,9 +1309,9 @@ const GUESTS = {
   friendCash: { common: 30_000, rare: 70_000, legend: 200_000 }, // подарок при 3-й дружбе
   // Награды за число гостей с дружбой 3
   rewards: [
-    { n: 6, icon: "🥉", name: "Свои люди", cash: 250_000, xp: 60, fx: { trafficPct: 1 }, desc: "+1% гостей навсегда" },
-    { n: 12, icon: "🥈", name: "Кофейная семья", cash: 700_000, xp: 150, fx: { trafficPct: 1, quality: 1 }, desc: "+1% гостей и +1 к качеству навсегда" },
-    { n: 24, icon: "🥇", name: "Весь город — друзья", cash: 2_000_000, xp: 400, fx: { trafficPct: 3, popGrowth: 0.5 }, desc: "+3% гостей и быстрее растут постоянные" },
+    { n: 6, beans: 8, icon: "🥉", name: "Свои люди", cash: 250_000, xp: 60, fx: { trafficPct: 1 }, desc: "+1% гостей навсегда" },
+    { n: 12, beans: 20, icon: "🥈", name: "Кофейная семья", cash: 700_000, xp: 150, fx: { trafficPct: 1, quality: 1 }, desc: "+1% гостей и +1 к качеству навсегда" },
+    { n: 24, beans: 50, icon: "🥇", name: "Весь город — друзья", cash: 2_000_000, xp: 400, fx: { trafficPct: 3, popGrowth: 0.5 }, desc: "+3% гостей и быстрее растут постоянные" },
   ],
 };
 // Что значат ключи бонусов. Подключены в экономику: shopStats / simulateDay / startDay (core.js, sim.js), addXp (level.js), час пик (peak.js).
@@ -1444,3 +1444,179 @@ const REGULARS = [
     bonus: { icon: "🤝", name: "Цены для своих", desc: "−4% к закупкам и +5% опыта", fx: { cupCostPct: -4, xpPct: 5 } } },
   // Следующие — по районам и событиям (этапы 4–5): добавляй сюда же.
 ];
+
+// ============================================================
+//  ЭТАП 5. Задания, зёрна ✨, недельный трек, сезонные события (js/quests.js, js/questui.js)
+// ============================================================
+
+// ---------- Зёрна ✨ ----------
+//  Валюта за задания, недельный трек и награды альбома. Тратится на косметику и небольшие ускорения — на победу напрямую не влияет.
+//  Приток: ~10 зёрен в день за задания + ~90 за полный недельный трек + события и альбом. Цены ниже подобраны так,
+//  чтобы одна тема стен стоила ~2–3 недели игры, а рамка — около недели.
+const BEANS = {
+  icon: "✨", name: "зёрна",
+  reroll: 8,                                       // замена задания сверх бесплатной (одна бесплатная в день)
+  chestBoost: { cost: 40, hours: 8, perDay: 1 },   // «Досрочная выручка»: сразу получить прибыль филиалов за ещё 8 часов (сверх лимита сундучка)
+};
+
+// Темы стен за зёрна (только внешний вид — атмосферы и денег не дают). Применяются в магазине зёрен.
+const BEAN_THEMES = [
+  { id: "night",  icon: "🌃", name: "Ночной город",   beans: 300, wall: ["#14182b", "#1f2540"], floor: "#2b2b3a", brick: 0.06 },
+  { id: "sakura", icon: "🌸", name: "Сакура",         beans: 300, wall: ["#e6c3c9", "#f1d6da"], floor: "#a98062", brick: 0.05 },
+  { id: "steppe", icon: "🌾", name: "Степь",          beans: 350, wall: ["#5a6b3a", "#6e7f48"], floor: "#7d5a3a", brick: 0.04 },
+  { id: "gold",   icon: "👑", name: "Золотой век",    beans: 450, wall: ["#6b4e1a", "#8a6a28"], floor: "#3a2a14", brick: 0.05 },
+];
+// Декор за зёрна (рисуется в scene.js, id совпадает с ключами decor сцены)
+const BEAN_DECOR = [
+  { id: "monstera", icon: "🪴", name: "Огромная монстера",  beans: 180, desc: "Растёт в углу и тянется к окну." },
+  { id: "dombra",   icon: "🪕", name: "Домбра на стене",    beans: 220, desc: "Настоящая, ручной работы. Просто красиво." },
+  { id: "lamp",     icon: "🏮", name: "Витражная лампа",    beans: 260, desc: "Тёплый разноцветный свет над входом." },
+];
+// Декор, который дают только за недельный трек (нельзя купить)
+const WEEK_DECOR = [
+  { id: "wk_trophy",   icon: "🏆", name: "Кубок «Лучшая кофейня»", desc: "Стоит на стойке. Награда за идеальную неделю." },
+  { id: "wk_lanterns", icon: "🎏", name: "Бумажные фонарики",       desc: "Гирлянда светящихся фонариков. Награда за идеальную неделю." },
+  { id: "wk_clock",    icon: "🕰️", name: "Часы с кукушкой",          desc: "Каждый час — «ку-ку». Награда за идеальную неделю." },
+];
+// Рамки карточек в альбоме гостей (CSS: [data-frame] в style.css)
+const BEAN_FRAMES = [
+  { id: "gold",     icon: "🟨", name: "Золотая",        beans: 120, desc: "Тёплое золото вокруг знакомых гостей." },
+  { id: "ornament", icon: "🧿", name: "Қазақ өрнегі",   beans: 160, desc: "Узор «қошқар мүйіз» по краю карточки." },
+  { id: "leaf",     icon: "🌿", name: "Зелёная лоза",   beans: 140, desc: "Свежая зелень и мягкое свечение." },
+  { id: "neon",     icon: "💜", name: "Неон",           beans: 200, desc: "Переливается, как вывеска ночью." },
+];
+
+// ---------- Ежедневные задания ----------
+//  Пул заданий. Каждый день берём по одному из каждого уровня сложности (tier 1–3), из подходящих игроку (req).
+//  kind     — что считаем (см. questEvent в js/quests.js); max: true — берём лучшее значение за день, а не сумму;
+//  n        — цель по «ступеням» уровня кофейни (QUEST_BANDS); dyn — цель считается от последних дней игрока;
+//  group    — задания одной группы в один день не повторяются;
+//  req      — условия: lvl, feature (id из LEVELS), branches (мин. число филиалов), pastry, lost, album, regNew, dailyPending, upgradeLeft.
+//  Новое задание — просто ещё одна строка. {n} в text заменяется на цель.
+const QUEST_BANDS = [8, 16];        // уровень < 8 → первая цифра в n, < 16 → вторая, иначе третья
+const QUEST_REWARD = { 1: { beans: 2, xp: 10 }, 2: { beans: 3, xp: 22 }, 3: { beans: 5, xp: 40 } };
+const QUESTS = [
+  // — лёгкие —
+  { id: "cups_a",    tier: 1, icon: "☕", kind: "cups",      group: "cups",   text: "Обслужи {n} чашек", n: [25, 60, 140] },
+  { id: "day_a",     tier: 1, icon: "📅", kind: "days",      group: "days",   text: "Отработай день до конца", n: [1, 1, 1] },
+  { id: "profit_a",  tier: 1, icon: "💚", kind: "profitDay", group: "profit", text: "Закончи день в плюсе", n: [1, 1, 1] },
+  { id: "taps_a",    tier: 1, icon: "👆", kind: "taps",      group: "taps",   text: "Тапни по гостям у стойки {n} раз", n: [5, 10, 18] },
+  { id: "upsold_a",  tier: 1, icon: "🥐", kind: "upsold",    group: "upsold", text: "Допродай гостям {n} раз", n: [4, 8, 14] },
+  { id: "xp_a",      tier: 1, icon: "⭐", kind: "xp",        group: "xp",     text: "Набери {n} опыта", n: [40, 120, 350] },
+  { id: "daily_a",   tier: 1, icon: "🎁", kind: "daily",     group: "daily",  text: "Забери бонус за вход", n: [1, 1, 1], req: { dailyPending: true } },
+  { id: "peak_a",    tier: 1, icon: "🔥", kind: "peak",      group: "peak",   text: "Сыграй {n} час пик", n: [1, 1, 2], req: { feature: "peak" } },
+  // — средние —
+  { id: "served_a",  tier: 2, icon: "🏅", kind: "servedDay", group: "cups",   text: "Продай {n} чашек за один день", max: true, dyn: "served", req: { lvl: 3 } },
+  { id: "days_b",    tier: 2, icon: "🗓️", kind: "days",      group: "days",   text: "Отработай {n} дня", n: [2, 2, 3] },
+  { id: "rating_a",  tier: 2, icon: "⭐", kind: "rating",    group: "rating", text: "Получи оценку {n}+ за день", max: true, n: [4, 4.3, 4.5] },
+  { id: "pastry_a",  tier: 2, icon: "🥐", kind: "pastry",    group: "pastry", text: "Продай {n} порций выпечки", n: [6, 15, 35], req: { pastry: true } },
+  { id: "orders_a",  tier: 2, icon: "🧾", kind: "orders",    group: "orders", text: "Выполни {n} заказов в часе пик", n: [8, 14, 22], req: { feature: "peak" } },
+  { id: "combo_a",   tier: 2, icon: "🔗", kind: "combo",     group: "combo",  text: "Комбо: {n} верных заказов подряд", max: true, n: [4, 7, 10], req: { feature: "peak" } },
+  { id: "vip_a",     tier: 2, icon: "💼", kind: "vip",       group: "vip",    text: "Обслужи VIP-гостя в часе пик", n: [1, 1, 1], req: { feature: "peak" } },
+  { id: "critic_a",  tier: 2, icon: "🧐", kind: "critic",    group: "vip",    text: "Обслужи критика в часе пик", n: [1, 1, 1], req: { feature: "peak" } },
+  { id: "saved_a",   tier: 2, icon: "🙌", kind: "saved",     group: "saved",  text: "Удержи {n} уходящих гостей", n: [3, 6, 10], req: { lost: true } },
+  { id: "friend_a",  tier: 2, icon: "❤️", kind: "regRight",  group: "friend", text: "Угадай напиток постоянного гостя", n: [1, 1, 2], req: { feature: "album" } },
+  { id: "meet_a",    tier: 2, icon: "👋", kind: "regMeet",   group: "friend", text: "Познакомься с новым постоянным гостем", n: [1, 1, 1], req: { feature: "album", regNew: true } },
+  { id: "upgrade_a", tier: 2, icon: "📈", kind: "upgrade",   group: "upgrade", text: "Купи любое улучшение", n: [1, 1, 1], req: { upgradeLeft: true } },
+  { id: "chest_a",   tier: 2, icon: "💰", kind: "chest",     group: "chest",  text: "Забери выручку сети из сундучка", n: [1, 1, 1], req: { branches: 1 } },
+  { id: "branch_a",  tier: 2, icon: "🏙️", kind: "branchDay", group: "branch", text: "Сыграй день на филиале", n: [1, 1, 1], req: { branches: 1 } },
+  // — трудные —
+  { id: "cups_c",    tier: 3, icon: "☕", kind: "cups",      group: "cups",   text: "Обслужи {n} чашек", n: [60, 150, 350] },
+  { id: "rating_b",  tier: 3, icon: "🌟", kind: "rating",    group: "rating", text: "Получи оценку {n}+ за день", max: true, n: [4.5, 4.7, 4.8], req: { lvl: 4 } },
+  { id: "profit_b",  tier: 3, icon: "💸", kind: "profitMax", group: "profit", text: "Заработай за день {n}", max: true, dyn: "profit", req: { lvl: 4 } },
+  { id: "nolost_a",  tier: 3, icon: "🛡️", kind: "nolost",    group: "saved",  text: "Закончи день без ушедших гостей", n: [1, 1, 1], req: { lvl: 6 } },
+  { id: "peakq_a",   tier: 3, icon: "🎯", kind: "peakq",     group: "peak",   text: "Час пик: {n}% довольных гостей", max: true, n: [60, 75, 85], req: { feature: "peak" } },
+  { id: "combo_b",   tier: 3, icon: "🔥", kind: "combo",     group: "combo",  text: "Комбо: {n} верных заказов подряд", max: true, n: [8, 12, 16], req: { feature: "peak" } },
+  { id: "saved_b",   tier: 3, icon: "🙌", kind: "saved",     group: "saved",  text: "Удержи {n} уходящих гостей", n: [8, 14, 22], req: { lost: true } },
+  { id: "friend_b",  tier: 3, icon: "💞", kind: "regFriend", group: "friend", text: "Стань другом постоянного гостя (3 ❤️)", n: [1, 1, 1], req: { feature: "album", friendNear: true } },
+];
+
+// ---------- Недельный трек ----------
+//  Задания (дневные и событийные) считаются за реальную неделю (пн–вс). 7 ступеней по 3 задания, как просил ROADMAP.
+//  Чтобы пройти всю неделю, надо закрыть все 21 задание — это «идеальная неделя»; ступени подешевле — для обычных игроков.
+//  Меняй n в steps, если хочешь облегчить трек. cashDays — столько средних дней прибыли даём деньгами (не меньше cashMin).
+const WEEKLY = {
+  steps: [
+    { n: 3,  beans: 6 },
+    { n: 6,  beans: 6,  cashDays: 1 },
+    { n: 9,  beans: 10, xp: 60 },
+    { n: 12, beans: 8,  cashDays: 2 },
+    { n: 15, beans: 15, xp: 120 },
+    { n: 18, beans: 15, cashDays: 3 },
+    { n: 21, beans: 30, final: true },
+  ],
+  cashMin: 50_000,
+  finale: ["decor", "legend"],   // последняя награда чередуется по неделям: редкий декор → гарантированный легендарный гость → …
+};
+
+// ---------- Сезонные события (по реальной дате) ----------
+//  from / to — [месяц, число], включительно; если from > to — событие переходит через Новый год.
+//  deco  — какое оформление рисует scene.js (newyear | naurys | mar8 | halloween); fx — временный бонус (ключи как у GUEST_FX);
+//  drink — id напитка из MENU_ITEMS (поле event), guest — id гостя из REGULARS (поле ev), quests — временные задания события (общий прогресс).
+//  Новое событие: добавь строку сюда, напиток в MENU_ITEMS.push, гостя в REGULARS.push и (если нужно) оформление в scene.js → drawSeason().
+//  Проверка: ?test&date=2026-12-20 подменяет реальную дату.
+const EVENTS_SEASONAL = [
+  { id: "newyear", icon: "🎄", name: "Новый год", from: [12, 15], to: [1, 10], deco: "newyear", fx: { trafficPct: 3 }, drink: "spiced", guest: "ayaz",
+    text: "Гирлянда на потолке, снег за окном и аромат корицы. Все хотят пряный латте!",
+    bonusBeans: 20,
+    quests: [
+      { id: "ny_cups",  icon: "🎄", kind: "cups",        n: 150, beans: 8,  text: "Обслужи {n} чашек в праздники" },
+      { id: "ny_drink", icon: "🎄", kind: "drink:spiced", n: 25,  beans: 8,  text: "Продай {n} «Пряных латте»" },
+      { id: "ny_days",  icon: "🎁", kind: "days",        n: 6,   beans: 10, text: "Отработай {n} праздничных дней" },
+    ] },
+  { id: "naurys", icon: "🌷", name: "Наурыз", from: [3, 14], to: [3, 25], deco: "naurys", fx: { trafficPct: 3 }, drink: "kozhe", guest: "nurzhan",
+    text: "Весна пришла! Флажки, тюльпаны и наурыз-коже в меню. Угощай всех подряд.",
+    bonusBeans: 20,
+    quests: [
+      { id: "nz_cups",  icon: "🌷", kind: "cups",        n: 120, beans: 8,  text: "Обслужи {n} чашек в дни Наурыза" },
+      { id: "nz_drink", icon: "🌷", kind: "drink:kozhe",  n: 20,  beans: 8,  text: "Продай {n} «Наурыз-коже латте»" },
+      { id: "nz_peak",  icon: "🔥", kind: "orders",      n: 25,  beans: 10, text: "Выполни {n} заказов в часе пик" },
+    ] },
+  { id: "mar8", icon: "💐", name: "8 Марта", from: [3, 5], to: [3, 9], deco: "mar8", fx: { trafficPct: 3 }, drink: "pinkraf", guest: "madina",
+    text: "Цветы на каждом столике и розовый раф. Гостьи заходят целыми компаниями.",
+    bonusBeans: 15,
+    quests: [
+      { id: "m8_cups",  icon: "💐", kind: "cups",        n: 80,  beans: 8,  text: "Обслужи {n} чашек до 9 марта" },
+      { id: "m8_drink", icon: "💐", kind: "drink:pinkraf", n: 15, beans: 8,  text: "Продай {n} «Розовых рафов»" },
+    ] },
+  { id: "halloween", icon: "🎃", name: "Хэллоуин", from: [10, 25], to: [11, 2], deco: "halloween", fx: { trafficPct: 3 }, drink: "pumpkin", guest: "jack",
+    text: "Тыквы, паутина и летучие мыши. В меню — тыквенный латте. Не бойся, это весело.",
+    bonusBeans: 20,
+    quests: [
+      { id: "hw_cups",  icon: "🎃", kind: "cups",        n: 100, beans: 8,  text: "Обслужи {n} чашек в страшные дни" },
+      { id: "hw_drink", icon: "🎃", kind: "drink:pumpkin", n: 20, beans: 8,  text: "Продай {n} «Тыквенных латте»" },
+      { id: "hw_combo", icon: "🦇", kind: "combo",       max: true, n: 8, beans: 10, text: "Комбо: {n} верных заказов подряд" },
+    ] },
+];
+
+// Сезонные напитки: появляются в меню только во время своего события (поле event). Цены и вес — как у обычных.
+MENU_ITEMS.push(
+  { id: "spiced",  icon: "🎄", name: "Пряный латте",        base: 1600, bean: 1, milk: 1.2, extra: 220, pop: 13, event: "newyear" },
+  { id: "kozhe",   icon: "🌷", name: "Наурыз-коже латте",   base: 1500, bean: 1, milk: 1.1, extra: 180, pop: 12, event: "naurys" },
+  { id: "pinkraf", icon: "🌸", name: "Розовый раф",         base: 1600, bean: 1, milk: 0.7, extra: 240, pop: 12, event: "mar8" },
+  { id: "pumpkin", icon: "🎃", name: "Тыквенный латте",     base: 1500, bean: 1, milk: 1.2, extra: 200, pop: 12, event: "halloween" },
+);
+
+// Событийные гости: приходят только во время своего события (cond.event), в альбоме — отдельный раздел.
+REGULARS.push(
+  { id: "ayaz", ev: "newyear", icon: "🎅", name: "Аяз Ата", short: "Аяз Ата", title: "дед-мороз, который зашёл погреться между подарками", rarity: "legend", fav: "spiced",
+    clue: "«Что-нибудь пряное — как в сказке про зиму».", hint: "Латте с корицей и гвоздикой, праздничный напиток.",
+    story: ["«Хо-хо! Не пугайтесь, я не при исполнении. Просто пять минут перерыва, а мешок постою у двери».", "«Дети в этом году просили… кофе. Не для себя, а для мам. Передал, пока вы не смотрели».", "«Вот вам подарок на весь год: в вашем окне всегда будет снег, когда он нужен. Шучу. Почти».",],
+    cond: { event: "newyear" }, condText: "Заходит только в новогодние дни (15 декабря — 10 января).",
+    bonus: { icon: "🎁", name: "Мешок подарков", desc: "+2% гостей в день и +4% опыта", fx: { trafficPct: 2, xpPct: 4 } } },
+  { id: "nurzhan", ev: "naurys", icon: "🪕", name: "Нуржан-ага", short: "Нуржан", title: "домбрист, ходит по кофейням в дни Наурыза", rarity: "rare", fav: "kozhe",
+    clue: "«В Наурыз положено пить то, что готовят из семи продуктов».", hint: "Весеннее молочное с нотками злаков — «коже» в стакане.",
+    story: ["«Играю на домбре — но тихо, чтобы не мешать вашим бариста. Хотя они, кажется, подпевают».", "«Сыграл вам кюй про весну. Аплодировали даже те, кто пил эспрессо. Это комплимент, поверьте».", "«Оставляю вам этот мотив на память. Будете включать — вспоминайте старика».",],
+    cond: { event: "naurys" }, condText: "Приходит только в дни Наурыза (14–25 марта).",
+    bonus: { icon: "🎶", name: "Кюй Наурыза", desc: "+5% гостей вечером", fx: { eveningPct: 5 } } },
+  { id: "madina", ev: "mar8", icon: "💐", name: "Мадина", short: "Мадина", title: "флорист из цветочного напротив, разносит букеты", rarity: "rare", fav: "pinkraf",
+    clue: "«Хочу чего-то нежного и розового — как пионы».", hint: "Сливочный раф с розовым сиропом.",
+    story: ["«Ой, а у вас тут ещё без цветов! Я принесу. Бесплатно. Просто потому что весна».", "«Собрала для ваших девочек-бариста по букету. Это от всех женщин нашего квартала».", "«Теперь у вас каждую пятницу по вазе. Договорились с хозяином — он платит, я приношу. Он не в курсе»."],
+    cond: { event: "mar8" }, condText: "Заходит только на 8 Марта (5–9 марта).",
+    bonus: { icon: "🌷", name: "Цветы в пятницу", desc: "+0.1 к оценке гостей за день", fx: { ratingAdd: 0.1 } } },
+  { id: "jack", ev: "halloween", icon: "🎃", name: "Джек", short: "Джек", title: "тыква, которая оказалась человеком в костюме. Или наоборот", rarity: "rare", fav: "pumpkin",
+    clue: "«Мне что-то оранжевое. С корицей. И без вопросов».", hint: "Латте с тыквой и специями.",
+    story: ["«Бу! Не испугались? Жаль. Я репетировал полчаса перед зеркалом».", "«Угостил детей во дворе конфетами. Они взамен рассказали мне, где найти лучший кофе. Кроме вас — никто не назвал».", "«Приду на следующий год. Костюм будет страшнее. Обещаю. Или нет»."],
+    cond: { event: "halloween" }, condText: "Приходит только на Хэллоуин (25 октября — 2 ноября).",
+    bonus: { icon: "🦇", name: "Тыквенный фонарь", desc: "+3% опыта и +1% гостей", fx: { xpPct: 3, trafficPct: 1 } } },
+);

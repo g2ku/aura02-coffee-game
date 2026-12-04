@@ -381,6 +381,7 @@ const screens = {
         <div class="scene-slot"></div>
         ${nextUnlockLine()}
         ${dailyCard()}
+        ${questMini()}
         ${state.chain && state.chain.step !== "start" ? `<p class="note">📖 Продолжение истории через ${daysWord(Math.max(1, state.chain.nextDay - state.dayNum))}…</p>` : ""}
         ${!state.hintsOff && HINTS[state.dayNum + 1] ? `<div class="hint"><p>${HINTS[state.dayNum + 1]}</p><button class="hint-x" data-action="hints-off" aria-label="Скрыть подсказки">✕</button></div>` : ""}
         ${state.toast ? `<p class="note">${state.toast}</p>` : ""}
@@ -440,7 +441,7 @@ const screens = {
           <button class="menu-btn" data-action="set-at" data-id="main"><span>☕</span>Главная</button>
         </div>`}
         <button class="menu-btn wide ${albumOpen() ? "" : "locked"}" data-action="open-album">
-          <span>${albumOpen() ? "📖" : "🔒"}</span><div><b>Альбом гостей</b><small>${albumOpen() ? `друзей ${regFriends().length} / ${REGULARS.length} · знакомых ${regMet().length}` : lockText("feature", "album")}</small></div>
+          <span>${albumOpen() ? "📖" : "🔒"}</span><div><b>Альбом гостей</b><small>${albumOpen() ? `друзей ${regFriends().length} / ${regMain().length} · знакомых ${regMet().length}` : lockText("feature", "album")}</small></div>
         </button>
       </section>
       ${bar(`<button class="btn primary big" data-action="start-day">☀️ Начать день ${state.dayNum + 1}${branchList().length ? ` · ${esc(curPoint().short)}` : ""}</button>`)}`;
@@ -520,7 +521,7 @@ const screens = {
           const sm = it.season?.[sk] ?? 1;
           const popW = it.pop * sm / maxPop * 100;
           const ratio = mi.price / exp;
-          const tag = sm >= 1.3 ? `<span class="tag good">сезон</span>` : sm <= 0.6 ? `<span class="tag bad">не сезон</span>` : "";
+          const tag = it.event ? `<span class="tag good">событие</span>` : sm >= 1.3 ? `<span class="tag good">сезон</span>` : sm <= 0.6 ? `<span class="tag bad">не сезон</span>` : "";
           return `
             <div class="drink ${mi.on ? "" : "off"}">
               <div class="drink-top">
@@ -850,6 +851,7 @@ const screens = {
           <div><small>Бонус от стиля</small><b class="pos">+${styleAtmosphere()}% гостей</b></div>
         </div>
         ${state.toast ? `<p class="note">${state.toast}</p>` : ""}
+        ${questsOpen() ? `<button class="menu-btn wide" data-action="open-beans"><span>${BEANS.icon}</span><div><b>Магазин зёрен</b><small>${beansOf()} ${BEANS.icon} · эксклюзивные стены, декор, рамки альбома</small></div></button>` : ""}
         <div class="group">
           <h3>🖌️ Покраска стен</h3>
           <div class="themes">

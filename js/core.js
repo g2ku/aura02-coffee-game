@@ -113,6 +113,14 @@ const freshState = () => ({
   brSel: "",          // филиал, которым управляем
   brHire: false,      // показать кандидатов на замену управляющего
   chest: null,        // { amount, hours } — выручка филиалов, накопленная пока тебя не было
+  // --- задания, зёрна, события (js/quests.js) ---
+  qVer: 0,
+  quests: null,       // { day, list, rr, boost, week, wn, wc, ev } — задания дня, недельный счётчик, задания события
+  beans: 0,           // зёрна ✨
+  beansTotal: 0,
+  cosm: {},           // купленное за зёрна и полученное за неделю: { id: true }
+  frame: "",          // выбранная рамка альбома
+  regGuaranteed: "",  // легендарный гость за недельный трек: придёт в ближайший день
 });
 let state = { ...freshState(), ...(load() || {}) };
 
@@ -166,7 +174,7 @@ function cloudLoad() {
         const remote = JSON.parse(Array.from({ length: parts }, (_, i) => vals[`s${i}`] || "").join(""));
         if ((remote.savedAt || 0) > (state.savedAt || 0) + 1000) {
           state = { ...freshState(), ...remote };
-          migrateXp(); migrateNet();
+          migrateXp(); migrateNet(); migrateQuests();
           if (state.screen === "day" && !state.day) state.screen = "hub";
           try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (_) {}
           Sound.on = state.sound !== false;
@@ -235,10 +243,10 @@ function upgradeBlocked(u) {
 
 // ---------- Ежедневный бонус (реальные дни) ----------
 const localDate = (d) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
-const PLAYING = ["hub", "day", "results", "report", "taxpaid", "event", "upgrades", "finance", "price", "reports", "team", "style", "network", "rescue", "victory", "settings", "levels", "album", "branch"];
+const PLAYING = ["hub", "day", "results", "report", "taxpaid", "event", "upgrades", "finance", "price", "reports", "team", "style", "network", "rescue", "victory", "settings", "levels", "album", "branch", "quests", "beans"];
 function checkDaily() {
   if (!PLAYING.includes(state.screen)) return;
-  const now = new Date();
+  const now = qNow(); // в тестовом режиме дату можно подменить: ?test&date=2026-12-20
   const today = localDate(now);
   if (state.lastLogin === today) return;
   const y = new Date(now); y.setDate(now.getDate() - 1);
@@ -401,7 +409,7 @@ function shopStats() {
     traffic: L.traffic || 0,
     maxDaily: L.maxDaily || 150,
     attract: fx("atmosphere") + pFx("atmosphere") + (main ? styleAtmosphere() - (upLevel("terrace") && !terraceOpen(state.dayNum + 1) ? 10 : 0) : 0) + bonus("charisma"),
-    trafficPct: pFx("trafficPct") + levelFx("trafficPct") + regFx("trafficPct") + netFx("trafficPct"),
+    trafficPct: pFx("trafficPct") + levelFx("trafficPct") + regFx("trafficPct") + netFx("trafficPct") + evFx("trafficPct"),
     checkMul: 1 + pFx("check") / 100,
     ratingAdd: pFx("ratingAdd"),
     promo: fx("promo"),
@@ -412,7 +420,7 @@ function shopStats() {
 }
 
 // ---------- Стиль ----------
-const themeOf = () => THEMES.find((t) => t.id === (state.theme || "classic")) || THEMES[0];
+const themeOf = () => THEMES.find((t) => t.id === (state.theme || "classic")) || BEAN_THEMES.find((t) => t.id === state.theme) || THEMES[0];
 const styleAtmosphere = () => (themeOf().atmosphere || 0) + DECOR.reduce((s, d) => s + (state.decor?.[d.id] ? d.atmosphere : 0), 0);
 
 // ---------- Филиалы ----------
@@ -454,6 +462,7 @@ function menuStats(d = state.dayNum + 1) {
   let wAll = 0, wOn = 0, sumShare = 0, sumP = 0, sumC = 0, gapW = 0;
   const mix = [];
   for (const it of MENU_ITEMS) {
+    if (it.event && !eventActive(it.event)) continue; // сезонный напиток — только пока идёт его событие, в «разнообразие» не входит
     const w = it.pop * (it.season?.[sk] ?? 1);
     wAll += w;
     const m = menu[it.id];
