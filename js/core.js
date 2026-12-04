@@ -96,6 +96,7 @@ const freshState = () => ({
   streak: 0,
   dailyPending: null, // { streak, reward }
   // --- уровень кофейни (js/level.js) ---
+  bestCombo: 0, peakPlayed: 0, // час пик (js/peak.js)
   xpVer: 0,           // 1 — опыт включён (с открытия дверей или после миграции старого сохранения)
   xp: 0, level: 1, lvlSeen: 1, xpWelcome: false, heroTaps: 0,
 });
@@ -303,6 +304,7 @@ function goalStats() {
     upgrades: Object.values(state.upgrades || {}).reduce((a, b) => a + b, 0) + Object.values(state.decor || {}).filter(Boolean).length,
     hadDebt: state.hadDebt, debt: debtTotal(), cleanTax: state.cleanTax || 0, cash: state.cash,
     branches: (state.branches || []).length, won: state.won,
+    bestCombo: state.bestCombo || 0, peakOpen: curLevel() >= unlockLevel("feature", "peak"),
   };
 }
 function checkGoals() {

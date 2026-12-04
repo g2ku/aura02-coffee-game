@@ -193,7 +193,7 @@ function heroBox(d) {
 function xpPanel(d) {
   if (!d.xp) return "";
   const x = d.xp, rows = [
-    ["☕ Чашки", x.cups], ["📅 Отработанный день", x.day], ["⭐ Оценка гостей", x.rating], ["🏅 Рекорд дня", x.record], ["🙌 Работа за стойкой", x.taps],
+    ["☕ Чашки", x.cups], ["📅 Отработанный день", x.day], ["⭐ Оценка гостей", x.rating], ["🏅 Рекорд дня", x.record], ["🙌 Работа за стойкой", x.taps], ["🔥 Час пик", x.peak],
   ].filter(([, v]) => v >= 1);
   return `
     <div class="panel">
@@ -616,6 +616,7 @@ const screens = {
       <section class="screen">
         <p class="step">Отчёты</p>
         <h2>Статистика</h2>
+        ${state.peakPlayed ? `<div class="panel compact"><div class="kv"><span>🔥 Час пик: сыграно ${state.peakPlayed}</span><b class="gold">рекорд серии ×${state.bestCombo || 0}</b></div></div>` : ""}
         <div class="panel">
           <h3>📈 Последние 30 дней</h3>
           ${chartDays(state.history.slice(-30))}
@@ -648,9 +649,10 @@ const screens = {
           <div class="weather">${d.weather.icon}<small>${d.weather.name}${d.weather.traffic ? ` · ${d.weather.traffic > 0 ? "+" : ""}${d.weather.traffic}% гостей` : ""}</small></div>
         </div>
         <div class="progress"><span style="width:${(shown.length / d.hours.length) * 100}%"></span></div>
-        ${xpBar()}
+        ${d.peak ? "" : xpBar()}
         <div class="scene-slot"></div>
-        <div id="heroBox">${heroBox(d)}</div>
+        <div id="heroBox">${d.peak ? "" : heroBox(d)}</div>
+        ${peakSection(d)}
         ${decisionPanel(d)}
         ${effectChips(d.effectsToday)}
         <div class="hud two">
@@ -665,7 +667,7 @@ const screens = {
             </div>`).reverse().join("")}
         </div>
       </section>
-      ${bar(decisionWaiting(d)
+      ${d.peak ? peakBar() : bar(decisionWaiting(d)
         ? `<button class="btn ghost" disabled>Сначала реши ситуацию ☝️</button>`
         : done
         ? `<button class="btn primary" data-action="day-results">Итоги дня</button>`
@@ -700,6 +702,7 @@ const screens = {
           <div class="kv"><span>Продано выпечки</span><b>${t.pastry}</b></div>
           ${d.top?.length ? `<div class="kv"><span>Хиты дня</span><b class="wrap">${d.top.slice(0, 3).filter((x) => x.n).map((x) => { const it = MENU_ITEMS.find((i) => i.id === x.id); return `${it.icon} ${it.name} ${x.n}`; }).join(" · ")}</b></div>` : ""}
           <div class="kv"><span>Оценка гостей за день</span><b class="gold">${stars(d.rating)} ${d.rating}</b></div>
+          ${(d.peaks || []).map((x) => `<div class="kv"><span>🔥 Час пик ${x.hour}:00 · верно ${x.correct}/${x.total} · серия ${x.best}</span><b class="${x.revBonus + x.tips >= 0 ? "pos" : "neg"}">${signMoney(x.revBonus + x.tips)}</b></div>`).join("")}
           ${d.hero ? `<div class="kv"><span>🙌 Ты за стойкой: удержал ${d.hero.saved}, допродал ${d.hero.upsold}</span><b class="pos">+${money(d.hero.profit)}</b></div>` : ""}
         </div>
         <div class="panel">

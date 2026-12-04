@@ -1,0 +1,265 @@
+// ============================================================
+//  Aura02 Coffee — час пик: мини-игра за стойкой
+//  Грузится после level.js. Баланс — PEAK в data.js.
+//  Состояние: state.day.peak = { hour, stage: "ask" | "play" | "result" } — на паузе день не тикает.
+//  Ход игры живёт в Peak.run (в памяти), поэтому сохранение посреди часа пик = «бариста справились сами».
+// ============================================================
+
+const Peak = { run: null };
+const peakIcon = (id) => MENU_ITEMS.find((x) => x.id === id);
+const lerp = (a, b, t) => a + (b - a) * t;
+
+// Четыре самых ходовых включённых напитка
+function peakDrinks() {
+  const menu = menuOf();
+  const on = MENU_ITEMS.filter((it) => menu[it.id]?.on).sort((a, b) => b.pop - a.pop);
+  return (on.length >= 3 ? on : MENU_ITEMS.slice(0, 3)).slice(0, 4);
+}
+const peakMult = (combo) => PEAK.combo.filter((n) => combo >= n).length;
+
+// «Перемотать» останавливается перед ближайшим часом пик, чтобы не пропустить его случайно
+function nextPeakStop(d) {
+  const def = PEAK.hours.find((p) => p.h > state.dayShown && isUnlocked("feature", p.unlock) && !d.peaksDone?.[p.h] && d.hours[p.h].guests >= PEAK.minHourGuests);
+  return def ? def.h : Infinity;
+}
+
+// Вызывается из render(): решает, пора ли предложить час пик
+function preparePeak() {
+  const d = state.day;
+  if (!d || !state.xpVer) return;
+  if (d.peak && d.peak.stage === "play" && !Peak.run) { // перезагрузили страницу посреди пика
+    d.peaksDone = { ...(d.peaksDone || {}), [d.peak.hour]: "skip" };
+    d.peak = null;
+  }
+  if (d.peak || decisionWaiting(d)) return;
+  const def = PEAK.hours.find((p) => p.h === state.dayShown);
+  if (!def || !isUnlocked("feature", def.unlock) || d.peaksDone?.[def.h]) return;
+  if (d.hours[def.h].guests < PEAK.minHourGuests) { d.peaksDone = { ...(d.peaksDone || {}), [def.h]: "none" }; return; }
+  d.peak = { hour: def.h, stage: "ask" };
+}
+
+// ---------- Разметка ----------
+function peakCard(g) {
+  const it = peakIcon(g.order), k = g.kind;
+  return `<div class="pg ${k.id}" data-gid="${g.id}">
+    <div class="pg-order">${it.icon}<small>${it.name}</small></div>
+    <div class="pg-face"><svg viewBox="0 0 52 52"><circle class="pg-ring" cx="26" cy="26" r="22" style="animation-duration:${Math.round(g.patience)}ms;animation-delay:-${Math.round(g.patience - g.left)}ms"/></svg><span>${g.face}</span></div>
+    <small class="pg-tag">${k.tag || ""}</small>
+  </div>`;
+}
+function peakComboHtml(r) {
+  const m = peakMult(r.combo);
+  return `<b>×${m}</b><span>серия ${r.combo}</span>`;
+}
+
+function peakSection(d) {
+  const pk = d.peak;
+  if (!pk) return "";
+  const time = `${OPEN_HOUR + pk.hour}:00`;
+  if (pk.stage === "ask") {
+    return `
+      <div class="peak ask" id="peakBox">
+        <div class="kv"><b>🔥 Час пик · ${time}</b><span class="muted">${Math.round(PEAK.duration / 1000)} сек</span></div>
+        <p>В кофейне толпа! Над гостями — заказ, внизу — кнопки напитков. Верные заказы подряд дают комбо и больше чаевых.</p>
+        <p class="muted">🧐 критик — оценка ×3 · 🎒 школьник — терпеливый, но платит мало · 💼 VIP — платит много, ждать не любит.</p>
+        <p class="muted">Хорошая игра — заметно больше выручки, плохая — чуть меньше. «Бариста справятся сами» — как обычно, без бонусов и штрафа.</p>
+      </div>`;
+  }
+  if (pk.stage === "play" && Peak.run) {
+    const r = Peak.run;
+    return `
+      <div class="peak" id="peakBox">
+        <div class="kv"><b>🔥 Час пик · ${time}</b><span class="muted" id="peakTime">${Math.ceil((PEAK.duration - r.elapsed) / 1000)} с</span></div>
+        <div class="peak-timebar"><i id="peakBar" style="width:${clamp((1 - r.elapsed / PEAK.duration) * 100, 0, 100)}%"></i></div>
+        <div class="peak-combo" id="peakCombo">${peakComboHtml(r)}</div>
+        <div class="peak-guests" id="peakGuests">${r.guests.map(peakCard).join("")}</div>
+      </div>`;
+  }
+  if (pk.stage === "result" && pk.res) {
+    const x = pk.res;
+    return `
+      <div class="peak result" id="peakBox">
+        <div class="kv"><b>🔥 Час пик · ${time} — итог</b><b class="${x.q >= 0.6 ? "pos" : x.q >= 0.3 ? "gold" : "neg"}">${Math.round(x.q * 100)}% довольных</b></div>
+        <div class="kv"><span class="muted">Верно ${x.correct} из ${x.total}</span><b>лучшая серия ${x.best}</b></div>
+        <div class="kv"><span>💰 Чаевые</span><b class="pos">+${money(x.tips)}</b></div>
+        <div class="kv"><span>${x.revBonus >= 0 ? "📈 Бонус к выручке часа" : "📉 Минус к выручке часа"}</span><b class="${x.revBonus >= 0 ? "pos" : "neg"}">${signMoney(x.revBonus)}</b></div>
+        <div class="kv"><span>⭐ Оценка дня</span><b class="${x.rating >= 0 ? "pos" : "neg"}">${x.rating > 0 ? "+" : ""}${x.rating.toFixed(2)}</b></div>
+        <div class="kv"><span>🎓 Опыт</span><b class="gold">+${Math.round(x.xp)} XP</b></div>
+      </div>`;
+  }
+  return "";
+}
+
+// Нижняя панель: что нажимать
+function peakBar() {
+  const pk = state.day.peak;
+  if (!pk) return "";
+  if (pk.stage === "ask") return bar(`<button class="btn ghost" data-action="peak-skip">Бариста справятся сами</button><button class="btn primary" data-action="peak-start">🔥 Встать за стойку</button>`);
+  if (pk.stage === "play" && Peak.run) return bar(`<div class="peak-btns">${Peak.run.drinks.map((it) => `<button class="peak-btn" data-action="peak-order" data-id="${it.id}"><span>${it.icon}</span><b>${it.name}</b></button>`).join("")}</div>`);
+  return bar(`<button class="btn primary" data-action="peak-continue">Продолжить день →</button>`);
+}
+
+// ---------- Ход мини-игры ----------
+function peakStart() {
+  const d = state.day;
+  if (!d?.peak || Peak.run) return;
+  Sound.unlock();
+  Peak.run = { hour: d.peak.hour, drinks: peakDrinks(), elapsed: 0, last: performance.now(), nextAt: 500, uid: 0, guests: [], correct: 0, angry: 0, combo: 0, best: 0, tips: 0, ratingSum: 0, ended: false, timer: 0,
+    tipScale: clamp(d.hours[d.peak.hour].served / PEAK.refGuests, PEAK.tipScale[0], PEAK.tipScale[1]) };
+  d.peak.stage = "play";
+  haptic("medium"); Sound.bell();
+  go({});
+  document.getElementById("peakBox")?.scrollIntoView({ block: "center" });
+  scene.spawn(6, 0, PEAK.duration * 0.8, d.hours[d.peak.hour].revenue);
+  Peak.run.last = performance.now();
+  Peak.run.timer = setInterval(peakTick, 100);
+}
+
+function peakSkip() {
+  const d = state.day;
+  if (!d?.peak) return;
+  d.peaksDone = { ...(d.peaksDone || {}), [d.peak.hour]: "skip" };
+  d.peak = null;
+  go({});
+}
+
+function peakNewGuest(r) {
+  const t = clamp(r.elapsed / PEAK.duration, 0, 1);
+  const kind = pickWeighted(PEAK.kinds);
+  const drink = pickWeighted(r.drinks, (x) => x.pop);
+  const taken = new Set(r.guests.map((g) => g.order));
+  // чтобы не было двух гостей с одним заказом подряд — пробуем выбрать другой
+  const free = r.drinks.filter((x) => !taken.has(x.id));
+  const it = free.length && Math.random() < 0.7 ? pickWeighted(free, (x) => x.pop) : drink;
+  const patience = lerp(PEAK.patience[0], PEAK.patience[1], t) * kind.patience;
+  const g = { id: ++r.uid, kind, order: it.id, face: kind.face || PEAK.faces[randInt(0, PEAK.faces.length - 1)], patience, left: patience };
+  r.guests.push(g);
+  document.getElementById("peakGuests")?.insertAdjacentHTML("beforeend", peakCard(g));
+  Sound.tone("peakIn", [880], { type: "sine", vol: 0.025, len: 0.06, throttle: 150 });
+  r.nextAt = r.elapsed + lerp(PEAK.arrive[0], PEAK.arrive[1], t) * rand(0.8, 1.2);
+}
+
+function peakRemoveCard(g, cls) {
+  const el = document.querySelector(`.pg[data-gid="${g.id}"]`);
+  if (!el) return;
+  el.classList.add(cls);
+  setTimeout(() => el.remove(), 380);
+}
+function peakCombo(r, bump) {
+  const el = document.getElementById("peakCombo");
+  if (!el) return;
+  el.innerHTML = peakComboHtml(r);
+  el.classList.remove("bump", "lost");
+  void el.offsetWidth;
+  el.classList.add(bump || "bump");
+  el.classList.toggle("hot", peakMult(r.combo) >= 3);
+}
+function peakFloat(text, g, cls = "") {
+  const box = document.getElementById("peakBox");
+  const card = g && document.querySelector(`.pg[data-gid="${g.id}"]`);
+  if (!box) return;
+  const el = document.createElement("span");
+  el.className = `peak-pop ${cls}`;
+  el.textContent = text;
+  el.style.left = (card ? card.offsetLeft + card.offsetWidth / 2 : box.clientWidth / 2) + "px";
+  box.appendChild(el);
+  setTimeout(() => el.remove(), 1100);
+}
+
+function peakServe(g) {
+  const r = Peak.run;
+  const before = peakMult(r.combo);
+  r.combo++; r.best = Math.max(r.best, r.combo); r.correct++;
+  const mult = peakMult(r.combo);
+  const price = menuOf()[g.order]?.price || peakIcon(g.order).base;
+  const tip = Math.max(10, Math.round(price * g.kind.pay * PEAK.tipPct * mult * r.tipScale / 10) * 10);
+  r.tips += tip;
+  r.ratingSum += PEAK.rating.ok * g.kind.rating;
+  r.guests = r.guests.filter((x) => x !== g);
+  peakRemoveCard(g, "ok");
+  peakFloat(`+${fmt(tip)} ₸`, g, g.kind.id === "vip" ? "vip" : "");
+  peakCombo(r);
+  if (mult > before && (mult === 3 || mult === 5)) { Sound.combo(mult); haptic("heavy"); document.getElementById("peakCombo")?.classList.add("shake-big"); }
+  else { Sound.coin(); haptic(); }
+}
+function peakAngry(g) {
+  const r = Peak.run;
+  r.guests = r.guests.filter((x) => x !== g);
+  r.angry++; r.ratingSum -= PEAK.rating.bad * g.kind.rating;
+  const had = r.combo; r.combo = 0;
+  peakRemoveCard(g, "angry");
+  peakFloat(g.kind.id === "critic" ? "😠 критик!" : "😠", g, "bad");
+  if (had) peakCombo(r, "lost");
+  Sound.tone("peakBad", [330, 262], { type: "sawtooth", vol: 0.03, len: 0.15, gap: 0.08, throttle: 150 });
+  notify("warning");
+}
+function peakWrong() {
+  const r = Peak.run;
+  const had = r.combo; r.combo = 0;
+  if (had) peakCombo(r, "lost");
+  const bar = document.querySelector(".peak-btns");
+  bar?.classList.remove("shake"); void bar?.offsetWidth; bar?.classList.add("shake");
+  Sound.bad(); notify("error");
+}
+function peakOrder(id) {
+  const r = Peak.run;
+  if (!r || r.ended || LevelFx.open) return;
+  const cands = r.guests.filter((g) => g.order === id).sort((a, b) => a.left - b.left);
+  cands.length ? peakServe(cands[0]) : peakWrong();
+}
+
+function peakTick() {
+  const r = Peak.run;
+  if (!r || r.ended) return;
+  const now = performance.now();
+  const dt = LevelFx.open || state.screen !== "day" ? 0 : Math.min(250, now - r.last);
+  r.last = now;
+  r.elapsed += dt;
+  for (const g of [...r.guests]) { g.left -= dt; if (g.left <= 0) peakAngry(g); }
+  if (r.elapsed < PEAK.duration && r.guests.length < PEAK.maxQueue && r.elapsed >= r.nextAt) peakNewGuest(r);
+  const t = document.getElementById("peakTime"), b = document.getElementById("peakBar");
+  if (t) t.textContent = `${Math.max(0, Math.ceil((PEAK.duration - r.elapsed) / 1000))} с`;
+  if (b) b.style.width = clamp((1 - r.elapsed / PEAK.duration) * 100, 0, 100) + "%";
+  if (r.elapsed >= PEAK.duration && (!r.guests.length || r.elapsed >= PEAK.duration + PEAK.grace)) peakFinish();
+}
+
+// ---------- Итог часа пик ----------
+function peakFinish() {
+  const r = Peak.run, d = state.day;
+  r.ended = true; clearInterval(r.timer); Peak.run = null;
+  const total = r.correct + r.angry;
+  const q = total ? r.correct / total : 0;
+  const basis = d.hours[r.hour].revenue;
+  const revBonus = total >= PEAK.minGuests ? Math.round(basis * lerp(PEAK.revMin, PEAK.revMax, q) / 10) * 10 : 0;
+  const rating = clamp(r.ratingSum, PEAK.rating.min, PEAK.rating.max);
+  const money_ = revBonus + r.tips;
+  const xp = r.correct * PEAK.xpOrder + (total >= PEAK.minGuests ? PEAK.xpBonus * q : 0);
+
+  const tax = Math.max(0, revBonus) * CONFIG.taxRate;
+  const L = { ...state.ledger };
+  L.tips += r.tips; L.revenue += revBonus; L.taxAccrued += tax;
+  d.tips += r.tips; d.totals.revenue += revBonus; d.profit += money_; d.cashAfter += money_; d.tax += tax;
+  d.rating = Math.round(clamp(d.rating + rating, 1, 5) * 10) / 10;
+  const ratings = [...state.ratings]; ratings[ratings.length - 1] = d.rating;
+  const history = [...state.history];
+  history[history.length - 1] = { ...history[history.length - 1], profit: d.profit, rating: d.rating };
+  const res = { hour: OPEN_HOUR + r.hour, correct: r.correct, total, best: r.best, tips: r.tips, revBonus, rating, xp, q };
+  d.peaks = [...(d.peaks || []), res];
+  d.peaksDone = { ...(d.peaksDone || {}), [r.hour]: "done" };
+  d.peak = { hour: r.hour, stage: "result", res };
+  d.xp = { ...(d.xp || {}), peak: (d.xp?.peak || 0) + xp };
+
+  Sound.good(); notify("success");
+  go({
+    cash: state.cash + money_, taxOwed: state.taxOwed + tax, ledger: L, ratings, history,
+    bestCombo: Math.max(state.bestCombo || 0, r.best), peakPlayed: (state.peakPlayed || 0) + 1,
+  });
+  addXp(xp, { float: true });
+}
+
+function peakContinue() {
+  const d = state.day;
+  if (!d?.peak) return;
+  d.peak = null;
+  go({});
+}

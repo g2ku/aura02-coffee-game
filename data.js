@@ -653,6 +653,7 @@ const GOALS = [
   { id: "first_week", icon: "📅", name: "Продержаться неделю", reward: 0, check: (g) => g.dayNum >= 7, progress: (g) => [g.dayNum, 7] },
   { id: "cups100", icon: "☕", name: "100 чашек за день", reward: 50_000, check: (g) => g.bestCups >= 100, progress: (g) => [g.bestCups, 100] },
   { id: "rating45", icon: "⭐", name: "Средний рейтинг 4.5+", reward: 80_000, check: (g) => g.rating >= 4.5 && g.dayNum >= 14, progress: (g) => [Math.round(g.rating * 10) / 10, 4.5] },
+  { id: "combo10", icon: "🔥", name: "Комбо ×10 в час пик", reward: 100_000, check: (g) => g.bestCombo >= 10, progress: (g) => [Math.min(g.bestCombo, 10), 10], hidden: (g) => !g.peakOpen },
   { id: "month_plus", icon: "📈", name: "Месяц в плюсе", reward: 100_000, check: (g) => g.plusMonths >= 1, progress: (g) => [g.plusMonths, 1] },
   { id: "upgrades5", icon: "🛠️", name: "5 улучшений", reward: 100_000, check: (g) => g.upgrades >= 5, progress: (g) => [g.upgrades, 5] },
   { id: "cups200", icon: "🔥", name: "200 чашек за день", reward: 150_000, check: (g) => g.bestCups >= 200, progress: (g) => [g.bestCups, 200] },
@@ -1080,18 +1081,18 @@ const XP = {
 //   { type: "perk", icon, name, desc, fx: { trafficPct|quality|popGrowth: N } } — постоянный бонус
 // Всё, чего нет в таблице, доступно с 1-го уровня. Новые награды этапов 2–7 (гости, города, ...)
 // добавляются сюда же: { type: "guest"|"city"|..., id, icon, name, kind, where? } — карточка и замок заработают сами.
-const LEVEL_STEPS = [30, 40, 55, 80, 120]; // шаг до уровней 2…6
+const LEVEL_STEPS = [28, 27, 55, 80, 120]; // шаг до уровней 2…6
 const LEVEL_GROWTH = 1.15;                 // дальше каждый шаг больше на 15%
 const LEVEL_ROWS = [
   { title: "Открытие", text: "Двери открыты, вывеска горит.", cash: 0, unlock: [] },
   { title: "Первые постоянные", text: "Кто-то вернулся во второй раз. Это уже что-то!", cash: 30_000,
     unlock: [{ type: "drink", id: "raf" }, { type: "plan", id: "flyers" }, { type: "upgrade", id: "owner_skill" }] },
   { title: "Запах свежего кофе", text: "Прохожие замедляют шаг у твоей двери.", cash: 35_000,
-    unlock: [{ type: "drink", id: "tea" }, { type: "upgrade", id: "train_staff" }, { type: "upgrade", id: "helper" }] },
+    unlock: [{ type: "feature", id: "peak", icon: "🔥", name: "Час пик", kind: "Мини-игра за стойкой: утром", where: null }, { type: "drink", id: "tea" }, { type: "upgrade", id: "train_staff" }, { type: "upgrade", id: "helper" }] },
   { title: "Своя кофейня", text: "Пора сделать место по-настоящему своим.", cash: 40_000,
     unlock: [{ type: "decor", id: "painting" }, { type: "theme", id: "scandi" }] },
   { title: "Район заметил", text: "Про тебя пишут в местных чатах.", cash: 50_000,
-    unlock: [{ type: "drink", id: "flat" }, { type: "plan", id: "happy" }, { type: "upgrade", id: "hire_barista" }, { type: "upgrade", id: "loyalty" }] },
+    unlock: [{ type: "feature", id: "peak2", icon: "🥪", name: "Обеденный час пик", kind: "Второй час пик в день", where: null }, { type: "drink", id: "flat" }, { type: "plan", id: "happy" }, { type: "upgrade", id: "hire_barista" }, { type: "upgrade", id: "loyalty" }] },
   { title: "Бариста со стажем", text: "Руки сами знают, как держать питчер.", cash: 55_000,
     unlock: [{ type: "drink", id: "matcha" }, { type: "decor", id: "cat" }, { type: "upgrade", id: "smm" }] },
   { title: "Любимое место", text: "Тебе машут из окон соседних домов.", cash: 60_000,
@@ -1153,3 +1154,35 @@ const LEVELS = (() => {
     return { lvl: i + 1, xp, ...r };
   });
 })();
+
+// ============================================================
+//  Час пик — мини-игра за стойкой (js/peak.js)
+//  В выбранные часы день встаёт на паузу: у гостей над головой заказ,
+//  внизу кнопки напитков. Верно — чаевые с комбо-множителем, неверно/долго — гость уходит злым.
+//  Итог часа: выручка этого часа ×(от revMin до revMax по доле довольных гостей), чаевые, оценка дня, XP.
+//  «Бариста справятся сами» — обычный день без бонусов и штрафов.
+// ============================================================
+const PEAK = {
+  hours: [{ h: 1, unlock: "peak" }, { h: 5, unlock: "peak2" }], // h — номер часа дня (0 = 8:00); unlock — id в LEVELS
+  duration: 36_000,       // сколько длится час пик, мс
+  minHourGuests: 4,       // меньше гостей в этот час — пик не наступает
+  maxQueue: 3,            // сколько гостей ждут одновременно
+  arrive: [2300, 1500],   // пауза между гостями, мс: в начале → в конце
+  patience: [6000, 4000], // терпение гостя, мс: в начале → в конце
+  grace: 4000,            // после конца времени ещё столько ждём оставшихся
+  faces: ["🙂", "😀", "😎", "🤓", "😊", "🥱"],
+  kinds: [
+    { id: "normal", weight: 70, pay: 1, patience: 1, rating: 1 },
+    { id: "student", weight: 12, pay: 0.6, patience: 1.45, rating: 1, face: "🎒", tag: "школьник" },
+    { id: "vip", weight: 10, pay: 2.5, patience: 0.65, rating: 1, face: "💼", tag: "VIP" },
+    { id: "critic", weight: 8, pay: 1.3, patience: 1, rating: 3, face: "🧐", tag: "критик ×3" },
+  ],
+  combo: [0, 2, 4, 6, 8], // с какой серии верных заказов множитель чаевых ×1 … ×5
+  tipPct: 0.12,           // чаевые = цена напитка × tipPct × множитель × pay гостя
+  revMin: -0.2, revMax: 0.45, // выручка часа пик ×(1 + от revMin до revMax); доля довольных 0 → revMin, 1 → revMax
+  refGuests: 18,          // чаевые масштабируются размером часа: обслужено в этот час / refGuests (в пределах tipScale)
+  tipScale: [0.3, 3],
+  minGuests: 3,           // меньше гостей обслужено — бонус/штраф выручки не считается
+  rating: { ok: 0.015, bad: 0.03, min: -0.2, max: 0.2 }, // изменение оценки дня за довольного / ушедшего злым гостя (критик ×3)
+  xpOrder: 1, xpBonus: 8, // XP за верный заказ и бонус за долю довольных
+};

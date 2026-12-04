@@ -11,6 +11,7 @@ function render() {
   clearTimeout(dayTimer);
   app.classList.toggle("no-anim", state.screen === lastScreen && state.screen !== "story");
   lastScreen = state.screen;
+  if (state.screen === "day") preparePeak();
   app.innerHTML = (screens[state.screen] || screens.intro)();
   if (state.screen === "name") {
     document.getElementById("nameInput").addEventListener("keydown", (e) => e.key === "Enter" && actions["confirm-name"]());
@@ -25,7 +26,7 @@ function render() {
     Sound.alert();
     setTimeout(() => document.querySelector(".decision")?.scrollIntoView({ behavior: "smooth", block: "center" }), 50);
   }
-  if (state.screen === "day" && state.dayShown < state.day.hours.length && !decisionWaiting(state.day)) {
+  if (state.screen === "day" && state.dayShown < state.day.hours.length && !decisionWaiting(state.day) && !state.day.peak) {
     const tick = () => {
       if (LevelFx.open) { dayTimer = setTimeout(tick, 300); return; } // пока открыт экран уровня — день на паузе
       const h = state.day.hours[state.dayShown];
@@ -252,9 +253,13 @@ const actions = {
   // --- день ---
   "day-skip": () => {
     const d = state.day;
-    const stop = d.decision && !d.decision.result ? d.decision.hour + 1 : d.hours.length;
+    const stop = Math.min(d.decision && !d.decision.result ? d.decision.hour + 1 : d.hours.length, nextPeakStop(d));
     go({ dayShown: Math.max(state.dayShown, stop) });
   },
+  "peak-start": () => peakStart(),
+  "peak-skip": () => peakSkip(),
+  "peak-order": (el) => peakOrder(el.dataset.id),
+  "peak-continue": () => peakContinue(),
   decide: (el) => applyDecision(+el.dataset.idx),
   "set-plan": (el) => { if (!isUnlocked("plan", el.dataset.id)) return; haptic(); keepScroll({ dayPlan: el.dataset.id }); },
   "take-loan": (el) => takeLoan(el.dataset.id, +el.dataset.amount),
