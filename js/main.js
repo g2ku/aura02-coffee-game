@@ -20,6 +20,8 @@ function render() {
   updateBackButton();
   if (state.screen === "day") { catchUpDayXp(); regularTick(); }
   maybeShowLevelUp();
+  netWelcomeToast();
+  maybeShowChest();
   if (state.screen === "day" && decisionWaiting(state.day) && lastDecisionScrolled !== state.dayNum) {
     lastDecisionScrolled = state.dayNum;
     notify("warning");
@@ -40,7 +42,7 @@ function render() {
 }
 
 // ---------- Системная кнопка «Назад» в Telegram ----------
-const BACK_SELECTOR = '.bar [data-action="to-hub"], .bar [data-action="open-finance"], .bar [data-action="setup-back"], .bar [data-action="back-choose"], .bar [data-action="summary-back"]';
+const BACK_SELECTOR = '.bar [data-action="to-hub"], .bar [data-action="open-finance"], .bar [data-action="setup-back"], .bar [data-action="back-choose"], .bar [data-action="summary-back"], .bar [data-action="open-network"]';
 const tgBack = tg?.BackButton && tg.isVersionAtLeast?.("6.1") ? tg.BackButton : null;
 tgBack?.onClick(() => app.querySelector(BACK_SELECTOR)?.click());
 function updateBackButton() {
@@ -62,7 +64,7 @@ function setupScene() {
     plants: furn === "design" ? 2 : furn === "cozy" ? 1 : 0 + (upLevel("terrace") ? 1 : 0),
     lights: furn === "design" || upLevel("terrace") > 0, price: Math.min(...Object.values(menuOf()).filter((m) => m.on).map((m) => m.price)), weather: weatherId || "cloud",
     dim: state.screen === "hub",
-    theme: themeOf(), decor: state.decor || {},
+    theme: ptTheme(), decor: atMain() ? state.decor || {} : {},
     interactive: state.screen === "day", upsell: RUSH.upsellChance, upsellIcon: upsellItem(s).icon,
   });
   if (state.screen === "style") { if (scene.mode !== "style") { scene.clear(); scene.mode = "style"; } scene.idle(6); }
@@ -198,6 +200,7 @@ const actions = {
       lastLogin: "", streak: 0, dailyPending: null,
       xpVer: 1, xp: 0, level: 1, lvlSeen: 1, xpWelcome: false, heroTaps: 0,
       regs: {}, regLast: 0, albumClaimed: [], albumSel: "",
+      at: "main", netVer: 1, netWelcome: false, netSel: "", openSel: null, brSel: "", brHire: false, chest: null, branches: [],
       nextWeather: pickWeather(1), toast: "🎉 Кофейня готова к открытию! Загляни в «Финансы», чтобы понять, как работают налог и платежи.",
     });
     checkDaily(); render();
@@ -309,7 +312,6 @@ const actions = {
       toast: `🎁 +${money(p.reward)} за вход. Серия: ${daysWord(p.streak)}.` });
   },
   "open-style": () => { window.scrollTo(0, 0); go({ screen: "style", toast: "" }); },
-  "open-network": () => { window.scrollTo(0, 0); go({ screen: "network", toast: "" }); },
   "buy-theme": (el) => {
     const t = THEMES.find((x) => x.id === el.dataset.id);
     if (t.id === themeOf().id || t.cost > state.cash || !isUnlocked("theme", t.id)) return;
@@ -321,15 +323,6 @@ const actions = {
     if (state.decor?.[d.id] || d.cost > state.cash || !isUnlocked("decor", d.id)) return;
     Sound.good();
     keepScroll({ decor: { ...(state.decor || {}), [d.id]: true }, cash: state.cash - d.cost, ledger: { ...state.ledger, style: (state.ledger.style || 0) + d.cost }, toast: `${d.icon} ${d.name} — теперь в кофейне!` });
-  },
-  "open-branch": (el) => {
-    const o = locOption(el.dataset.id);
-    const cost = o.upfront + BRANCH.fitout;
-    if (cost > state.cash || (state.branches || []).length >= BRANCH.max) return;
-    notify("success"); Sound.good();
-    const branches = [...(state.branches || []), { id: `${o.id}-${state.dayNum}`, locId: o.id, opened: state.dayNum + 1, pop: 25, lastGuests: null, lastProfit: null }];
-    window.scrollTo(0, 0);
-    go({ branches, cash: state.cash - cost, ledger: { ...state.ledger, upgrades: state.ledger.upgrades + cost }, screen: "hub", toast: `🏙️ Открыли Aura02 — ${o.name}! Филиал начнёт работать завтра.` });
   },
   "rival-scout": () => {
     if (state.cash < RIVAL.scoutCost) return;
@@ -374,7 +367,7 @@ const actions = {
     const r = state.report;
     shareText(`📊 Месяц ${r.month} в моей кофейне Aura02 Coffee: ${signMoney(r.net)}, ☕ ${fmt(r.served)} чашек, ★ ${r.avgRating.toFixed(1)}. Попробуй открыть свою!`);
   },
-  "share-win": () => shareText(`🏆 Накопил(а) ${money(state.cash)} на вторую кофейню за ${daysWord(state.dayNum)}! Попробуй быстрее.`),
+  "share-win": () => shareText(`👑 Моя сеть Aura02 Coffee: ${pointCount()} кофеен за ${daysWord(state.dayNum)}, выручка сети ${money(netMonthRevenue())} в месяц! Сможешь быстрее?`),
   "day-results": () => { window.scrollTo(0, 0); state.day.profit >= 0 ? Sound.good() : Sound.bad(); finishDayXp(); go({ screen: "results" }); },
   "open-album": () => {
     if (!albumOpen()) { Sound.bad(); return keepScroll({ toast: `📖 Альбом гостей ${lockText("feature", "album")}.` }); }
@@ -400,8 +393,18 @@ app.addEventListener("click", (e) => {
   actions[name](el);
 });
 
+Object.assign(screens, netScreens);
+Object.assign(actions, netActions);
+
 Sound.on = state.sound !== false;
 migrateXp();
+migrateNet();
+netCheck(); // офлайн-выручка филиалов (до checkDaily: он сохраняет и сдвигает время последнего входа)
 checkDaily();
 render();
 cloudLoad();
+// Вернулся в игру из фона — филиалы могли накопить выручку
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { if (state.screen === "hub") save(); return; }
+  if (state.screen === "hub") { netCheck(); render(); }
+});

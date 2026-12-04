@@ -1,0 +1,387 @@
+// ============================================================
+//  Aura02 Coffee — сеть кофеен: карта города, карточки точек, вкладки на главном, сундучок офлайн-выручки (этап 4)
+//  Грузится после ui.js, до main.js. Логика и расчёты — в network.js, баланс и тексты — в data.js.
+// ============================================================
+
+// ---------- Вкладки точек на главном экране ----------
+function pointTabs() {
+  if (!branchList().length) return "";
+  const at = curPoint().id;
+  return `
+    <div class="pt-tabs" role="tablist">
+      ${points().map((p) => `<button class="pt-tab ${p.id === at ? "active" : ""}" role="tab" data-action="set-at" data-id="${p.id}"><span>${p.icon}</span><b>${esc(p.short)}</b></button>`).join("")}
+      <button class="pt-tab map" data-action="open-network" aria-label="Карта города"><span>🗺️</span><b>Карта</b></button>
+    </div>`;
+}
+
+// ---------- Панель сети на главном ----------
+function networkPanel() {
+  const br = branchList();
+  if (!netAvailable()) {
+    const lv = BRANCH.levels[0];
+    return `<div class="panel network teaser"><div class="kv"><h3>🏙️ Сеть кофеен</h3><span class="muted">${curLevel() >= lv - 3 ? `ещё ${Math.max(0, lv - curLevel())} ур.` : "🔒"}</span></div><p class="muted">Откроется на ${lv} уровне: карта города, районы, управляющие и офлайн-выручка. Копи на вторую точку.</p></div>`;
+  }
+  const nextIdx = br.length;
+  const nextBlock = nextIdx >= BRANCH.max ? "" : curLevel() < BRANCH.levels[nextIdx] ? `Следующая точка — с ${BRANCH.levels[nextIdx]} уровня` : `Можно открыть точку · от ${money(Math.min(...DISTRICTS.filter((d) => !openBlock(d.id)).map((d) => openCost(d.id))))}`;
+  return `
+    <div class="panel network">
+      <div class="kv"><h3>🏙️ Сеть Aura02</h3><span class="muted">${pointCount()} из ${BRANCH.max + 1} точек</span></div>
+      ${points().map((p) => {
+        const b = p.b;
+        const last = p.main ? state.history[state.history.length - 1] : null;
+        return `<div class="kv net-row" data-action="${p.main ? "set-at" : "br-open"}" data-id="${p.id}"><span>${p.icon} ${esc(p.name)}${p.main ? " · главная" : ""}<br/><small class="muted">${b ? `${b.rating ? "★ " + b.rating.toFixed(1) + " · " : ""}${specOf(b) ? specOf(b).icon + " " + specOf(b).name : ""}` : last ? `★ ${last.rating}` : ""}</small></span>
+          <b class="${b ? ((b.lastProfit || 0) >= 0 ? "pos" : "neg") : "muted"}">${b ? (b.lastProfit != null ? signMoney(b.lastProfit) + "/д" : "открытие") : "ты здесь"}</b></div>`;
+      }).join("")}
+      ${nextBlock ? `<p class="muted">${nextBlock}</p>` : `<p class="muted">Все районы заняты 🎉</p>`}
+      <button class="btn small primary" data-action="open-network">🗺️ Карта города</button>
+    </div>`;
+}
+
+// Сеть целиком в итогах дня
+function netDayPanel(d) {
+  if (!d.net?.length) return "";
+  const tot = d.net.reduce((s, r) => s + r.profit, 0);
+  return `
+    <div class="panel">
+      <div class="kv"><h3>🏙️ Остальные точки сети</h3></div>
+      ${d.net.map((r) => `<div class="kv"><span>${r.icon} ${esc(r.name)}<br/><small class="muted">☕ ${r.guests - r.lost}${r.lost ? ` · ушли ${r.lost}` : ""} · ★ ${r.rating}</small></span><b class="${r.profit >= 0 ? "pos" : "neg"}">${signMoney(r.profit)}</b></div>`).join("")}
+      <div class="kv total"><span>Сеть сегодня${d.at && d.at !== "main" ? "" : " (без главной)"}</span><b class="${tot >= 0 ? "pos" : "neg"}">${signMoney(tot)}</b></div>
+      <p class="muted">Выручка до аренды и зарплат — они платятся раз в ${CONFIG.monthDays} дней.</p>
+    </div>`;
+}
+
+// ---------- Карта города (SVG) ----------
+const MAP_ROADS = [["center", "tech"], ["center", "uni"], ["center", "bc"], ["center", "station"], ["center", "sleep"], ["center", "mall"], ["center", "embank"], ["uni", "sleep"], ["bc", "station"], ["station", "mall"], ["tech", "bc"], ["tech", "uni"], ["sleep", "embank"], ["mall", "embank"]];
+function cityMap() {
+  const open = new Set(branchList().map((b) => b.locId)), mainD = mainDistId();
+  const P = (id) => distById(id);
+  const roads = MAP_ROADS.map(([a, b]) => `<line class="map-road" x1="${P(a).x}" y1="${P(a).y}" x2="${P(b).x}" y2="${P(b).y}"/>`).join("");
+  const nodes = DISTRICTS.map((d) => {
+    const isMain = d.id === mainD, isOpen = open.has(d.id);
+    const lock = !isMain && !isOpen && openBlock(d.id) && !openBlock(d.id).startsWith("Все");
+    const cls = ["mp", isMain ? "main" : "", isOpen ? "open" : "", state.netSel === d.id ? "sel" : "", lock ? "lock" : ""].join(" ");
+    const badge = isMain ? "☕" : isOpen ? "✓" : lock ? "🔒" : "＋";
+    return `<g class="${cls}" data-action="map-pick" data-id="${d.id}" transform="translate(${d.x} ${d.y})" role="button" aria-label="${esc(d.name)}">
+      ${isMain || isOpen ? `<circle class="mp-glow" r="33"/>` : ""}
+      <circle class="mp-sel" r="31"/>
+      <circle class="mp-c" r="25"/>
+      <text class="mp-i" y="8" text-anchor="middle">${d.icon}</text>
+      <circle class="mp-bg" cx="19" cy="-19" r="9"/><text class="mp-b" x="19" y="-15.5" text-anchor="middle">${badge}</text>
+      <text class="mp-l" y="43" text-anchor="middle">${esc(d.short)}</text>
+    </g>`;
+  }).join("");
+  return `
+    <svg viewBox="0 0 340 290" class="city-map" role="img" aria-label="Карта города">
+      <path class="map-river" d="M0 266 C70 244 112 286 182 272 S290 252 340 270 L340 290 L0 290 Z"/>
+      <ellipse class="map-park" cx="110" cy="160" rx="30" ry="18"/><ellipse class="map-park" cx="232" cy="115" rx="22" ry="14"/><ellipse class="map-park" cx="38" cy="140" rx="20" ry="12"/>
+      ${roads}${nodes}
+    </svg>`;
+}
+
+const specChip = (sp, dist, on, action, id, extra = "") => {
+  const fit = dist?.fit?.[sp.id];
+  return `<button class="spec ${on ? "active" : ""}" data-action="${action}" data-id="${sp.id}" ${extra}><span>${sp.icon}</span><div><b>${sp.name}</b><small>${sp.desc}</small>${fit ? `<i class="fit">👍 хорошо заходит здесь: +${fit}% гостей</i>` : ""}</div></button>`;
+};
+const mgrCardHtml = (m, spec, on, action, idx) => {
+  const tr = traitOf(m);
+  return `<button class="mgr ${on ? "active" : ""}" data-action="${action}" data-i="${idx}">
+    <span class="mgr-ic">${m.ic}</span>
+    <div><b>${esc(m.n)}</b><small class="gold">${mgrStars(m.sk)}</small><small>${tr.icon} ${tr.name}: ${tr.desc}</small></div>
+    <em>${money(mgrPay(m, spec))}<small>/мес</small></em></button>`;
+};
+
+// Карточка выбранного района на карте
+function districtCard(id) {
+  const d = distById(id);
+  if (!d) return "";
+  const L = distLoc(id);
+  const b = branchList().find((x) => x.locId === id);
+  const isMain = id === mainDistId();
+  const blk = openBlock(id);
+  const rv = d.rival;
+  const q = shopStats().quality;
+  const tol = L.fx.tolerance;
+  const head = `
+    <div class="kv"><h3>${d.icon} ${esc(d.name)}</h3><span class="muted">${esc(d.aud)}</span></div>
+    <p class="muted">${esc(d.desc)}</p>
+    <div class="dstats">
+      <div><small>Поток</small><b>до ~${Math.round(L.fx.maxDaily * BRANCH.share)}</b><span class="muted">гостей в день</span></div>
+      <div><small>Аренда</small><b>${money(L.monthly)}</b><span class="muted">в месяц</span></div>
+      <div><small>Чек</small><b>${tol >= 1.2 ? "высокий" : tol >= 1 ? "средний" : "скромный"}</b><span class="muted">${tol >= 1.2 ? "платят хорошо" : tol >= 1 ? "нормально" : "считают деньги"}</span></div>
+      <div><small>Выходные</small><b class="${L.fx.weekend >= 0 ? "pos" : "neg"}">${L.fx.weekend > 0 ? "+" : ""}${L.fx.weekend}%</b><span class="muted">к гостям</span></div>
+    </div>
+    <div class="kv"><span>⚔️ Конкурент: «${esc(rv.name)}»</span><b class="neg">−${b ? rivalDistPct(b, withAt(b.id, () => shopStats().quality)) : Math.round(rv.pct * clamp(1.3 - (q - 50) / 60, 0.3, 1.3))}%</b></div>
+    <p class="muted">Чем лучше кофе, тем меньше гостей он забирает.${d.season ? ` ${d.season.summer ? "Летом поток растёт, зимой падает." : ""}` : ""}</p>`;
+  if (isMain) return `<div class="panel dcard">${head}<p class="note">☕ Здесь твоя главная точка.</p></div>`;
+  if (b) {
+    return `<div class="panel dcard">${head}
+      <div class="kv"><span>${specOf(b)?.icon || ""} ${esc(specOf(b)?.name || "")} · управляющий ${esc(b.mgr?.n || "—")}</span><b class="${(b.lastProfit || 0) >= 0 ? "pos" : "neg"}">${b.lastProfit != null ? signMoney(b.lastProfit) + "/д" : "—"}</b></div>
+      <div class="row wrap"><button class="btn small primary" data-action="br-open" data-id="${b.id}">⚙️ Управлять</button><button class="btn small ghost" data-action="set-at" data-id="${b.id}" data-go="hub">▶ Играть здесь</button></div></div>`;
+  }
+  if (blk) return `<div class="panel dcard">${head}<p class="note bad">🔒 ${esc(blk)}</p></div>`;
+  // открытие: специализация + управляющий
+  const sel = state.openSel?.d === id ? state.openSel : { d: id, spec: defaultSpecFor(id), mi: 1 };
+  const cands = mgrCandidates(`${id}|${Math.floor(state.dayNum / 10)}`);
+  const cost = openCost(id);
+  const ok = cost <= state.cash;
+  return `<div class="panel dcard">${head}
+    <h3>Специализация</h3>
+    <div class="specs">${SPECS.map((sp) => specChip(sp, d, sel.spec === sp.id, "open-spec", id)).join("")}</div>
+    <h3>Управляющий <span class="muted">— один из трёх кандидатов</span></h3>
+    <div class="mgrs">${cands.map((m, i) => mgrCardHtml(m, sel.spec, sel.mi === i, "open-mgr", i)).join("")}</div>
+    <div class="kv"><span>Открытие (${branchList().length + 1}-й филиал)</span><b class="${ok ? "gold" : "neg"}">${money(cost)}</b></div>
+    <div class="kv"><span class="muted">Расходы в месяц: аренда + команда + управляющий</span><b>${money(L.monthly + BRANCH.staffMonthly + mgrPay(cands[sel.mi], sel.spec))}</b></div>
+    <p class="muted">Выходит на полную мощность постепенно — за ~${BRANCH.rampDays} дней.</p>
+    <button class="btn primary" data-action="open-pt" ${ok ? "" : "disabled"}>${ok ? `🏙️ Открыть здесь · ${money(cost)}` : `Не хватает ${money(cost - state.cash)}`}</button>
+  </div>`;
+}
+
+function netBonusesPanel() {
+  return `<div class="panel">
+    <div class="kv"><h3>🎁 Бонусы сети</h3><span class="muted">по числу точек</span></div>
+    ${NET_BONUSES.map((n) => {
+      const on = pointCount() >= n.n;
+      return `<div class="kv ${on ? "" : "dim"}"><span>${on ? n.icon : "🔒"} ${n.name}<br/><small class="muted">${n.desc}</small></span><b class="${on ? "pos" : "muted"}">${on ? "работает" : `${n.n} точки`}</b></div>`;
+    }).join("")}
+  </div>`;
+}
+function netGoalsPanel() {
+  const g = goalStats(), done = new Set(state.goalsDone || []);
+  const list = GOALS.filter((x) => x.id.startsWith("net"));
+  return `<div class="panel"><div class="kv"><h3>🏆 Путь к империи</h3></div>
+    ${list.map((x) => {
+      const [cur, max] = x.progress(g), ok = done.has(x.id);
+      return `<div class="goal ${ok ? "done" : ""}"><div class="kv"><span>${x.icon} ${x.name}</span><b class="${ok ? "pos" : "muted"}">${ok ? "✓" : `${cur}/${max}`}${!ok && x.reward ? ` · +${fmt(x.reward / 1000)}k` : ""}</b></div>${ok ? "" : `<span class="meter"><i style="width:${clamp(cur / max * 100, 0, 100)}%"></i></span>`}</div>`;
+    }).join("")}</div>`;
+}
+
+const netScreens = {
+  network() {
+    const idx = branchList().length;
+    const gate = idx >= BRANCH.max ? "Весь город твой" : curLevel() < BRANCH.levels[idx] ? `Следующая точка — с ${BRANCH.levels[idx]} уровня` : "Тапни по району — и открой там точку";
+    return `
+      <section class="screen">
+        <p class="step">Сеть</p>
+        <h2>Карта города</h2>
+        <div class="hud two">
+          <div><small>Свободные деньги</small><b class="gold">${money(state.cash)}</b></div>
+          <div><small>Точек в сети</small><b>${pointCount()} / ${BRANCH.max + 1}</b></div>
+        </div>
+        ${state.toast ? `<p class="note">${state.toast}</p>` : ""}
+        <div class="panel map-wrap">${cityMap()}<p class="muted map-hint">${gate}</p></div>
+        ${state.netSel ? districtCard(state.netSel) : ""}
+        ${netBonusesPanel()}
+        ${netGoalsPanel()}
+        ${branchList().length ? `<div class="panel"><h3>Мои точки</h3>${points().map((p) => `<div class="kv net-row" data-action="${p.main ? "set-at" : "br-open"}" data-id="${p.id}" data-go="${p.main ? "hub" : ""}"><span>${p.icon} ${esc(p.name)}${p.main ? " · главная" : ""}</span><b class="muted">${p.main ? "играть" : "управлять ›"}</b></div>`).join("")}</div>` : ""}
+      </section>
+      ${bar(backBtn())}`;
+  },
+
+  branch() {
+    const b = branchList().find((x) => x.id === state.brSel);
+    if (!b) return netScreens.network();
+    const p = pointById(b.id), d = p.dist, L = distLoc(b.locId);
+    const costs = branchCosts(b);
+    const s = withAt(b.id, () => shopStats());
+    const cap = s.maxDaily * BRANCH.share;
+    const rv = rivalDistPct(b, s.quality);
+    const playing = state.at === b.id;
+    return `
+      <section class="screen">
+        <p class="step">Точка сети · с дня ${b.opened}</p>
+        <h2>${p.icon} ${esc(p.name)}</h2>
+        ${state.toast ? `<p class="note">${state.toast}</p>` : ""}
+        <div class="hud">
+          <div><small>Оценка</small><b>${b.rating ? "★ " + b.rating.toFixed(1) : "—"}</b></div>
+          <div><small>Гостей вчера</small><b>${b.lastGuests ?? "—"}</b></div>
+          <div><small>Прибыль/день</small><b class="${(b.lastProfit || 0) >= 0 ? "pos" : "neg"}">${b.lastProfit != null ? fmt(b.lastProfit / 1000) + "k" : "—"}</b></div>
+        </div>
+        <div class="panel">
+          <div class="kv"><span>🙂 Постоянный поток</span><b>~${Math.round(b.pop)} из ${Math.round(cap)}</b></div>
+          <span class="meter"><i style="width:${clamp(b.pop / cap * 100, 0, 100)}%"></i></span>
+          <p class="muted">${b.pop >= cap * 0.95 ? "Точка вышла на полную мощность." : `Растёт постепенно. Управляющий и качество кофе ускоряют рост.`}</p>
+          <div class="kv"><span>⚔️ Конкурент «${esc(d.rival.name)}»</span><b class="neg">−${rv}% гостей</b></div>
+          <div class="kv"><span>📦 Качество кофе здесь</span><b>${s.quality}/100</b></div>
+          <div class="kv"><span>⚡ Чашек/час</span><b>${s.capacity}</b></div>
+          <button class="btn ${playing ? "ghost" : "primary"}" data-action="set-at" data-id="${b.id}" data-go="hub">${playing ? "▶ Играешь здесь — на главный" : "▶ Играть день на этой точке"}</button>
+        </div>
+
+        <div class="panel">
+          <div class="kv"><h3>🧑‍💼 Управляющий</h3><b class="muted">${money(mgrPay(b.mgr, b.spec))}/мес</b></div>
+          ${b.mgr ? mgrCardHtml(b.mgr, b.spec, true, "br-keep", 0) : ""}
+          ${state.brHire ? `<p class="muted">Три кандидата. Замена стоит ${money(BRANCH.mgrChange)}.</p><div class="mgrs">${hireCandidates(b).map((m, i) => mgrCardHtml(m, b.spec, false, "br-hire", i)).join("")}</div>
+            <button class="btn small ghost" data-action="br-hire-x">Отмена</button>`
+          : `<button class="btn small ghost" data-action="br-hire-open">🔄 Найти нового · ${money(BRANCH.mgrChange)}</button>`}
+        </div>
+
+        <div class="panel">
+          <h3>Специализация</h3>
+          <div class="specs">${SPECS.map((sp) => specChip(sp, d, b.spec === sp.id, "br-spec", b.id)).join("")}</div>
+          <p class="muted">Смена стоит ${money(BRANCH.specChange)} и сбрасывает 30% постоянного потока — гости привыкают заново.</p>
+        </div>
+
+        <div class="panel">
+          <h3>Улучшения точки</h3>
+          ${BRANCH_UPS.map((u) => {
+            const lvl = b.ups?.[u.id] || 0, price = u.levels[lvl];
+            return `<div class="up ${price == null ? "done" : ""}"><div class="opt-body"><b>${u.icon} ${u.name} ${u.levels.length > 1 ? `<span class="muted">${lvl}/${u.levels.length}</span>` : ""}</b><span class="muted">${u.desc}</span></div>
+              ${price == null ? `<p class="muted">Максимум ✓</p>` : `<button class="btn small ${price > state.cash ? "ghost" : "primary"}" data-action="br-up" data-id="${u.id}" ${price > state.cash ? "disabled" : ""}>${money(price)}</button>`}</div>`;
+          }).join("")}
+        </div>
+
+        <div class="panel">
+          <h3>Расходы в месяц</h3>
+          <div class="kv"><span>Аренда</span><b>${money(costs.rent)}</b></div>
+          <div class="kv"><span>Два бариста</span><b>${money(costs.staff)}</b></div>
+          <div class="kv"><span>Управляющий</span><b>${money(costs.mgr)}</b></div>
+          <div class="kv total"><span>Итого</span><b>${money(costs.total)}</b></div>
+        </div>
+      </section>
+      ${bar(`<button class="btn ghost" data-action="open-network">← К карте</button>`)}`;
+  },
+};
+
+// ---------- Действия ----------
+const netActions = {
+  "open-network": () => {
+    if (!netAvailable()) { Sound.bad(); return keepScroll({ toast: `🏙️ Сеть кофеен ${lockText("feature", "pt2")}.` }); }
+    window.scrollTo(0, 0); go({ screen: "network", toast: "" });
+  },
+  "map-pick": (el) => {
+    Sound.click(); haptic();
+    const id = el.dataset.id;
+    const off = state.netSel === id;
+    const patch = { netSel: off ? "" : id };
+    if (!off && !branchList().some((b) => b.locId === id) && id !== mainDistId() && !openBlock(id)) patch.openSel = { d: id, spec: defaultSpecFor(id), mi: 1 };
+    keepScroll(patch);
+    if (!off) setTimeout(() => document.querySelector(".dcard")?.scrollIntoView({ behavior: "smooth", block: "nearest" }), 60);
+  },
+  "open-spec": (el) => { Sound.click(); keepScroll({ openSel: { mi: 1, ...(state.openSel || {}), d: state.netSel, spec: el.dataset.id } }); },
+  "open-mgr": (el) => { Sound.click(); keepScroll({ openSel: { spec: defaultSpecFor(state.netSel), ...(state.openSel || {}), d: state.netSel, mi: +el.dataset.i } }); },
+  "open-pt": () => {
+    const sel = state.openSel;
+    if (!sel || sel.d !== state.netSel || !openPoint()) return;
+    notify("success"); Sound.good();
+    const g = checkGoals(); // «Вторая точка» и дальше по цепочке целей сети
+    if (g.msgs.length) state.toast += "<br/>" + g.msgs.join("<br/>");
+    window.scrollTo(0, 0);
+    if (g.won) return go({ screen: "victory", won: true });
+    go({});
+  },
+  "br-open": (el) => { Sound.click(); window.scrollTo(0, 0); go({ screen: "branch", brSel: el.dataset.id, brHire: false, toast: "" }); },
+  "br-keep": () => {},
+  "br-hire-open": () => { Sound.click(); keepScroll({ brHire: true }); },
+  "br-hire-x": () => { Sound.click(); keepScroll({ brHire: false }); },
+  "br-hire": (el) => {
+    const b = branchList().find((x) => x.id === state.brSel);
+    if (!b || !hireManager(b, +el.dataset.i)) return;
+    Sound.good(); keepScroll({ brHire: false, toast: `🧑‍💼 Новый управляющий — ${state.branches.find((x) => x.id === b.id).mgr.n}.` });
+  },
+  "br-spec": (el) => {
+    const b = branchList().find((x) => x.id === state.brSel);
+    if (!b || !setSpec(b, el.dataset.id)) return;
+    Sound.good(); keepScroll({ toast: `${SPECS.find((x) => x.id === el.dataset.id).icon} Точка переоборудована.` });
+  },
+  "br-up": (el) => {
+    const b = branchList().find((x) => x.id === state.brSel);
+    if (!b || !buyBranchUp(b, el.dataset.id)) return;
+    Sound.good(); notify("success"); keepScroll({ toast: `✅ ${BRANCH_UPS.find((x) => x.id === el.dataset.id).name} — готово.` });
+  },
+  "set-at": (el) => {
+    const id = el.dataset.id;
+    if (id !== "main" && !branchList().some((b) => b.id === id)) return;
+    Sound.click(); haptic();
+    if (el.dataset.go === "hub" || state.screen !== "hub") { window.scrollTo(0, 0); return go({ at: id, screen: "hub", toast: "" }); }
+    const y = window.scrollY; go({ at: id, toast: "" }); window.scrollTo(0, y);
+  },
+};
+
+// ---------- Сундучок: выручка, накопленная пока тебя не было ----------
+const ChestFx = { open: false, el: null };
+function maybeShowChest() {
+  if (ChestFx.open || LevelFx.open || RegFx.open || !state.chest || state.screen !== "hub") return;
+  showChest();
+}
+function showChest() {
+  const c = state.chest;
+  const el = document.createElement("div");
+  el.className = "lvl-overlay chest-overlay";
+  const rows = (c.parts || []).map((x) => { const p = pointById(x.id); return `<div class="kv"><span>${p.icon} ${esc(p.name)}</span><b class="pos">+${money(x.amount)}</b></div>`; }).join("");
+  el.innerHTML = `
+    <div class="lvl-card chest-card" role="dialog" aria-label="Выручка сети">
+      <div class="lvl-kicker">Пока тебя не было</div>
+      <div class="chest-ico" id="chestIco">💰</div>
+      <h2>Выручка сети</h2>
+      <p class="muted">Филиалы работали ${c.hours >= BRANCH.offline.capHours ? `целых ${BRANCH.offline.capHours}+ ч` : `около ${Math.max(1, Math.round(c.hours))} ч`} и копили прибыль.</p>
+      <div class="chest-amt" id="chestAmt">+0 ${CONFIG.currency}</div>
+      <div class="chest-rows">${rows}</div>
+      <div class="lvl-btns"><button class="btn primary" data-claim>💰 Забрать выручку сети</button></div>
+    </div>`;
+  document.body.appendChild(el);
+  ChestFx.open = true; ChestFx.el = el;
+  haptic("heavy"); Sound.levelUp?.();
+  const amtEl = el.querySelector("#chestAmt"), t0 = performance.now();
+  const tick = (t) => {
+    const k = Math.min(1, (t - t0) / 1100);
+    amtEl.textContent = "+" + money(c.amount * (1 - Math.pow(1 - k, 3)));
+    if (k < 1 && ChestFx.open) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+  burstCoins(el.querySelector("#chestIco"), 14);
+  el.addEventListener("click", (e) => {
+    Sound.unlock();
+    if (!e.target.closest("[data-claim]")) return;
+    const ico = el.querySelector("#chestIco").getBoundingClientRect();
+    const sum = claimChest();
+    Sound.good(); notify("success");
+    el.remove(); ChestFx.open = false; ChestFx.el = null;
+    render();
+    flyCoinsFrom(ico, 14);
+    keepScroll({ toast: `💰 Выручка сети: +${money(sum)}` });
+  });
+}
+// Монетки выпрыгивают из сундучка
+function burstCoins(anchor, n) {
+  if (!anchor?.animate) return;
+  const r = anchor.getBoundingClientRect();
+  for (let i = 0; i < n; i++) {
+    const c = document.createElement("span");
+    c.className = "coin-fly";
+    c.textContent = "🪙";
+    c.style.left = r.left + r.width / 2 + "px"; c.style.top = r.top + r.height / 3 + "px";
+    document.body.appendChild(c);
+    const a = (-Math.PI / 2) + (Math.random() - 0.5) * 2.4, v = 60 + Math.random() * 90;
+    c.animate([
+      { transform: "translate(0,0) scale(.6)", opacity: 0 },
+      { transform: `translate(${Math.cos(a) * v}px,${Math.sin(a) * v}px) scale(1.1)`, opacity: 1, offset: 0.45 },
+      { transform: `translate(${Math.cos(a) * v * 1.2}px,${Math.sin(a) * v * 0.6 + 70}px) scale(.9)`, opacity: 0 },
+    ], { duration: 1100 + Math.random() * 400, delay: i * 60, easing: "ease-out", fill: "both" }).onfinish = () => c.remove();
+  }
+}
+// Монетки летят из точки на экране в счётчик денег
+function flyCoinsFrom(rect, n) {
+  const target = document.querySelector(".hud b.gold");
+  if (!target || !rect) return;
+  const b = target.getBoundingClientRect();
+  for (let i = 0; i < n; i++) {
+    const c = document.createElement("span");
+    c.className = "coin-fly";
+    c.textContent = "🪙";
+    const x0 = rect.left + rect.width / 2 + (Math.random() - 0.5) * 30, y0 = rect.top + rect.height / 2;
+    const x1 = b.left + b.width / 2, y1 = b.top + b.height / 2;
+    c.style.left = x0 + "px"; c.style.top = y0 + "px";
+    document.body.appendChild(c);
+    c.animate([
+      { transform: "translate(0,0) scale(.8)", opacity: 0 },
+      { transform: `translate(${(Math.random() - 0.5) * 50}px,-30px) scale(1.2)`, opacity: 1, offset: 0.25 },
+      { transform: `translate(${x1 - x0}px,${y1 - y0}px) scale(.55)`, opacity: 0.9 },
+    ], { duration: 800 + Math.random() * 250, delay: i * 70, easing: "cubic-bezier(.4,0,.6,1)", fill: "both" }).onfinish = () => c.remove();
+  }
+}
+// Приветствие после переезда старой сети на карту
+function netWelcomeToast() {
+  if (!state.netWelcome || state.screen !== "hub") return;
+  state.netWelcome = false;
+  state.toast = `🏙️ Сеть переехала на карту города! Твои ${branchList().length} филиала на месте: у каждого теперь есть управляющий, специализация и свои улучшения. Загляни в «🗺️ Карта».`;
+  save();
+}

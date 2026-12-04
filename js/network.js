@@ -1,0 +1,252 @@
+// ============================================================
+//  Aura02 Coffee — сеть кофеен: точки, управляющие, расчёт точек-«автоматов», офлайн-выручка (этап 4)
+//  Грузится после guests.js. Интерфейс сети — в netui.js. Баланс и тексты — BRANCH, DISTRICTS, SPECS, MGR_*, BRANCH_UPS, NET_BONUSES в data.js.
+//
+//  Как это устроено:
+//   • Точка = главная кофейня ("main") или филиал (state.branches[i]). state.at — точка, на которой игрок играет день.
+//   • shopStats() и всё, что от неё зависит, считается «для точки state.at»: pFx(ключ) берёт улучшения главной (upFx) или филиала (branchFx).
+//     Оборудование, зерно, меню и цены — общие для сети; бонусы сети (netFx), уровни и друзья-гости — тоже.
+//   • Остальные точки за день считает autoDay() (упрощённая версия simulateDay). Её результат — в day.net.
+// ============================================================
+
+// ---------- Точки ----------
+const branchList = () => state.branches || [];
+const pointCount = () => 1 + branchList().length;
+const curBranch = () => (state.at && state.at !== "main" ? branchList().find((b) => b.id === state.at) : null) || null;
+const atMain = () => !curBranch();
+function withAt(id, fn) {
+  const prev = state.at;
+  state.at = id;
+  try { return fn(); } finally { state.at = prev; }
+}
+const distById = (id) => DISTRICTS.find((d) => d.id === id);
+const distLoc = (id) => { const d = distById(id); return (d?.base ? locOption(d.base) : d) || locOption(id); }; // upfront, monthly, fx
+const mainDistId = () => state.choices?.location;
+const curDistId = () => curBranch()?.locId || mainDistId();
+const locFx = () => (curBranch() ? distLoc(curBranch().locId)?.fx : chosen("location")?.fx) || {};
+const curPop = () => (curBranch() ? curBranch().pop : state.pop);
+const specOf = (b) => SPECS.find((x) => x.id === b?.spec) || null;
+const traitOf = (m) => MGR_TRAITS.find((x) => x.id === m?.t) || null;
+
+// Все точки для показа: { id, icon, name, short, main, b, dist }
+function points() {
+  const md = distById(mainDistId());
+  const list = [{ id: "main", icon: "☕", name: md?.name || "Главная", short: "Главная", main: true, dist: md, b: null }];
+  for (const b of branchList()) {
+    const d = distById(b.locId);
+    list.push({ id: b.id, icon: d?.icon || "🏪", name: d?.name || b.locId, short: d?.short || d?.name || "Точка", main: false, dist: d, b });
+  }
+  return list;
+}
+const pointById = (id) => points().find((p) => p.id === id) || points()[0];
+const curPoint = () => pointById(curBranch()?.id || "main");
+// Тема стен на сцене: у главной — выбранная игроком, у филиала — по специализации
+const ptTheme = () => (curBranch() ? THEMES.find((t) => t.id === specOf(curBranch())?.theme) : null) || themeOf();
+
+// ---------- Эффекты точки ----------
+function branchFx(key, b = curBranch()) {
+  if (!b) return 0;
+  let s = 0;
+  for (const u of BRANCH_UPS) s += (u.fx[key] || 0) * (b.ups?.[u.id] || 0);
+  s += specOf(b)?.fx[key] || 0;
+  s += traitOf(b.mgr)?.fx[key] || 0;
+  if (b.mgr && key === "quality") s += (b.mgr.sk - 3) * MGR.skillQ;
+  if (b.mgr && key === "trafficPct") s += b.mgr.sk * MGR.skillPct;
+  return s;
+}
+const pFx = (key) => (atMain() ? upFx(key) : branchFx(key));
+const netFx = (key) => NET_BONUSES.reduce((s, n) => s + (pointCount() >= n.n ? n.fx[key] || 0 : 0), 0);
+
+// Конкурент района, соседи и сезон: % к потоку гостей филиала (отрицательный — забирают)
+function rivalDistPct(b, quality) {
+  const rv = distById(b.locId)?.rival?.pct || 0;
+  return Math.round(rv * clamp(1.3 - (quality - 50) / 60, 0.3, 1.3));
+}
+function ptExtraPct(b, d, quality) {
+  const dist = distById(b.locId);
+  if (!dist) return 0;
+  let p = dist.fit?.[b.spec] || 0;
+  p -= rivalDistPct(b, quality);
+  p -= Math.max(0, pointCount() - 2) * BRANCH.cannibal * 100;
+  p += dist.season?.[seasonKey(d)] || 0;
+  return p;
+}
+
+// ---------- Деньги ----------
+const mgrPay = (m, spec) => m ? Math.round((MGR.base + MGR.perSkill * m.sk) * (1 + (traitOf(m)?.fx.salaryPct || 0) / 100) * (1 + (SPECS.find((x) => x.id === spec)?.fx.salaryPct || 0) / 100) / 1000) * 1000 : 0;
+function branchCosts(b) {
+  const econ = 1 - bonus("economy") / 100;
+  const sal = 1 + (specOf(b)?.fx.salaryPct || 0) / 100;
+  const rent = (distLoc(b.locId)?.monthly || 0) * econ;
+  const staff = BRANCH.staffMonthly * sal * econ;
+  const mgr = mgrPay(b.mgr, b.spec) * econ;
+  return { rent, staff, mgr, total: rent + staff + mgr };
+}
+const branchBills = () => branchList().reduce((s, b) => s + branchCosts(b).total, 0);
+
+// Стоимость открытия точки в районе (растёт с каждой новой точкой)
+function openCost(distId, idx = branchList().length) {
+  const L = distLoc(distId);
+  return Math.round((((L?.upfront || 0) + BRANCH.fitout) * (BRANCH.costMul[idx] ?? BRANCH.costMul[BRANCH.costMul.length - 1])) / 50_000) * 50_000;
+}
+// Почему нельзя открыть точку в этом районе (пустая строка — можно)
+function openBlock(distId) {
+  const idx = branchList().length;
+  if (distId === mainDistId()) return "Здесь твоя главная точка";
+  if (branchList().some((b) => b.locId === distId)) return "Здесь уже есть Aura02";
+  if (idx >= BRANCH.max) return "Все районы города заняты";
+  if (curLevel() < BRANCH.levels[idx]) return `Следующая точка откроется на ${BRANCH.levels[idx]} уровне`;
+  return "";
+}
+const netAvailable = () => branchList().length > 0 || curLevel() >= BRANCH.levels[0];
+
+// ---------- Управляющие ----------
+function mulberry(a) { return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function hashStr(s) { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+// Три кандидата: «скромный», «крепкий», «звезда». Один и тот же ключ даёт тех же людей (список не обновить перезаходом).
+function mgrCandidates(key) {
+  const R = mulberry(hashStr(key));
+  const shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const names = shuffle(MGR_NAMES), traits = shuffle(MGR_TRAITS), icons = shuffle(MGR_ICONS);
+  const skills = [2 + Math.floor(R() * 2), 3 + Math.floor(R() * 2), 4 + Math.floor(R() * 2)];
+  return skills.map((sk, i) => ({ n: names[i], ic: icons[i], t: traits[i].id, sk }));
+}
+const mgrStars = (sk) => "★".repeat(sk) + "☆".repeat(5 - sk);
+const defaultSpecFor = (distId) => {
+  const fit = distById(distId)?.fit || {};
+  return Object.keys(fit).sort((a, b) => fit[b] - fit[a])[0] || SPECS[0].id;
+};
+
+// ---------- Расчёт дня для точек, на которых игрок не играет ----------
+const AUTO_PEAK_SHARE = Math.max(...HOUR_WEIGHTS) / HOUR_WEIGHTS.reduce((a, b) => a + b, 0);
+
+// Рост постоянного потока точки за день (одна формула для сыгранного и автоматического дня)
+function nextPop(pop, rating, s, demand) {
+  const b = curBranch();
+  const cap = s.maxDaily * (b ? BRANCH.share : 1) * (1 + s.attract / 200) * clamp(demand, 0.45, 1.1);
+  let growth = (rating - 3.4) * 2.5 + s.attract / 30 + pFx("popGrowth") + levelFx("popGrowth") + regFx("popGrowth") + netFx("popGrowth") + rand(-2, 2.5);
+  if (b) growth = Math.min(growth, (cap / BRANCH.rampDays) * (1.6 + (b.mgr?.sk || 3) * MGR.skillRamp * 2)); // филиал растёт постепенно
+  let next = Math.max(15, pop + Math.min(growth, Math.max(0, cap - pop)));
+  if (next > cap) next = Math.max(cap, next - 5, 15);
+  return next;
+}
+
+function autoDay(id, d, weather) {
+  return withAt(id, () => {
+    const s = shopStats(), b = curBranch();
+    const gap = s.priceGap;
+    const demand = clamp(1 - 0.9 * gap + (s.quality - 60) / 120, 0.25, 1.4);
+    const wk = isWeekend(d) ? (locFx().weekend || 0) + (b ? branchFx("weekendPct") : regFx("weekendPct")) : 0;
+    const extra = b ? ptExtraPct(b, d, s.quality) : rivalActive() ? -rivalPct(s, d) : 0;
+    const pct = s.trafficPct + wk + seasonOf(d).traffic + extra;
+    let guests = curPop() * s.menuFactor * (1 + pct / 100) * (1 + weather.traffic / 100) * clamp(demand, 0.6, 1.15) * rand(0.9, 1.1) * diff().traffic;
+    if (!b) guests *= BRANCH.absentee; // главная без хозяина
+    guests = Math.max(0, Math.round(guests));
+    const peak = guests * AUTO_PEAK_SHARE * 1.15;
+    const lost = peak > s.capacity ? Math.round(guests * clamp((peak / s.capacity - 1) * 0.35, 0, 0.5)) : 0;
+    const served = guests - lost;
+    const pastrySold = Math.round(served * s.pastry.rate);
+    const revenue = served * s.price * s.checkMul + pastrySold * s.pastry.price;
+    let cogs = served * s.cupCost + pastrySold * s.pastry.cost * (1 - bonus("economy") / 100);
+    const lostShare = guests ? lost / guests : 0;
+    const rating = Math.round(clamp(3 + (s.quality - 60) / 25 - Math.max(0, gap) * 1.5 + Math.max(0, -gap) * 0.5 + bonus("reputation") / 100 - lostShare * 1.5 + s.ratingAdd + regFx("ratingAdd"), 1, 5) * 10) / 10;
+    const pop = nextPop(curPop(), rating, s, demand);
+    return { id, guests, served, lost, revenue, cogs, profit: revenue - cogs, rating, pop };
+  });
+}
+
+// После дня: записываем итоги точки (рейтинг, скользящая прибыль для офлайна)
+function noteBranchDay(b, r) {
+  const ratings = [...(b.ratings || []), r.rating].slice(-14);
+  const rate = b.rate ? b.rate * 0.8 + r.profit * 0.2 : r.profit;
+  return { ...b, pop: r.pop, ratings, rating: ratings.reduce((a, x) => a + x, 0) / ratings.length, rate, lastGuests: r.guests, lastRevenue: r.revenue, lastCogs: r.cogs, lastProfit: r.profit };
+}
+const netMonthRevenue = () => Math.max(state.ledger.revenue + (state.ledger.branchRevenue || 0), ...(state.reports || []).map((r) => r.revenue + (r.branchRevenue || 0)), 0);
+
+// ---------- Миграция: старые филиалы переезжают на карту ----------
+function migrateNet() {
+  if (state.netVer === 1 || !PLAYING.includes(state.screen)) return;
+  state.at = "main";
+  const old = branchList();
+  state.branches = old.map((b) => ({
+    spec: null, ups: {}, ratings: [], rating: 0, rate: b.lastProfit || 0, hires: 0,
+    mgr: { n: "Игорь", ic: "🧑‍💼", t: "strict", sk: 3 },
+    ...b,
+  }));
+  state.netVer = 1;
+  state.netWelcome = old.length > 0;
+}
+
+// ---------- Открытие точки, управляющий, специализация, улучшения ----------
+function openPoint() {
+  const sel = state.openSel;
+  if (!sel || openBlock(sel.d)) return false;
+  const cands = mgrCandidates(`${sel.d}|${Math.floor(state.dayNum / 10)}`);
+  const mgr = cands[sel.mi];
+  const cost = openCost(sel.d);
+  if (!mgr || !sel.spec || cost > state.cash) return false;
+  const before = pointCount();
+  const b = { id: `${sel.d}-${state.dayNum}`, locId: sel.d, opened: state.dayNum + 1, pop: BRANCH.startPop, spec: sel.spec, mgr, ups: {}, ratings: [], rating: 0, rate: 0, hires: 0, lastGuests: null, lastProfit: null };
+  state.branches = [...branchList(), b];
+  state.cash -= cost;
+  state.ledger = { ...state.ledger, upgrades: state.ledger.upgrades + cost };
+  state.netSel = ""; state.openSel = null;
+  const bonuses = NET_BONUSES.filter((n) => before < n.n && pointCount() >= n.n);
+  state.toast = `🏙️ Открыли Aura02 — ${distById(sel.d).name}! Управляющий ${mgr.n}, «${SPECS.find((x) => x.id === sel.spec).name}». Работает с завтрашнего дня.` + bonuses.map((n) => `<br/>${n.icon} Бонус сети: «${n.name}» — ${n.desc}`).join("");
+  addXp(BRANCH.xpOpen, { nosave: true });
+  return true;
+}
+function buyBranchUp(b, id) {
+  const u = BRANCH_UPS.find((x) => x.id === id);
+  const lvl = b.ups?.[id] || 0, price = u?.levels[lvl];
+  if (price == null || price > state.cash) return false;
+  state.cash -= price;
+  state.ledger = { ...state.ledger, upgrades: state.ledger.upgrades + price };
+  state.branches = branchList().map((x) => (x.id === b.id ? { ...x, ups: { ...x.ups, [id]: lvl + 1 } } : x));
+  return true;
+}
+function setSpec(b, id) {
+  if (b.spec === id) return false;
+  const cost = b.spec ? BRANCH.specChange : 0;
+  if (cost > state.cash) return false;
+  state.cash -= cost;
+  state.ledger = { ...state.ledger, upgrades: state.ledger.upgrades + cost };
+  state.branches = branchList().map((x) => (x.id === b.id ? { ...x, spec: id, pop: b.spec ? x.pop * 0.7 : x.pop } : x));
+  return true;
+}
+const hireCandidates = (b) => mgrCandidates(`${b.id}|${b.hires || 0}`);
+function hireManager(b, idx) {
+  const m = hireCandidates(b)[idx];
+  if (!m || BRANCH.mgrChange > state.cash) return false;
+  state.cash -= BRANCH.mgrChange;
+  state.ledger = { ...state.ledger, upgrades: state.ledger.upgrades + BRANCH.mgrChange };
+  state.branches = branchList().map((x) => (x.id === b.id ? { ...x, mgr: m, hires: (x.hires || 0) + 1 } : x));
+  return true;
+}
+
+// ---------- Офлайн-выручка ----------
+const offlineRate = (b) => (b.rate || 0) * (1 + branchFx("offlinePct", b) / 100); // прибыль в игровой день
+function chestParts(hours) {
+  return branchList().map((b) => ({ id: b.id, amount: Math.round((offlineRate(b) * BRANCH.offline.dayPerHour * hours) / 1000) * 1000 })).filter((x) => x.amount > 0);
+}
+// Вызывается при запуске и при возвращении в игру: сколько накопили филиалы с момента последнего сохранения
+function netCheck() {
+  if (!branchList().length || state.netVer !== 1 || !PLAYING.includes(state.screen)) return;
+  const el = (Date.now() - (state.savedAt || Date.now())) / 3.6e6;
+  if (!(el >= BRANCH.offline.minHours)) return;
+  const hours = Math.min(BRANCH.offline.capHours, (state.chest?.hours || 0) + el);
+  const parts = chestParts(hours);
+  const amount = parts.reduce((s, x) => s + x.amount, 0);
+  if (amount > 0) state.chest = { amount, hours: Math.round(hours * 10) / 10, parts };
+  save();
+}
+function claimChest() {
+  const c = state.chest;
+  if (!c) return 0;
+  state.cash += c.amount;
+  state.taxOwed += c.amount * CONFIG.taxRate;
+  state.ledger = { ...state.ledger, eventIncome: state.ledger.eventIncome + c.amount, taxAccrued: state.ledger.taxAccrued + c.amount * CONFIG.taxRate };
+  state.chest = null;
+  save();
+  return c.amount;
+}

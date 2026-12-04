@@ -406,3 +406,64 @@ details[open].panel summary::after { content: " ▴"; }
 .alb-reward .btn { width: auto; flex: none; }
 .pg.reg .pg-order { border-color: var(--gold); box-shadow: 0 0 12px rgba(240,199,102,.4); }
 .pg.reg .pg-tag { color: var(--gold); font-weight: 700; }
+
+/* ---------- Сеть кофеен (этап 4) ---------- */
+.at-line { color: var(--gold); font-weight: 700; font-size: 13px; margin-top: 2px; }
+.pt-tabs { display: flex; gap: 6px; overflow-x: auto; padding: 2px 1px 4px; scrollbar-width: none; scroll-snap-type: x proximity; }
+.pt-tabs::-webkit-scrollbar { display: none; }
+.pt-tab { flex: none; scroll-snap-align: start; display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 62px; padding: 7px 10px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--card); color: var(--muted); font: 600 11px "Manrope", sans-serif; cursor: pointer; }
+.pt-tab span { font-size: 20px; line-height: 1.1; }
+.pt-tab b { font-weight: 700; font-size: 11px; white-space: nowrap; }
+.pt-tab.active { border-color: var(--gold); color: var(--text); background: var(--card-hi); box-shadow: 0 0 14px rgba(240,199,102,.2); }
+.pt-tab.map { border-style: dashed; }
+.net-row { cursor: pointer; padding: 4px 0; }
+.net-row small { font-size: 11px; }
+.panel.network.teaser { opacity: .85; }
+.kv.dim { opacity: .55; }
+
+.map-wrap { padding: 8px; gap: 4px; }
+.city-map { width: 100%; height: auto; display: block; border-radius: 12px; background: radial-gradient(120% 90% at 50% 40%, #3a2a1c 0%, #261a12 100%); touch-action: manipulation; }
+.map-hint { text-align: center; }
+.map-river { fill: #264a63; opacity: .75; }
+.map-park { fill: #2c4a2c; opacity: .55; }
+.map-road { stroke: #5a4330; stroke-width: 5; stroke-linecap: round; opacity: .7; }
+.mp { cursor: pointer; }
+.mp-c { fill: #3b2a1d; stroke: #6b4f36; stroke-width: 2; transition: fill .15s; }
+.mp:active .mp-c { fill: #4b3626; }
+.mp-i { font-size: 24px; pointer-events: none; }
+.mp-l { font: 700 10.5px "Manrope", sans-serif; fill: var(--text); paint-order: stroke; stroke: #1c120b; stroke-width: 3px; pointer-events: none; }
+.mp-bg { fill: #1c120b; stroke: var(--line); stroke-width: 1; pointer-events: none; }
+.mp-b { font-size: 10px; fill: var(--muted); pointer-events: none; }
+.mp-sel { fill: none; stroke: var(--gold); stroke-width: 2.5; stroke-dasharray: 5 4; opacity: 0; }
+.mp.sel .mp-sel { opacity: 1; }
+.mp.lock { opacity: .55; }
+.mp.lock .mp-i { filter: grayscale(1); }
+.mp.main .mp-c, .mp.open .mp-c { fill: #4a3820; stroke: var(--gold); }
+.mp.open .mp-b { fill: var(--pos); }
+.mp-glow { fill: rgba(240,199,102,.22); animation: mpGlow 2.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; pointer-events: none; }
+@keyframes mpGlow { 0%, 100% { opacity: .5; transform: scale(.94); } 50% { opacity: 1; transform: scale(1.1); } }
+
+.dcard h3 { margin-top: 2px; }
+.dstats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.dstats div { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 7px 6px; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.dstats small { font-size: 10px; color: var(--muted); }
+.dstats b { font-size: 12px; overflow-wrap: anywhere; }
+.dstats .muted { font-size: 10px; line-height: 1.2; }
+.specs, .mgrs { display: flex; flex-direction: column; gap: 6px; }
+.spec, .mgr { display: flex; align-items: flex-start; gap: 10px; text-align: left; width: 100%; background: var(--card); border: 1.5px solid var(--line); border-radius: 12px; padding: 10px; color: var(--text); font: 13px "Manrope", sans-serif; cursor: pointer; }
+.spec > span { font-size: 24px; line-height: 1; }
+.spec div, .mgr div { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.spec small, .mgr small { color: var(--muted); font-size: 11.5px; line-height: 1.35; }
+.spec .fit { font-style: normal; font-size: 11px; color: var(--pos); font-weight: 700; }
+.spec.active, .mgr.active { border-color: var(--gold); background: var(--card-hi); }
+.mgr-ic { font-size: 28px; line-height: 1; }
+.mgr em { font-style: normal; font-weight: 700; color: var(--accent); font-size: 12px; text-align: right; white-space: nowrap; }
+.mgr em small { font-size: 10px; }
+.goal.done { opacity: .6; }
+
+.chest-card { border-color: var(--gold); }
+.chest-ico { font-size: 84px; line-height: 1; filter: drop-shadow(0 8px 24px rgba(240,199,102,.5)); animation: chestShake 1.3s ease-in-out infinite; }
+@keyframes chestShake { 0%, 100% { transform: rotate(0) scale(1); } 15% { transform: rotate(-6deg) scale(1.06); } 30% { transform: rotate(6deg) scale(1.06); } 45% { transform: rotate(-3deg); } 60% { transform: rotate(0) scale(1); } }
+.chest-amt { font: 700 30px "Unbounded", sans-serif; color: var(--gold); text-shadow: 0 0 20px rgba(240,199,102,.5); }
+.chest-rows { width: 100%; display: flex; flex-direction: column; gap: 6px; text-align: left; }
+@media (prefers-reduced-motion: reduce) { .mp-glow, .chest-ico { animation: none; } }

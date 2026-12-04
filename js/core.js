@@ -104,6 +104,15 @@ const freshState = () => ({
   regLast: 0,         // день, на который выпал последний гость
   albumClaimed: [],   // полученные награды альбома (6 / 12 / 24)
   albumSel: "",       // открытая карточка в альбоме
+  // --- сеть кофеен (js/network.js) ---
+  at: "main",         // на какой точке играем день: "main" или id филиала
+  netVer: 0,          // 1 — филиалы переведены на карту (управляющий, специализация, свои улучшения)
+  netWelcome: false,  // показать приветствие после переезда сети на карту
+  netSel: "",         // выбранный район на карте
+  openSel: null,      // { d, spec, mi } — что выбрано при открытии точки
+  brSel: "",          // филиал, которым управляем
+  brHire: false,      // показать кандидатов на замену управляющего
+  chest: null,        // { amount, hours } — выручка филиалов, накопленная пока тебя не было
 });
 let state = { ...freshState(), ...(load() || {}) };
 
@@ -157,7 +166,7 @@ function cloudLoad() {
         const remote = JSON.parse(Array.from({ length: parts }, (_, i) => vals[`s${i}`] || "").join(""));
         if ((remote.savedAt || 0) > (state.savedAt || 0) + 1000) {
           state = { ...freshState(), ...remote };
-          migrateXp();
+          migrateXp(); migrateNet();
           if (state.screen === "day" && !state.day) state.screen = "hub";
           try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (_) {}
           Sound.on = state.sound !== false;
@@ -226,7 +235,7 @@ function upgradeBlocked(u) {
 
 // ---------- Ежедневный бонус (реальные дни) ----------
 const localDate = (d) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
-const PLAYING = ["hub", "day", "results", "report", "taxpaid", "event", "upgrades", "finance", "price", "reports", "team", "style", "network", "rescue", "victory", "settings", "levels", "album"];
+const PLAYING = ["hub", "day", "results", "report", "taxpaid", "event", "upgrades", "finance", "price", "reports", "team", "style", "network", "rescue", "victory", "settings", "levels", "album", "branch"];
 function checkDaily() {
   if (!PLAYING.includes(state.screen)) return;
   const now = new Date();
@@ -308,7 +317,7 @@ function goalStats() {
     dayNum: state.dayNum, bestCups: state.bestCups || 0, rating: avgRating(), plusMonths: state.plusMonths || 0,
     upgrades: Object.values(state.upgrades || {}).reduce((a, b) => a + b, 0) + Object.values(state.decor || {}).filter(Boolean).length,
     hadDebt: state.hadDebt, debt: debtTotal(), cleanTax: state.cleanTax || 0, cash: state.cash,
-    branches: (state.branches || []).length, won: state.won,
+    branches: (state.branches || []).length, points: pointCount(), netMonth: netMonthRevenue(), won: state.won,
     bestCombo: state.bestCombo || 0, peakOpen: curLevel() >= unlockLevel("feature", "peak"),
   };
 }
@@ -367,26 +376,34 @@ function budget() {
 function shopStats() {
   const fx = (k) => allGroups().reduce((sum, g) => sum + (chosen(g.key)?.fx[k] || 0), 0);
   const staff = chosen("staff")?.fx || {};
-  const moodQ = (state.team || []).length ? (teamMood() - 60) * TEAM.qualityPerMood : 0;
-  const qualityRaw = 50 + fx("quality") + upFx("quality") + levelFx("quality") + regFx("quality") + effectSum("quality") + moodQ + (staff.staffSkill || 0)
-    + (staff.ownerWorks ? bonus("skill") * 0.6 + upFx("ownerQuality") : 0)
-    + (hasHired() ? upFx("staffQuality") : 0);
+  const main = atMain();
+  const moodQ = main && (state.team || []).length ? (teamMood() - 60) * TEAM.qualityPerMood : 0;
+  // Оборудование, зерно и рецепты — общие для сети; улучшения и люди — свои у каждой точки (pFx)
+  const qualityRaw = 50 + fx("quality") + pFx("quality") + levelFx("quality") + regFx("quality") + netFx("quality") + effectSum("quality") + moodQ + (staff.staffSkill || 0)
+    + (main && staff.ownerWorks ? bonus("skill") * 0.6 + upFx("ownerQuality") : 0)
+    + (main && hasHired() ? upFx("staffQuality") : 0)
+    + (main ? 0 : BRANCH.standard * (upFx("quality") + upFx("staffQuality") + upFx("ownerQuality"))); // филиалы перенимают стандарты главной
   const quality = clamp(Math.round(qualityRaw), 0, 100);
-  const baristas = (staff.baristas || 1) + upFx("baristas");
-  const machineCap = (chosen("machine")?.fx.capacity || 0) + upFx("machineCap");
-  const capacity = Math.round(Math.min(machineCap, baristas * BARISTA_CAPACITY) * (1 + (upFx("capacityPct") + regFx("capacityPct")) / 100));
+  const baristas = main ? (staff.baristas || 1) + upFx("baristas") : BRANCH.baristas + pFx("baristas");
+  const machineCap = (chosen("machine")?.fx.capacity || 0) + pFx("machineCap");
+  const capacity = Math.round(Math.min(machineCap, baristas * BARISTA_CAPACITY) * (1 + (pFx("capacityPct") + regFx("capacityPct")) / 100));
   const m = menuStats();
-  const price = m.price, expected = m.expected;
+  // филиал подстраивает цены под район: богатый район — чек выше, спальный — ниже (спрос от этого не меняется)
+  const tolR = main ? 1 : clamp(Math.sqrt((locFx().tolerance || 1) / (chosen("location")?.fx.tolerance || 1)), 0.8, 1.25);
+  const price = m.price * tolR, expected = m.expected * tolR;
   const cupCost = m.cupCost;
   const basePastry = chosen("pastry")?.fx || {};
-  const pastryRate = (basePastry.pastryRate || 0) + upFx("pastryRate");
+  const pastryRate = (basePastry.pastryRate || 0) + pFx("pastryRate");
+  const L = locFx();
   return {
     quality, capacity, baristas, machineCap, price, expected, cupCost,
     priceGap: m.gap, menuFactor: m.factor, mix: m.mix,
-    traffic: chosen("location")?.fx.traffic || 0,
-    maxDaily: chosen("location")?.fx.maxDaily || 150,
-    attract: fx("atmosphere") + upFx("atmosphere") + styleAtmosphere() - (upLevel("terrace") && !terraceOpen(state.dayNum + 1) ? 10 : 0) + bonus("charisma"),
-    trafficPct: upFx("trafficPct") + levelFx("trafficPct") + regFx("trafficPct"),
+    traffic: L.traffic || 0,
+    maxDaily: L.maxDaily || 150,
+    attract: fx("atmosphere") + pFx("atmosphere") + (main ? styleAtmosphere() - (upLevel("terrace") && !terraceOpen(state.dayNum + 1) ? 10 : 0) : 0) + bonus("charisma"),
+    trafficPct: pFx("trafficPct") + levelFx("trafficPct") + regFx("trafficPct") + netFx("trafficPct"),
+    checkMul: 1 + pFx("check") / 100,
+    ratingAdd: pFx("ratingAdd"),
     promo: fx("promo"),
     breakdown: chosen("machine")?.fx.breakdown || 0,
     pastry: { rate: pastryRate, cost: basePastry.pastryCost || 380, price: basePastry.pastryPrice || 800 },
@@ -400,22 +417,7 @@ const styleAtmosphere = () => (themeOf().atmosphere || 0) + DECOR.reduce((s, d) 
 
 // ---------- Филиалы ----------
 const locOption = (id) => allGroups().find((g) => g.key === "location").options.find((o) => o.id === id);
-function branchBills() {
-  return (state.branches || []).reduce((s, b) => s + locOption(b.locId).monthly + BRANCH.staffMonthly, 0);
-}
-function branchDay(b, s, d) {
-  const loc = locOption(b.locId);
-  const qf = clamp(s.quality / 75, 0.6, 1.15) * clamp((avgRating() || 3.5) / 4, 0.7, 1.15);
-  const target = loc.fx.maxDaily * BRANCH.share * qf;
-  const pop = Math.min(target, b.pop + target / BRANCH.rampDays * 1.5);
-  const wk = isWeekend(d) ? 1 + (loc.fx.weekend || 0) / 100 : 1;
-  const guests = Math.round(pop * wk * (1 + seasonOf(d).traffic / 100) * rand(0.85, 1.15));
-  const mainTol = chosen("location")?.fx.tolerance || 1;
-  const check = s.price * Math.sqrt(loc.fx.tolerance / mainTol) * (1 + s.pastry.rate * 0.5);
-  const revenue = guests * check;
-  const cogs = revenue * clamp(s.cupCost / Math.max(1, s.price), 0.3, 0.7);
-  return { ...b, pop, lastGuests: guests, lastRevenue: revenue, lastCogs: cogs, lastProfit: revenue - cogs };
-}
+// Остальная логика сети (точки, управляющие, карта, офлайн) — в js/network.js
 
 // ---------- Меню ----------
 const seasonKey = (d) => Object.keys(SEASONS).find((k) => SEASONS[k] === seasonOf(d));
@@ -437,10 +439,11 @@ function isRecordDay(d) {
 
 // Себестоимость одного напитка
 function itemCost(it) {
-  const econ = (1 - bonus("economy") / 100) * (1 + (upFx("cupCostPct") + regFx("cupCostPct")) / 100) * diff().costs;
+  const econ = (1 - bonus("economy") / 100) * (1 + (pFx("cupCostPct") + regFx("cupCostPct") + netFx("cupCostPct")) / 100) * diff().costs;
   const bean = costCup(chosen("beans") || {}), milk = costCup(chosen("milk") || {}), cups = costCup(chosen("cups") || {});
   return (bean * it.bean + milk * it.milk + cups + CONFIG.consumables + it.extra) * econ;
 }
+// Ожидания гостей считаем по главной точке; у филиала цены сами подстраиваются под район (shopStats: tolR)
 const itemExpected = (it) => it.base * (chosen("location")?.fx.tolerance || 1);
 // Насколько цена напитка отпугивает: 1 — нормально, меньше — дорого
 const priceFactor = (price, exp) => clamp(1 - 1.2 * (price / exp - 1), 0.15, 1.4);

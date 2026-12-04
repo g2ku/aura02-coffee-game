@@ -105,8 +105,9 @@ function finishDayXp() {
   d.xpDone = true;
   const rb = (XP.rating.find(([min]) => d.rating >= min) || [0, 0])[1];
   const rec = isRecordDay(d) ? XP.record : 0;
-  d.xp = { ...(d.xp || {}), day: XP.day, rating: rb, record: rec };
-  addXp(XP.day + rb + rec);
+  const net = branchList().length * BRANCH.xpDay; // за каждую работающую точку сети
+  d.xp = { ...(d.xp || {}), day: XP.day, rating: rb, record: rec, net };
+  addXp(XP.day + rb + rec + net);
 }
 const dayXpTotal = (d) => d.xp ? Object.values(d.xp).reduce((a, b) => a + b, 0) : 0;
 

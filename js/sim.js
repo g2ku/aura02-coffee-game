@@ -14,19 +14,20 @@ function pickWeather(d) {
 function simulateDay(d, weather) {
   const s = shopStats();
   const plan = DAY_PLANS.find((p) => p.id === state.dayPlan) || DAY_PLANS[0];
-  const price = s.price * (1 + (plan.priceMod || 0) / 100);
+  const price = s.price * (1 + (plan.priceMod || 0) / 100) * s.checkMul;
+  const brn = curBranch();
   const rep = bonus("reputation"), luck = bonus("luck");
   const priceGap = s.priceGap;
-  const weekendPct = d >= 3 && isWeekend(d) ? (chosen("location")?.fx.weekend || 0) : 0;
+  const weekendPct = d >= 3 && isWeekend(d) ? (locFx().weekend || 0) + (brn ? branchFx("weekendPct") : 0) : 0;
   const demand = clamp(1 - 0.9 * priceGap + (s.quality - 60) / 120, 0.25, 1.4);
   const seasonPct = d >= 3 ? seasonOf(d).traffic : 0;
-  const rivalEff = d >= 3 ? -rivalPct(s, d) : 0;
+  const rivalEff = d >= 3 ? (brn ? ptExtraPct(brn, d, s.quality) : -rivalPct(s, d)) : 0; // у филиала — конкурент района, соседи, сезон
   const trafficEff = effectSum("traffic") + s.trafficPct + weekendPct + (d >= 3 && isWeekend(d) ? regFx("weekendPct") : 0) + seasonPct + rivalEff + (plan.traffic || 0);
 
   let target;
   if (d === 1) target = s.traffic * (1 + s.attract / 300 + s.promo / 150) * Math.min(demand, 1.1) * s.menuFactor * rand(0.92, 1.08);
   else if (d === 2) target = randInt(DAY2_CUPS[0], DAY2_CUPS[1]);
-  else target = state.pop * s.menuFactor * (1 + trafficEff / 100) * (1 + weather.traffic / 100) * clamp(demand, 0.6, 1.15) * rand(0.9, 1.1);
+  else target = curPop() * s.menuFactor * (1 + trafficEff / 100) * (1 + weather.traffic / 100) * clamp(demand, 0.6, 1.15) * rand(0.9, 1.1);
   if (d !== 2) target *= diff().traffic;
   target = Math.max(0, Math.round(target));
 
@@ -99,7 +100,7 @@ function simulateDay(d, weather) {
 
   const lostShare = t.guests ? t.lost / t.guests : 0;
   const rating = Math.round(clamp(
-    3 + (s.quality - 60) / 25 - Math.max(0, priceGap) * 1.5 + Math.max(0, -priceGap) * 0.5 + rep / 100 - lostShare * 1.5 + ratingAdj + (plan.rating || 0) + regFx("ratingAdd"),
+    3 + (s.quality - 60) / 25 - Math.max(0, priceGap) * 1.5 + Math.max(0, -priceGap) * 0.5 + rep / 100 - lostShare * 1.5 + ratingAdj + (plan.rating || 0) + regFx("ratingAdd") + s.ratingAdd,
     1, 5) * 10) / 10;
 
   const top = s.mix.map((x) => ({ id: x.id, n: Math.round(t.served * x.share) })).sort((a, b) => b.n - a.n);
@@ -112,7 +113,7 @@ function simulateDay(d, weather) {
     dayNum: d, weather, hours, totals: t, top, unexpected, unexpectedList, tips, tax, profit, rating, plan: plan.id,
     weekday: weekdayIdx(d), weekendPct, decision: null, decisionLines: [],
     demand, quality: s.quality, capacity, effectsToday: state.effects.map((e) => ({ ...e })),
-    cashBefore: state.cash, cashAfter: state.cash + profit,
+    cashBefore: state.cash, cashAfter: state.cash + profit, at: state.at,
   };
 }
 
@@ -122,45 +123,56 @@ function startDay() {
   const day = simulateDay(dayNum, weather);
   day.reg = rollRegularVisit(dayNum, weather); // постоянный гость дня (js/guests.js)
   const s = shopStats();
+  const brn = curBranch();
 
-  let pop = state.pop;
-  if (dayNum === 2) pop = day.totals.served;
-  if (dayNum >= 2) {
-    // потолок зависит от того, насколько цена устраивает гостей
-    const cap = s.maxDaily * (1 + s.attract / 200) * clamp(day.demand, 0.45, 1.1);
-    const growth = (day.rating - 3.4) * 2.5 + s.attract / 30 + upFx("popGrowth") + levelFx("popGrowth") + regFx("popGrowth") + rand(-2, 2.5);
-    pop = Math.max(15, pop + Math.min(growth, Math.max(0, cap - pop)));
-    if (pop > cap) pop = Math.max(cap, pop - 5, 15); // если подняли цену — гости уходят постепенно
-  }
+  let pop = curPop();
+  if (dayNum === 2 && !brn) pop = day.totals.served;
+  if (dayNum >= 2) pop = nextPop(pop, day.rating, s, day.demand);
   const plan = DAY_PLANS.find((p) => p.id === state.dayPlan) || DAY_PLANS[0];
   pop += plan.pop || 0;
 
   // Кот приводит постоянных гостей
-  if (state.decor?.cat && dayNum % 7 === 0) pop += 1;
+  if (!brn && state.decor?.cat && dayNum % 7 === 0) pop += 1;
 
-  // Филиалы работают сами
-  const branches = (state.branches || []).map((b) => branchDay(b, s, dayNum));
-  const brRev = branches.reduce((a, b) => a + b.lastRevenue, 0);
-  const brCogs = branches.reduce((a, b) => a + b.lastCogs, 0);
-  if (branches.length) {
+  // Остальные точки сети работают сами (главная — когда играешь на филиале)
+  const played = state.at || "main";
+  const net = [];
+  let branches = branchList();
+  let mainPop = state.pop, mainAuto = null;
+  if (brn) {
+    mainAuto = autoDay("main", dayNum, weather);
+    mainPop = mainAuto.pop;
+    net.push({ ...mainAuto, name: pointById("main").name, icon: "☕" });
+  }
+  branches = branches.map((b) => {
+    if (b.id === played) return noteBranchDay(b, { pop, rating: day.rating, guests: day.totals.guests, revenue: day.totals.revenue, cogs: day.totals.cogs, profit: day.totals.revenue - day.totals.cogs });
+    const r = autoDay(b.id, dayNum, weather);
+    net.push({ ...r, name: pointById(b.id).name, icon: pointById(b.id).icon });
+    return noteBranchDay(b, r);
+  });
+  const brRev = net.reduce((a, r) => a + r.revenue, 0);
+  const brCogs = net.reduce((a, r) => a + r.cogs, 0);
+  if (net.length) {
+    day.net = net.map((r) => ({ id: r.id, name: r.name, icon: r.icon, guests: r.guests, lost: r.lost, revenue: r.revenue, profit: r.profit, rating: r.rating }));
     day.branchProfit = brRev - brCogs;
     day.cashAfter += day.branchProfit;
     day.tax += brRev * CONFIG.taxRate;
   }
+  day.atName = pointById(played).name;
 
   // Конкурент: если ты лучше — его дела хуже
   if (rivalActive()) {
     const rv = rivalNow(dayNum);
     const r = { ...state.rival };
-    const diff = day.rating - rv.rating;
+    const diff = (mainAuto ? mainAuto.rating : day.rating) - rv.rating;
     r.health = clamp(r.health - Math.max(0, diff) * 5 + Math.max(0, -diff) * 3 - (dayNum <= (r.counterUntil || 0) ? 1.5 : 0), 0, 100);
     state.rival = r;
   }
 
-  // Настроение команды: загрузка утомляет
+  // Настроение команды: загрузка утомляет (команда главной — только когда играем на ней)
   syncTeam();
   const load = clamp(day.totals.served / Math.max(1, day.capacity * HOUR_WEIGHTS.length * 0.55), 0, 1.3);
-  const team = state.team.map((m) => ({ ...m, mood: Math.round(clamp(m.mood + TEAM.dailyBase - load * TEAM.loadPenalty + rand(-2, 2), 0, 100)) }));
+  const team = brn ? state.team : state.team.map((m) => ({ ...m, mood: Math.round(clamp(m.mood + TEAM.dailyBase - load * TEAM.loadPenalty + rand(-2, 2), 0, 100)) }));
   const cleanUntil = plan.cleanDays ? dayNum + plan.cleanDays : state.cleanUntil;
 
   // Ситуация во время дня
@@ -180,18 +192,19 @@ function startDay() {
   if (!L.best || day.profit > L.best.profit) L.best = { day: dayNum, profit: day.profit, served: t.served };
   if (!L.worst || day.profit < L.worst.profit) L.worst = { day: dayNum, profit: day.profit, served: t.served };
 
+  // оценка главной точки в общем рейтинге: если играли на филиале — её автоматический рейтинг
+  const mainRating = mainAuto ? mainAuto.rating : day.rating;
   window.scrollTo(0, 0);
   go({
-    screen: "day", day, dayShown: 0, dayNum, pop, effects, event: null, nextWeather: null, toast: "",
+    screen: "day", day, dayShown: 0, dayNum, pop: brn ? mainPop : pop, effects, event: null, nextWeather: null, toast: "",
     dayPlan: "normal", cleanUntil, bestCups: Math.max(state.bestCups || 0, t.served), team, branches,
     cash: day.cashAfter,
     taxOwed: state.taxOwed + day.tax,
     ledger: L,
-    ratings: [...state.ratings, day.rating],
+    ratings: [...state.ratings, mainRating],
     history: [...state.history, { day: dayNum, served: t.served, profit: day.profit, rating: day.rating }],
   });
 }
-
 // ---------- После дня: отчёт, налог, событие ----------
 function afterDayQueue() {
   const q = [];

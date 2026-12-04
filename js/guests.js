@@ -46,7 +46,8 @@ function regCondOk(r, ctx) {
       case "decor": if (!state.decor?.[v]) return false; break;
       case "weekday": if (isWeekend(ctx.dayNum)) return false; break;
       case "weekend": if (!isWeekend(ctx.dayNum)) return false; break;
-      case "loc": if (state.choices?.location !== v && !(state.branches || []).some((b) => b.locId === v)) return false; break;
+      case "loc": case "dist": if (curDistId() !== v) return false; break; // живёт в районе: приходит только на точку этого района
+      case "points": if (pointCount() < v) return false; break;
       default: return false; // условие из будущих этапов (район, событие) — пока закрыто
     }
   }
@@ -57,6 +58,7 @@ const regEligible = (r, ctx) => albumOpen() && isUnlocked("drink", r.fav) && reg
 function regHintText(r) {
   const parts = [];
   if (r.condText) parts.push(r.condText);
+  if (r.cond?.dist) parts.push(`Живёт в районе «${distById(r.cond.dist)?.name}» — заходит только в точку Aura02 там.`);
   if (!isUnlocked("drink", r.fav)) parts.push(`Придёт, когда в меню появится новый напиток (${lockText("drink", r.fav)}).`);
   return parts.join(" ") || "Заходит в обычный день.";
 }
