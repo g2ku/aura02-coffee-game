@@ -29,7 +29,7 @@ function questMini() {
   return `
     <div class="panel qmini" data-action="open-quests" role="button" aria-label="Задания">
       ${ev && q.ev ? `<div class="ev-banner"><span>${ev.icon}</span><div><b>${esc(ev.name)}</b><small>ещё ${daysWord(Math.max(1, eventDaysLeft(ev) + 1))} · задания ${evDone}/${q.ev.list.length}</small></div></div>` : ""}
-      <div class="kv"><h3>📋 Задания дня</h3><span class="beans-chip">${beansOf()} ${BEANS.icon}</span></div>
+      <div class="kv"><h3>📋 Задания дня</h3><span class="beans-chip">${beansOf()} ${beanIco()}</span></div>
       <div class="q-row">${q.list.map((it) => chip(it, questDef(it.id))).join("")}</div>
       <div class="kv"><span class="muted">Неделя: ${q.wn || 0} / ${WEEK_TOTAL}</span>${pend ? `<b class="gold">🎁 ждёт наград: ${pend}</b>` : `<span class="muted">подробнее ›</span>`}</div>
     </div>`;
@@ -44,14 +44,14 @@ function questCard(it, i, isEv) {
   let act = "";
   if (it.claimed) act = `<span class="pos q-ok">✅</span>`;
   else if (it.done) act = `<button class="btn small primary" data-action="quest-claim" data-i="${i}" data-ev="${isEv ? 1 : 0}">Забрать</button>`;
-  else if (!isEv) act = `<button class="btn small ghost q-re" data-action="quest-reroll" data-i="${i}" ${cost > beansOf() ? "disabled" : ""} aria-label="Заменить задание">🔄${cost ? ` ${cost}${BEANS.icon}` : "<small>бесплатно</small>"}</button>`;
+  else if (!isEv) act = `<button class="btn small ghost q-re" data-action="quest-reroll" data-i="${i}" ${cost > beansOf() ? "disabled" : ""} aria-label="Заменить задание">🔄${cost ? ` ${cost}${beanIco()}` : "<small>бесплатно</small>"}</button>`;
   return `
     <div class="qcard ${it.done ? "done" : ""} ${it.claimed ? "got" : ""} ${isEv ? "ev" : ""}">
       <span class="q-ico">${def.icon}</span>
       <div class="q-body">
         <b>${esc(questText(it, def))}</b>
         <span class="meter"><i style="width:${questPct(it)}%"></i></span>
-        <small class="muted">${questProg(it, def)} · +${r.beans} ${BEANS.icon}${r.xp ? ` · +${r.xp} XP` : ""}</small>
+        <small class="muted">${questProg(it, def)} · +${r.beans} ${beanIco()}${r.xp ? ` · +${r.xp} XP` : ""}</small>
       </div>
       <div class="q-act">${act}</div>
     </div>`;
@@ -72,7 +72,7 @@ function eventCard() {
       </div>
       <h3>Задания события</h3>
       ${q.ev.list.map((it, i) => questCard(it, i, true)).join("")}
-      <p class="muted">${all ? "🎉 Все задания события выполнены!" : `Закроешь все три — ещё +${eventById(ev.id).bonusBeans} ${BEANS.icon}. Выполненные задания события идут и в недельный трек.`}</p>
+      <p class="muted">${all ? "🎉 Все задания события выполнены!" : `Закроешь все три — ещё +${eventById(ev.id).bonusBeans} ${beanIco()}. Выполненные задания события идут и в недельный трек.`}</p>
     </div>`;
 }
 
@@ -91,7 +91,7 @@ function weekTrack() {
           return `<div class="wk-step ${reached ? "reached" : ""} ${claimed ? "claimed" : ""} ${s.final ? "final" : ""}" ${click}>
             <small>${s.n}</small>
             <span class="wk-ico">${claimed ? "✅" : s.final ? prev.icon : reached ? "🎁" : s.cashDays ? "💰" : s.xp ? "⭐" : "✨"}</span>
-            <b>${s.beans}${BEANS.icon}</b>
+            <b>${s.beans}${beanIco()}</b>
           </div>`;
         }).join("")}
       </div>
@@ -113,17 +113,17 @@ const questScreens = {
         <h2>📋 Сегодня</h2>
         ${state.toast ? `<p class="note">${state.toast}</p>` : ""}
         <div class="hud two">
-          <div><small>Зёрна</small><b class="gold">${beansOf()} ${BEANS.icon}</b></div>
+          <div><small>Зёрна</small><b class="gold">${beansOf()} ${beanIco()}</b></div>
           <div><small>Новые задания через</small><b>${leftText(hoursToNewDay())}</b></div>
         </div>
         ${eventCard()}
         <div class="panel">
           <div class="kv"><h3>Три задания дня</h3>${pend ? `<b class="gold">🎁 ${pend}</b>` : ""}</div>
           ${q.list.map((it, i) => questCard(it, i, false)).join("")}
-          <p class="muted">Одно задание в день можно заменить бесплатно, дальше — за ${BEANS.reroll} ${BEANS.icon}. Невыполненные задания пропадают в полночь, а выполненные — забираются сами.</p>
+          <p class="muted">Одно задание в день можно заменить бесплатно, дальше — за ${BEANS.reroll} ${beanIco()}. Невыполненные задания пропадают в полночь, а выполненные — забираются сами.</p>
         </div>
         ${weekTrack()}
-        <button class="menu-btn wide" data-action="open-beans"><span>${BEANS.icon}</span><div><b>Магазин зёрен</b><small>${beansOf()} ${BEANS.icon} · темы стен, декор, рамки альбома, ускорения</small></div></button>
+        <button class="menu-btn wide" data-action="open-beans"><span>${beanIco()}</span><div><b>Магазин зёрен</b><small>${beansOf()} ${beanIco()} · темы стен, декор, рамки альбома, ускорения</small></div></button>
       </section>
       ${bar(backBtn())}`;
   },
@@ -135,7 +135,7 @@ const questScreens = {
       const own = ownsCosm(it.id);
       const on = kind === "theme" ? th === it.id : kind === "frame" ? state.frame === it.id : false;
       const btn = !own
-        ? `<button class="btn small ${it.beans > beansOf() ? "ghost" : "primary"}" data-action="bean-buy" data-kind="${kind}" data-id="${it.id}" ${it.beans > beansOf() ? "disabled" : ""}>${it.beans} ${BEANS.icon}</button>`
+        ? `<button class="btn small ${it.beans > beansOf() ? "ghost" : "primary"}" data-action="bean-buy" data-kind="${kind}" data-id="${it.id}" ${it.beans > beansOf() ? "disabled" : ""}>${it.beans} ${beanIco()}</button>`
         : kind === "decor" ? `<span class="pos">✅ в кофейне</span>`
         : on ? `<button class="btn small ghost" data-action="bean-apply" data-kind="${kind}" data-id="${it.id}" ${kind === "theme" ? "disabled" : ""}>${kind === "frame" ? "Снять" : "Сейчас"}</button>`
         : `<button class="btn small primary" data-action="bean-apply" data-kind="${kind}" data-id="${it.id}">Применить</button>`;
@@ -144,10 +144,10 @@ const questScreens = {
     return `
       <section class="screen">
         <p class="step">Магазин</p>
-        <h2>${BEANS.icon} Зёрна кофейни</h2>
+        <h2>${beanIco()} Зёрна кофейни</h2>
         ${state.toast ? `<p class="note">${state.toast}</p>` : ""}
         <div class="hud two">
-          <div><small>Твои зёрна</small><b class="gold">${beansOf()} ${BEANS.icon}</b></div>
+          <div><small>Твои зёрна</small><b class="gold">${beansOf()} ${beanIco()}</b></div>
           <div><small>Заработано всего</small><b>${state.beansTotal || 0}</b></div>
         </div>
         <p class="muted">Зёрна дают за задания, недельный трек, события и награды альбома. Тратятся на красоту и мелкие ускорения — на деньги и победу почти не влияют.</p>
@@ -159,7 +159,7 @@ const questScreens = {
               const own = ownsCosm(t.id), on = th === t.id, can = beansOf() >= t.beans;
               return `<button class="theme ${on ? "active" : ""}" data-action="${own ? (on ? "bean-keep" : "bean-apply") : "bean-buy"}" data-kind="theme" data-id="${t.id}" ${!own && !can ? "disabled" : ""}>
                 <span class="swatch" style="background:linear-gradient(180deg, ${t.wall[0]} 0 60%, ${t.floor} 60% 100%)"></span>
-                <b>${t.icon} ${esc(t.name)}</b><small>${on ? "сейчас" : own ? "применить" : `${t.beans} ${BEANS.icon}`}</small>
+                <b>${t.icon} ${esc(t.name)}</b><small>${on ? "сейчас" : own ? "применить" : `${t.beans} ${beanIco()}`}</small>
               </button>`;
             }).join("")}
           </div>
@@ -182,9 +182,9 @@ const questScreens = {
           <div class="up">
             <div class="up-head"><span class="opt-ico">💰</span><div class="opt-body"><b>Досрочная выручка</b>
               <span class="muted">${branchList().length ? `Сразу получить прибыль филиалов за ещё ${boost.hours} ч — сверх лимита сундучка (+${money(amount)}). Раз в день.` : "Нужен хотя бы один филиал."}</span></div></div>
-            <button class="btn small ${boost.cost > beansOf() || used || !amount ? "ghost" : "primary"}" data-action="bean-boost" ${boost.cost > beansOf() || used || !amount ? "disabled" : ""}>${used ? "Уже сегодня" : `${boost.cost} ${BEANS.icon}`}</button>
+            <button class="btn small ${boost.cost > beansOf() || used || !amount ? "ghost" : "primary"}" data-action="bean-boost" ${boost.cost > beansOf() || used || !amount ? "disabled" : ""}>${used ? "Уже сегодня" : `${boost.cost} ${beanIco()}`}</button>
           </div>
-          <div class="up"><div class="up-head"><span class="opt-ico">🔄</span><div class="opt-body"><b>Замена задания</b><span class="muted">Первая в день бесплатна, дальше ${BEANS.reroll} ${BEANS.icon}. Кнопка — на экране заданий.</span></div></div></div>
+          <div class="up"><div class="up-head"><span class="opt-ico">🔄</span><div class="opt-body"><b>Замена задания</b><span class="muted">Первая в день бесплатна, дальше ${BEANS.reroll} ${beanIco()}. Кнопка — на экране заданий.</span></div></div></div>
         </div>
       </section>
       ${bar(`<button class="btn ghost" data-action="open-quests">← К заданиям</button>`)}`;

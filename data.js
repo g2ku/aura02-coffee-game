@@ -1620,3 +1620,54 @@ REGULARS.push(
     cond: { event: "halloween" }, condText: "Приходит только на Хэллоуин (25 октября — 2 ноября).",
     bonus: { icon: "🦇", name: "Тыквенный фонарь", desc: "+3% опыта и +1% гостей", fx: { xpPct: 3, trafficPct: 1 } } },
 );
+
+// ============================================================
+//  Картинки (этап 6) — таблица ASSETS
+//  Всё необязательно: если файла нет, игра рисует как раньше (canvas / эмодзи).
+//  Владелец кладёт PNG (или WebP) в папку assets/<dir>/ под именем <ключ>.png — и обновляет страницу.
+//  Полный список с промптами для Gemini — ASSET_PROMPTS.md, проверка «что есть/чего нет» — страница ?test&assets.
+//  Поля слота: path — путь без расширения внутри assets/ (пробуем .png, потом .webp); w, h — рекомендуемый размер в px;
+//  alpha — нужен прозрачный фон; group — раздел; name — подпись на странице проверки; draw — где рисуется (для справки).
+// ============================================================
+const ASSET_VER = 1; // меняй цифру, когда подменил картинки на новые с тем же именем — иначе Telegram покажет старые из кэша
+const ASSET_GROUPS = [
+  { id: "bg",       dir: "bg",       name: "Фоны интерьера и окно" },
+  { id: "props",    dir: "props",    name: "Предметы сцены" },
+  { id: "barista",  dir: "barista",  name: "Бариста" },
+  { id: "guests",   dir: "guests",   name: "Гости (вид сбоку)" },
+  { id: "regulars", dir: "regulars", name: "Портреты постоянных гостей" },
+  { id: "drinks",   dir: "drinks",   name: "Иконки напитков" },
+  { id: "map",      dir: "map",      name: "Карта города" },
+  { id: "ui",       dir: "ui",       name: "Значки интерфейса" },
+];
+// Этап 7 (новые города): сюда добавятся { id: "almaty", name: "Алматы" } — и у каждого города появятся слоты
+// map_city_<id> (карта), bg_window_<id> (вид из окна). Сейчас пусто — слотов не создаётся.
+const ASSET_CITIES = [];
+const ASSET_COUNTS = { barista: 5, guests: 8 };
+
+const ASSETS = (() => {
+  const A = {};
+  const add = (group, key, name, w, h, alpha, draw) => { A[key] = { key, group, path: `${ASSET_GROUPS.find((g) => g.id === group).dir}/${key}`, name, w, h, alpha, draw }; };
+  // фоны стен: по одному на каждую тему (покупную и за зёрна) — только стена и пол, без мебели и окна
+  [...THEMES, ...BEAN_THEMES].forEach((t) => add("bg", "bg_" + t.id, `Фон «${t.name}»`, 720, 440, false, "стена и пол сцены"));
+  add("bg", "bg_window_day", "Вид из окна — день", 220, 180, false, "окно сцены");
+  add("bg", "bg_window_evening", "Вид из окна — вечер", 220, 180, false, "окно сцены");
+  add("bg", "bg_window_night", "Вид из окна — ночь", 220, 180, false, "окно сцены");
+  ASSET_CITIES.forEach((c) => add("bg", "bg_window_" + c.id, `Вид из окна — ${c.name}`, 220, 180, false, "окно сцены"));
+  add("props", "prop_counter", "Барная стойка", 576, 176, true, "стойка слева");
+  add("props", "prop_table", "Столик", 192, 160, true, "столики зала");
+  add("props", "prop_machine", "Кофемашина", 256, 192, true, "на стойке");
+  add("props", "prop_plant", "Растение в горшке", 160, 256, true, "углы зала");
+  add("props", "prop_showcase", "Витрина с выпечкой", 320, 160, true, "на стойке (если куплена)");
+  for (let i = 1; i <= ASSET_COUNTS.barista; i++) add("barista", "barista_" + i, `Бариста ${i}`, 240, 320, true, "за стойкой");
+  for (let i = 1; i <= ASSET_COUNTS.guests; i++) add("guests", "guest_" + i, `Гость ${i}`, 160, 256, true, "ходит по залу");
+  REGULARS.forEach((r) => add("regulars", "regular_" + r.id, `${r.name}${r.ev ? " (событие)" : ""}`, 256, 256, false, "альбом, диалог, час пик"));
+  MENU_ITEMS.forEach((m) => add("drinks", "drink_" + m.id, m.name + (m.event ? " (событие)" : ""), 192, 192, true, "меню, час пик, диалоги"));
+  add("map", "map_city", "Карта города (фон)", 680, 624, false, "экран «Сеть»");
+  DISTRICTS.forEach((d) => add("map", "district_" + d.id, `Район: ${d.name}`, 128, 128, true, "кружок района на карте"));
+  ASSET_CITIES.forEach((c) => add("map", "map_city_" + c.id, `Карта: ${c.name}`, 680, 624, false, "экран «Сеть»"));
+  add("ui", "ui_level", "Значок уровня", 128, 128, true, "полоса опыта, «Новый уровень!»");
+  add("ui", "ui_chest", "Сундучок выручки", 256, 256, true, "окно «Пока тебя не было»");
+  add("ui", "ui_beans", "Зёрна ✨", 96, 96, true, "счётчик зёрен");
+  return A;
+})();

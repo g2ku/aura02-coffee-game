@@ -53,6 +53,16 @@ function updateBackButton() {
 
 // ---------- Сцена ----------
 const HOUR_MS = 1100;
+// Час за окном: в рабочем дне — игровой (8:00 → 21:00), на главной — настоящие часы игрока (ночью за окном ночь),
+// в «Стиле» — день. В тестовом режиме можно подменить: ?test&hour=18
+function sceneHour() {
+  const q = TEST_MODE ? /[?&]hour=(\d{1,2}(?:\.\d)?)/.exec(location.search) : null;
+  if (q) return +q[1];
+  if (state.screen === "day") return OPEN_HOUR + Math.min(state.dayShown, 13);
+  if (state.screen === "style") return 13;
+  const d = new Date(), h = d.getHours() + d.getMinutes() / 60;
+  return h < 6 ? 22 : Math.max(8, Math.min(h, 21.5));
+}
 const scene = new CafeScene();
 function setupScene() {
   const slot = app.querySelector(".scene-slot");
@@ -67,6 +77,7 @@ function setupScene() {
     dim: state.screen === "hub",
     theme: ptTheme(), decor: atMain() ? { ...(state.decor || {}), ...cosmDecor() } : {},
     event: activeEvent()?.deco || "",
+    level: curLevel(), hour: sceneHour(),
     interactive: state.screen === "day", upsell: RUSH.upsellChance, upsellIcon: upsellItem(s).icon,
   });
   if (state.screen === "style") { if (scene.mode !== "style") { scene.clear(); scene.mode = "style"; } scene.idle(6); }
@@ -403,17 +414,21 @@ app.addEventListener("click", (e) => {
 Object.assign(screens, netScreens, questScreens);
 Object.assign(actions, netActions, questActions);
 
-Sound.on = state.sound !== false;
-migrateXp();
-migrateNet();
-migrateQuests();
-netCheck(); // офлайн-выручка филиалов (до checkDaily: он сохраняет и сдвигает время последнего входа)
-checkDaily();
-questSync(); // задания дня, неделя и сезонное событие (по реальной дате)
-render();
-cloudLoad();
-// Вернулся в игру из фона — филиалы могли накопить выручку
-document.addEventListener("visibilitychange", () => {
-  if (document.hidden) { if (state.screen === "hub") save(); return; }
-  if (state.screen === "hub") { netCheck(); checkDaily(); render(); }
-});
+function boot() {
+  Sound.on = state.sound !== false;
+  migrateXp();
+  migrateNet();
+  migrateQuests();
+  netCheck(); // офлайн-выручка филиалов (до checkDaily: он сохраняет и сдвигает время последнего входа)
+  checkDaily();
+  questSync(); // задания дня, неделя и сезонное событие (по реальной дате)
+  render();
+  cloudLoad();
+  // Вернулся в игру из фона — филиалы могли накопить выручку
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) { if (state.screen === "hub") save(); return; }
+    if (state.screen === "hub") { netCheck(); checkDaily(); render(); }
+  });
+}
+if (ASSETS_PAGE) renderAssetsPage(); // ?test&assets — только страница слотов картинок, без игры
+else boot();

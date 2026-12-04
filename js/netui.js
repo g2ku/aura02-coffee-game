@@ -9,7 +9,7 @@ function pointTabs() {
   const at = curPoint().id;
   return `
     <div class="pt-tabs" role="tablist">
-      ${points().map((p) => `<button class="pt-tab ${p.id === at ? "active" : ""}" role="tab" data-action="set-at" data-id="${p.id}"><span>${p.icon}</span><b>${esc(p.short)}</b></button>`).join("")}
+      ${points().map((p) => `<button class="pt-tab ${p.id === at ? "active" : ""}" role="tab" data-action="set-at" data-id="${p.id}"><span>${p.dist ? distIco(p.dist) : p.icon}</span><b>${esc(p.short)}</b></button>`).join("")}
       <button class="pt-tab map" data-action="open-network" aria-label="Карта города"><span>🗺️</span><b>Карта</b></button>
     </div>`;
 }
@@ -66,13 +66,14 @@ function cityMap() {
       ${isMain || isOpen ? `<circle class="mp-glow" r="33"/>` : ""}
       <circle class="mp-sel" r="31"/>
       <circle class="mp-c" r="25"/>
-      <text class="mp-i" y="8" text-anchor="middle">${d.icon}</text>
+      <text class="mp-i" y="8" text-anchor="middle" data-a="district_${d.id}" data-asz="44">${d.icon}</text>
       <circle class="mp-bg" cx="19" cy="-19" r="9"/><text class="mp-b" x="19" y="-15.5" text-anchor="middle">${badge}</text>
       <text class="mp-l" y="${MAP_LABEL_UP.has(d.id) ? -33 : 43}" text-anchor="middle">${esc(d.short)}</text>
     </g>`;
   }).join("");
   return `
     <svg viewBox="0 0 340 312" class="city-map" role="img" aria-label="Карта города">
+      <image class="map-bgimg" data-a="map_city" x="0" y="0" width="340" height="312" preserveAspectRatio="xMidYMid slice"/>
       <path class="map-river" d="M0 274 C70 254 112 296 182 282 S290 262 340 280 L340 312 L0 312 Z"/>
       <ellipse class="map-park" cx="110" cy="160" rx="30" ry="18"/><ellipse class="map-park" cx="232" cy="115" rx="22" ry="14"/><ellipse class="map-park" cx="38" cy="140" rx="20" ry="12"/>
       ${roads}${nodes}
@@ -312,7 +313,7 @@ function showChest() {
   el.innerHTML = `
     <div class="lvl-card chest-card" role="dialog" aria-label="Выручка сети">
       <div class="lvl-kicker">Пока тебя не было</div>
-      <div class="chest-ico" id="chestIco">💰</div>
+      <div class="chest-ico" id="chestIco">${aimg("ui_chest", "💰", "big")}</div>
       <h2>Выручка сети</h2>
       <p class="muted">Филиалы работали ${c.hours >= BRANCH.offline.capHours ? `целых ${BRANCH.offline.capHours}+ ч` : `около ${Math.max(1, Math.round(c.hours))} ч`} и копили прибыль.</p>
       <div class="chest-amt" id="chestAmt">+0 ${CONFIG.currency}</div>

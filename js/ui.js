@@ -515,7 +515,7 @@ const screens = {
           const mi = menu[it.id];
           if (!isUnlocked("drink", it.id)) return `
             <div class="drink off locked">
-              <div class="drink-top"><span class="lock-ico">🔒</span><div class="drink-name"><b>${it.icon} ${it.name}</b><span class="cost lock">${lockText("drink", it.id)}</span></div></div>
+              <div class="drink-top"><span class="lock-ico">🔒</span><div class="drink-name"><b>${drinkIco(it)} ${it.name}</b><span class="cost lock">${lockText("drink", it.id)}</span></div></div>
             </div>`;
           const cost = itemCost(it), exp = itemExpected(it);
           const sm = it.season?.[sk] ?? 1;
@@ -526,7 +526,7 @@ const screens = {
             <div class="drink ${mi.on ? "" : "off"}">
               <div class="drink-top">
                 <button class="switch ${mi.on ? "on" : ""}" data-action="menu-toggle" data-id="${it.id}" aria-label="Включить ${it.name}" ${mi.on && onCount <= 1 ? "disabled" : ""}><i></i></button>
-                <div class="drink-name"><b>${it.icon} ${it.name}</b>${tag}</div>
+                <div class="drink-name"><b>${drinkIco(it)} ${it.name}</b>${tag}</div>
                 <div class="stepper">
                   <button class="pm" data-action="menu-price" data-id="${it.id}" data-d="-1" ${!mi.on || mi.price <= MENU_PRICE_STEP * 3 ? "disabled" : ""}>−</button>
                   <b class="${ratio > 1.15 ? "neg" : ratio < 0.9 ? "pos" : ""}">${fmt(mi.price)}</b>
@@ -851,7 +851,7 @@ const screens = {
           <div><small>Бонус от стиля</small><b class="pos">+${styleAtmosphere()}% гостей</b></div>
         </div>
         ${state.toast ? `<p class="note">${state.toast}</p>` : ""}
-        ${questsOpen() ? `<button class="menu-btn wide" data-action="open-beans"><span>${BEANS.icon}</span><div><b>Магазин зёрен</b><small>${beansOf()} ${BEANS.icon} · эксклюзивные стены, декор, рамки альбома</small></div></button>` : ""}
+        ${questsOpen() ? `<button class="menu-btn wide" data-action="open-beans"><span>${beanIco()}</span><div><b>Магазин зёрен</b><small>${beansOf()} ${beanIco()} · эксклюзивные стены, декор, рамки альбома</small></div></button>` : ""}
         <div class="group">
           <h3>🖌️ Покраска стен</h3>
           <div class="themes">

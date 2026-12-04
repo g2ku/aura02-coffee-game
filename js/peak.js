@@ -42,8 +42,8 @@ function preparePeak() {
 function peakCard(g) {
   const it = peakIcon(g.order), k = g.kind;
   return `<div class="pg ${k.id}" data-gid="${g.id}">
-    <div class="pg-order">${it.icon}<small>${it.name}</small></div>
-    <div class="pg-face"><svg viewBox="0 0 52 52"><circle class="pg-ring" cx="26" cy="26" r="22" style="animation-duration:${Math.round(g.patience)}ms;animation-delay:-${Math.round(g.patience - g.left)}ms"/></svg><span>${g.face}</span></div>
+    <div class="pg-order">${drinkIco(it, "")}<small>${it.name}</small></div>
+    <div class="pg-face"><svg viewBox="0 0 52 52"><circle class="pg-ring" cx="26" cy="26" r="22" style="animation-duration:${Math.round(g.patience)}ms;animation-delay:-${Math.round(g.patience - g.left)}ms"/></svg><span>${g.reg ? regIco(regById(g.reg), "port") : g.face}</span></div>
     <small class="pg-tag">${k.tag || ""}</small>
   </div>`;
 }
@@ -96,7 +96,7 @@ function peakBar() {
   const pk = state.day.peak;
   if (!pk) return "";
   if (pk.stage === "ask") return bar(`<button class="btn ghost" data-action="peak-skip">Бариста справятся сами</button><button class="btn primary" data-action="peak-start">🔥 Встать за стойку</button>`);
-  if (pk.stage === "play" && Peak.run) return bar(`<div class="peak-btns">${Peak.run.drinks.map((it) => `<button class="peak-btn" data-action="peak-order" data-id="${it.id}"><span>${it.icon}</span><b>${it.name}</b></button>`).join("")}</div>`);
+  if (pk.stage === "play" && Peak.run) return bar(`<div class="peak-btns">${Peak.run.drinks.map((it) => `<button class="peak-btn" data-action="peak-order" data-id="${it.id}"><span>${drinkIco(it, "")}</span><b>${it.name}</b></button>`).join("")}</div>`);
   return bar(`<button class="btn primary" data-action="peak-continue">Продолжить день →</button>`);
 }
 

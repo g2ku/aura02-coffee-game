@@ -146,7 +146,7 @@ function xpBar() {
   const L = LEVELS[p.level - 1];
   return `
     <div class="xp" id="xpBar" ${state.screen === "hub" ? 'data-action="open-levels" role="button"' : ""} aria-label="Уровень кофейни">
-      <div class="xp-badge">${p.level}</div>
+      <div class="xp-badge" data-abg="ui_level">${p.level}</div>
       <div class="xp-main">
         <div class="xp-top"><b>${esc(L.title)}</b><span class="muted">${p.max ? `${fmt(state.xp)} XP · максимум` : `${p.cur} / ${p.need} XP`}</span></div>
         <span class="meter xp-meter"><i style="width:${p.pct}%"></i></span>
@@ -219,7 +219,7 @@ function showLevelCard(n, welcome = false) {
     <canvas class="lvl-confetti"></canvas>
     <div class="lvl-card" role="dialog" aria-label="Новый уровень">
       <div class="lvl-kicker">${welcome ? "Теперь у кофейни есть уровни" : "Новый уровень!"}</div>
-      <div class="lvl-num">${n}</div>
+      <div class="lvl-num" data-abg="ui_level">${n}</div>
       <h2>${esc(L.title)}</h2>
       <p class="muted">${welcome ? "Мы посчитали твой путь: дни работы, цели и истории. Всё, что ты уже купил и включил, осталось с тобой." : esc(L.text)}</p>
       ${!welcome && L.cash ? `<div class="lvl-reward">🎁 Награда: +${money(L.cash)}</div>` : ""}

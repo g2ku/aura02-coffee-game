@@ -187,7 +187,7 @@ function regDraw(stage) {
   const fav = MENU_ITEMS.find((it) => it.id === r.fav);
   const head = (cls = "") => `
     <div class="lvl-kicker">⭐ Постоянный гость · ${GUESTS.rarity[r.rarity].name}</div>
-    <div class="reg-portrait ${cls}">${r.icon}</div>
+    <div class="reg-portrait ${cls}">${regIco(r, "port")}</div>
     <h2>${esc(r.name)}</h2><p class="muted">${esc(r.title)}</p>`;
   if (stage === "ask") {
     card.innerHTML = `${head()}
@@ -195,7 +195,7 @@ function regDraw(stage) {
       <p class="reg-say">${esc(r.story[Math.min(x.fr, r.story.length - 1)])}</p>
       <h3>Что ${esc(firstName(r))} обычно берёт?</h3>
       <p class="muted">${x.m > 0 ? "💡 Подсказка: " + esc(r.hint) + " Теперь вариантов два." : "💭 " + esc(r.clue)}</p>
-      <div class="reg-opts">${RegFx.opts.map((it) => `<button class="reg-opt" data-drink="${it.id}"><span>${it.icon}</span><b>${esc(it.name)}</b></button>`).join("")}</div>
+      <div class="reg-opts">${RegFx.opts.map((it) => `<button class="reg-opt" data-drink="${it.id}"><span>${drinkIco(it, "")}</span><b>${esc(it.name)}</b></button>`).join("")}</div>
       <div class="lvl-btns"><button class="btn ghost small" data-close>Не сейчас</button></div>`;
   } else {
     const o = RegFx.res;
@@ -291,7 +291,7 @@ function albumCard(r) {
   const x = regOf(r.id), met = x.n > 0, sel = state.albumSel === r.id;
   return `
     <button class="alb-card rar-${r.rarity} ${met ? "met" : "closed"} ${sel ? "sel" : ""} ${x.fr >= GUESTS.friendMax ? "friend" : ""}" data-action="album-pick" data-id="${r.id}">
-      <span class="alb-ico">${r.icon}</span>
+      <span class="alb-ico">${regIco(r, "port")}</span>
       <b>${met ? esc(firstName(r)) : "???"}</b>
       ${met ? `<span class="alb-hearts">${heartRow(x.fr)}</span>` : `<small>${esc(r.condText || (isUnlocked("drink", r.fav) ? "Заходит в обычный день." : `Придёт, когда в меню будет нужный напиток (${lockText("drink", r.fav)}).`))}</small>`}
     </button>`;
@@ -304,7 +304,7 @@ function albumDetail(r) {
     <div class="lvl-overlay reg-overlay" data-action="album-close">
     <div class="lvl-card reg-card alb-detail rar-${r.rarity}" data-action="album-keep">
       <div class="alb-head">
-        <span class="alb-big ${met ? "" : "closed"}">${r.icon}</span>
+        <span class="alb-big ${met ? "" : "closed"}">${regIco(r, "port")}</span>
         <div><b>${met ? esc(r.name) : "Неизвестный гость"}</b><span class="muted">${met ? esc(r.title) : "Ещё не знакомы"}</span>
           <span class="rar-tag">${GUESTS.rarity[r.rarity].name}</span></div>
       </div>

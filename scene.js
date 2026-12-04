@@ -3,6 +3,29 @@
 //  Гости заходят, стоят в очереди, забирают кофе, садятся или уходят.
 // ============================================================
 
+// ---------- Время суток за окном (этап 6) ----------
+// Ключевые кадры по часам игрового дня (8:00 — открытие, 21:00 — ночь): цвета неба сверху/снизу и «ночность» 0…1.
+const TOD = [
+  [6,    "#b9c8e8", "#f7d9c4", 0.00],
+  [8,    "#9fc4e8", "#f7dcc0", 0.00],
+  [11,   "#6fb7ff", "#bfe3ff", 0.00],
+  [15.5, "#6fb7ff", "#cfe6ff", 0.00],
+  [17.5, "#e8905a", "#f6c27a", 0.10],
+  [19,   "#4a4a86", "#d9774f", 0.45],
+  [20.5, "#141a38", "#2a3566", 0.95],
+  [24,   "#0e1230", "#1c2550", 1.00],
+];
+const hex2rgb = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+const mixRgb = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
+const rgbStr = (a, al = 1) => `rgba(${a[0]},${a[1]},${a[2]},${al})`;
+const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+function skyAt(h) {
+  let i = 0;
+  while (i < TOD.length - 2 && h > TOD[i + 1][0]) i++;
+  const a = TOD[i], b = TOD[i + 1], t = Math.max(0, Math.min(1, (h - a[0]) / (b[0] - a[0])));
+  return { top: mixRgb(hex2rgb(a[1]), hex2rgb(b[1]), t), bot: mixRgb(hex2rgb(a[2]), hex2rgb(b[2]), t), night: a[3] + (b[3] - a[3]) * t };
+}
+
 class CafeScene {
   constructor() {
     this.W = 360; this.H = 220;
@@ -14,9 +37,11 @@ class CafeScene {
     this.drops = [];
     this.pending = [];      // запланированные появления гостей
     this.cfg = { baristas: 1, machines: 1, pastry: false, plants: 0, weather: "cloud", price: 1200, broken: false, lights: false, terrace: false,
-      theme: { wall: ["#3a2619", "#4a3122"], floor: "#6b4630", brick: 0.03 }, decor: {}, event: "" };
+      theme: { wall: ["#3a2619", "#4a3122"], floor: "#6b4630", brick: 0.03 }, decor: {}, event: "", level: 1, hour: 12 };
+    this.hour = 12;          // текущий «час» за окном, плавно подтягивается к cfg.hour
+    this.bgKey = ""; this.bgCanvas = null;
     this.cat = { x: 178, y: 150, blink: 0, say: "", sayUntil: 0 };
-    this.tables = [{ x: 212, y: 196 }, { x: 262, y: 196 }, { x: 300, y: 158 }];
+    this.tables = this.makeTables(1);
     this.t = 0;
     this.idleRate = 0;
     this.nextIdle = 0;
@@ -45,7 +70,20 @@ class CafeScene {
     this.resize();
   }
 
-  configure(cfg) { Object.assign(this.cfg, cfg); }
+  // Столики растут вместе с уровнем кофейни: 3 → 4 (ур. 5) → 5 (ур. 12). Объекты сохраняем, чтобы сидящие гости не «теряли» стол.
+  makeTables(level) {
+    const T = [{ x: 212, y: 196 }, { x: 262, y: 196 }, { x: 300, y: 158 }];
+    if (level >= 5) T.push({ x: 162, y: 208 });
+    if (level >= 12) T.push({ x: 316, y: 206 });
+    return T.map((t) => (this.tables || []).find((o) => o.x === t.x && o.y === t.y) || t);
+  }
+
+  configure(cfg) {
+    Object.assign(this.cfg, cfg);
+    const lv = this.cfg.level || 1;
+    if (!this.tables || this.tables.length !== this.makeTables(lv).length) this.tables = this.makeTables(lv);
+    if (cfg.hour != null && this.firstHour == null) { this.hour = cfg.hour; this.firstHour = 1; }
+  }
 
   clear() { this.guests = []; this.pending = []; this.floats = []; }
 
@@ -139,12 +177,16 @@ class CafeScene {
       skin: skins[(Math.random() * skins.length) | 0], shirt: shirts[(Math.random() * shirts.length) | 0],
       hair: hairs[(Math.random() * hairs.length) | 0], long: Math.random() < 0.45,
       speed: 85 + Math.random() * 35, phase: Math.random() * 6, timer: 0, cup: false, flip: true,
+      spr: null,   // номер картинки гостя (guest_N), выбирается при отрисовке, когда картинки загружены
     });
     this.onEnter?.();
     return this.guests[this.guests.length - 1];
   }
 
   update(dt) {
+    // час за окном плавно движется к целевому (в дне — по часам игры, на главной — по настоящим часам)
+    const dh = (this.cfg.hour ?? 12) - this.hour;
+    this.hour += Math.abs(dh) < 0.01 ? dh : dh * Math.min(1, dt / 700);
     while (this.pending.length && this.pending[0].at <= this.t) {
       const p = this.pending.shift();
       this.addGuest(p.lost, p.value, p.group);
@@ -224,44 +266,87 @@ class CafeScene {
   }
 
   // ---------- рисование ----------
+  // Картинка-слот: рисуем PNG, если он загружен, иначе возвращаем false (и вызывающий рисует по-старому).
+  // Размер по высоте h (ширина — по пропорциям файла), якорь — низ по центру.
+  spr(key, x, yBottom, h, flip = false, extra) {
+    const im = Assets.get(key);
+    if (!im) return false;
+    const c = this.ctx, w = h * im.naturalWidth / im.naturalHeight;
+    if (!flip && !extra) { c.drawImage(im, x - w / 2, yBottom - h, w, h); return true; }
+    c.save(); c.translate(x, yBottom);
+    if (extra?.rot) c.rotate(extra.rot);
+    if (extra?.sy) c.scale(1, extra.sy);
+    if (flip) c.scale(-1, 1);
+    c.drawImage(im, -w / 2, -h, w, h);
+    c.restore();
+    return true;
+  }
+  // Номера загруженных картинок вида prefix_N (бариста, гости)
+  loadedSprites(prefix, n) {
+    const out = [];
+    for (let i = 1; i <= n; i++) if (Assets.has(prefix + i)) out.push(i);
+    return out;
+  }
+
+  // Статичный фон (стена, кирпичики, пол) кладём в offscreen — не перерисовываем 150 прямоугольников каждый кадр
+  drawBackground() {
+    const c = this.ctx, W = this.W, H = this.H, th = this.cfg.theme;
+    const im = Assets.get("bg_" + th.id);
+    const key = `${th.id}|${th.wall[0]}|${th.floor}|${th.brick}|${im ? 1 : 0}|${this.canvas.width}`;
+    if (key !== this.bgKey || !this.bgCanvas) {
+      const off = this.bgCanvas || document.createElement("canvas");
+      off.width = this.canvas.width; off.height = this.canvas.height;
+      const o = off.getContext("2d"), k = this.canvas.width / W;
+      o.setTransform(k, 0, 0, k, 0, 0);
+      if (im) { // готовый фон из Gemini: «cover» по размеру сцены
+        const r = Math.max(W / im.naturalWidth, H / im.naturalHeight), w = im.naturalWidth * r, h = im.naturalHeight * r;
+        o.drawImage(im, (W - w) / 2, (H - h) / 2, w, h);
+      } else {
+        const wall = o.createLinearGradient(0, 0, 0, 150);
+        wall.addColorStop(0, th.wall[0]); wall.addColorStop(1, th.wall[1]);
+        o.fillStyle = wall; o.fillRect(0, 0, W, 150);
+        o.fillStyle = `rgba(${th.brick > 0.04 ? "0,0,0" : "255,255,255"},${th.brick})`;
+        for (let y = 8; y < 140; y += 14) for (let x = (y / 14) % 2 ? 0 : 12; x < W; x += 24) o.fillRect(x, y, 20, 10);
+        o.fillStyle = th.floor; o.fillRect(0, 150, W, H - 150);
+        o.fillStyle = "rgba(0,0,0,0.12)";
+        for (let x = 0; x < W; x += 30) o.fillRect(x, 150, 1, H - 150);
+        o.fillStyle = "rgba(0,0,0,0.25)"; o.fillRect(0, 150, W, 3);
+      }
+      this.bgCanvas = off; this.bgKey = key;
+    }
+    c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(this.bgCanvas, 0, 0); c.restore();
+  }
+
   draw() {
-    const c = this.ctx, W = this.W, H = this.H, cfg = this.cfg;
+    const c = this.ctx, W = this.W, H = this.H, cfg = this.cfg, lv = cfg.level || 1;
     c.clearRect(0, 0, W, H);
+    const sky = skyAt(this.hour), night = sky.night;       // night: 0 — день … 1 — глубокая ночь
+    const glow = 0.3 + 0.7 * night;                          // сила свечения ламп, неона и гирлянд
 
-    // стена
-    const wall = c.createLinearGradient(0, 0, 0, 150);
-    wall.addColorStop(0, cfg.theme.wall[0]); wall.addColorStop(1, cfg.theme.wall[1]);
-    c.fillStyle = wall; c.fillRect(0, 0, W, 150);
-    // кирпичики
-    c.fillStyle = `rgba(${cfg.theme.brick > 0.04 ? "0,0,0" : "255,255,255"},${cfg.theme.brick})`;
-    for (let y = 8; y < 140; y += 14) for (let x = (y / 14) % 2 ? 0 : 12; x < W; x += 24) c.fillRect(x, y, 20, 10);
-
-    // пол
-    c.fillStyle = cfg.theme.floor; c.fillRect(0, 150, W, H - 150);
-    c.fillStyle = "rgba(0,0,0,0.12)";
-    for (let x = 0; x < W; x += 30) c.fillRect(x, 150, 1, H - 150);
-    c.fillStyle = "rgba(0,0,0,0.25)"; c.fillRect(0, 150, W, 3);
+    this.drawBackground();
 
     // окно
-    this.drawWindow(166, 34, 110, 90);
+    this.drawWindow(166, 34, 110, 90, sky);
     this.drawDecor();
     this.drawCosm();
     this.drawSeason(false);
 
-    // гирлянда
-    if (cfg.lights) {
+    // гирлянда (с лёгким мерцанием лампочек)
+    const garland = cfg.lights || lv >= 20;
+    if (garland) {
       c.strokeStyle = "rgba(255,255,255,0.25)"; c.lineWidth = 1;
       c.beginPath(); c.moveTo(0, 14); c.quadraticCurveTo(W / 2, 34, W, 14); c.stroke();
       for (let i = 0; i < 14; i++) {
         const x = 12 + i * 25.5, y = 14 + Math.sin(i / 13 * Math.PI) * 10;
-        c.fillStyle = `hsla(${40 + (i % 3) * 10},90%,${60 + Math.sin(this.t / 300 + i) * 15}%,0.95)`;
+        const tw = Math.sin(this.t / 300 + i * 1.7) * 0.5 + 0.5;
+        c.fillStyle = `hsla(${40 + (i % 3) * 10},90%,${55 + tw * 22}%,0.95)`;
         c.beginPath(); c.arc(x, y + 3, 2.4, 0, 7); c.fill();
       }
     }
 
     // дверь
     c.fillStyle = "#2a1b12"; c.fillRect(312, 70, 40, 82);
-    c.fillStyle = "rgba(170,210,255,0.25)"; c.fillRect(318, 78, 28, 40);
+    c.fillStyle = night > 0.5 ? "rgba(255,200,120,0.28)" : "rgba(170,210,255,0.25)"; c.fillRect(318, 78, 28, 40);
     c.fillStyle = "#d4a373"; c.fillRect(342, 112, 3, 8);
     c.fillStyle = "#f0c766"; c.font = "bold 7px Manrope, sans-serif"; c.fillText("OPEN", 322, 132);
 
@@ -274,33 +359,46 @@ class CafeScene {
     c.fillStyle = "#f0c766"; c.font = "bold 8px Manrope, sans-serif";
     c.fillText("от " + cfg.price.toLocaleString("ru-RU").replace(/,/g, " ") + " ₸", 28, 58);
 
-    // растения
-    if (cfg.plants >= 1) { this.plant(150, 150, 1); this.plant(292, 150, 0.8); }
-    if (cfg.plants >= 2) { this.plant(4, 150, 0.9); this.hangingPlant(250, 0); }
+    // ковёр под столиками (ур. 16+)
+    if (lv >= 16) this.rug(238, 198);
+
+    // растения: из обстановки (furniture), + прибавка за уровень кофейни
+    const plant = (x, y, s) => { if (!this.spr("prop_plant", x + 7 * s, y, 34 * s)) this.plant(x, y, s); };
+    if (cfg.plants >= 1) { plant(150, 150, 1); plant(292, 150, 0.8); }
+    if (cfg.plants >= 2) { plant(4, 150, 0.9); this.hangingPlant(250, 0); }
+    if (lv >= 3) plant(342, 152, 0.75);
+    if (lv >= 8) this.hangingPlant(300, 0);
+    if (lv >= 24 && !cfg.decor.monstera) plant(14, 218, 1.35);
 
     // столики (задние)
-    this.table(300, 158);
+    for (const tb of this.tables) if (tb.y < 170) this.table(tb.x, tb.y, lv >= 10);
 
     // бариста за стойкой
-    for (let i = 0; i < cfg.baristas; i++) this.barista(30 + i * 30, 100, i);
+    const bs = this.loadedSprites("barista_", ASSET_COUNTS.barista);
+    for (let i = 0; i < cfg.baristas; i++) this.barista(30 + i * 30, 100, i, bs);
 
     // стойка
-    c.fillStyle = "#2c1d14"; c.fillRect(8, 118, 140, 40);
-    c.fillStyle = "#d4a373"; c.fillRect(6, 114, 144, 6);
-    c.fillStyle = "rgba(255,255,255,0.05)"; for (let x = 14; x < 146; x += 14) c.fillRect(x, 124, 8, 30);
+    if (!this.spr("prop_counter", 78, 158, 148 * 176 / 576)) {
+      c.fillStyle = "#2c1d14"; c.fillRect(8, 118, 140, 40);
+      c.fillStyle = "#d4a373"; c.fillRect(6, 114, 144, 6);
+      c.fillStyle = "rgba(255,255,255,0.05)"; for (let x = 14; x < 146; x += 14) c.fillRect(x, 124, 8, 30);
+    }
 
-    // кофемашины
-    for (let i = 0; i < cfg.machines; i++) this.machine(20 + i * 44, 92);
+    // кофемашины (вторая появляется на 14-м уровне) и пар над чашками
+    const machines = Math.min(3, Math.max(cfg.machines, lv >= 14 ? 2 : 1));
+    for (let i = 0; i < machines; i++) this.machine(20 + i * 44, 92);
     // витрина
     if (cfg.pastry) this.showcase(104, 94);
+    this.steamCups(machines);
 
     if (cfg.decor.cat) this.drawCat();
     // гости (сортировка по глубине)
+    const gs = this.loadedSprites("guest_", ASSET_COUNTS.guests);
     const sorted = [...this.guests].sort((a, b) => a.y - b.y);
-    for (const g of sorted) this.person(g);
+    for (const g of sorted) this.person(g, gs);
 
     // столики (передние)
-    this.table(212, 196); this.table(262, 196);
+    for (const tb of this.tables) if (tb.y >= 170) this.table(tb.x, tb.y, lv >= 10);
     this.drawSeason(true);
 
     // поломка
@@ -312,6 +410,10 @@ class CafeScene {
       }
     }
 
+    // свет суток: тёплое утро, закат, ночь (поверх всей сцены)
+    this.drawDaylight(night);
+    this.drawGlows(glow, garland);
+
     // всплывающие тексты
     for (const f of this.floats) {
       const k = (this.t - f.born) / f.life;
@@ -321,30 +423,120 @@ class CafeScene {
       c.globalAlpha = 1;
     }
 
-    // ночь/вечер затемнение для главного экрана
+    // главный экран: слегка приглушённая сцена
     if (cfg.dim) { c.fillStyle = "rgba(10,6,4,0.25)"; c.fillRect(0, 0, W, H); }
   }
 
-  drawWindow(x, y, w, h) {
-    const c = this.ctx, wt = this.cfg.weather;
-    c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip();
-    const sky = c.createLinearGradient(0, y, 0, y + h);
-    if (wt === "rain") { sky.addColorStop(0, "#5a6778"); sky.addColorStop(1, "#7b8796"); }
-    else if (wt === "snow") { sky.addColorStop(0, "#9aa7b6"); sky.addColorStop(1, "#d9e2ea"); }
-    else if (wt === "sun" || wt === "open") { sky.addColorStop(0, "#6fb7ff"); sky.addColorStop(1, "#bfe3ff"); }
-    else { sky.addColorStop(0, "#8fb3d9"); sky.addColorStop(1, "#cddff0"); }
-    c.fillStyle = sky; c.fillRect(x, y, w, h);
-    // солнце / облака
-    if (wt === "sun" || wt === "open") {
-      c.fillStyle = "#ffd75e"; c.beginPath(); c.arc(x + w - 22, y + 20, 10, 0, 7); c.fill();
+  // Общий оттенок времени суток. Утро — прохладно-розовое, закат — оранжевый, ночь — синяя.
+  drawDaylight(night) {
+    const c = this.ctx, W = this.W, H = this.H, h = this.hour;
+    const morning = 1 - smooth(8, 10.5, h);                     // самое начало дня
+    const sunset = smooth(16.5, 18.2, h) * (1 - smooth(18.8, 20, h));
+    if (morning > 0.02) { c.fillStyle = `rgba(255,205,170,${0.07 * morning})`; c.fillRect(0, 0, W, H); }
+    if (sunset > 0.02) { c.fillStyle = `rgba(255,140,60,${0.10 * sunset})`; c.fillRect(0, 0, W, H); }
+    if (night > 0.02) { c.fillStyle = `rgba(16,12,52,${0.34 * night})`; c.fillRect(0, 0, W, H); }
+  }
+
+  // Светящиеся источники поверх ночного оттенка: неон, гирлянда, лампа, фонарики. Ночью яркие, днём еле заметные.
+  drawGlows(glow, garland) {
+    const c = this.ctx, d = this.cfg.decor, t = this.t;
+    const halo = (x, y, r, rgb, a) => {
+      const g = c.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(1, `rgba(${rgb},0)`);
+      c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2);
+    };
+    c.save(); c.globalCompositeOperation = "lighter";
+    if (d.neon) { const fl = Math.sin(t / 90) > -0.97 ? 1 : 0.4; halo(216, 22, 40, "255,95,162", 0.22 * glow * fl); }
+    if (garland) for (let i = 0; i < 14; i += 2) { // каждая вторая лампочка даёт ореол — не грузим телефон
+      const x = 12 + i * 25.5, y = 17 + Math.sin(i / 13 * Math.PI) * 10, tw = Math.sin(t / 300 + i * 1.7) * 0.5 + 0.5;
+      halo(x, y, 11, "255,200,110", (0.12 + tw * 0.16) * glow);
     }
+    if (d.lamp) halo(150, 34, 34, "255,190,100", 0.2 * glow);
+    if (d.wk_lanterns) for (let i = 0; i < 5; i += 2) halo(186 + i * 25, 18, 16, "255,150,90", 0.14 * glow);
+    if (this.cfg.level >= 8) for (const tb of this.tables) if (tb.y >= 170) halo(tb.x, tb.y - 22, 18, "255,200,130", 0.07 * glow);
+    c.restore();
+  }
+
+  // Чашка под кофемашиной и пар над ней
+  steamCups(machines) {
+    const c = this.ctx, t = this.t, busy = this.guests.some((g) => g.state === "queue") && !this.cfg.broken;
+    for (let i = 0; i < machines; i++) {
+      const x = 20 + i * 44 + 17, y = 114;
+      c.fillStyle = "#f6ece2"; c.fillRect(x - 3, y - 6, 6, 6);
+      c.fillStyle = "#3a2619"; c.fillRect(x - 3, y - 6, 6, 1.6);
+      c.strokeStyle = "#f6ece2"; c.lineWidth = 1; c.beginPath(); c.arc(x + 3.4, y - 3.4, 1.8, -1.5, 1.5); c.stroke();
+      if (this.cfg.broken) continue;
+      for (let k = 0; k < 3; k++) { // три струйки пара с разной фазой
+        const ph = ((t / (busy ? 900 : 1500) + k / 3) % 1), sx = x - 2 + k * 2 + Math.sin(t / 380 + k * 2 + i) * 1.6;
+        c.fillStyle = `rgba(255,255,255,${(busy ? 0.5 : 0.28) * (1 - ph)})`;
+        c.beginPath(); c.arc(sx, y - 8 - ph * 13, 1.2 + ph * 1.8, 0, 7); c.fill();
+      }
+    }
+  }
+
+  rug(x, y) {
+    const c = this.ctx;
+    c.fillStyle = "rgba(122,40,40,0.55)"; c.beginPath(); c.ellipse(x, y, 68, 14, 0, 0, 7); c.fill();
+    c.strokeStyle = "rgba(240,199,102,0.55)"; c.lineWidth = 1.2; c.beginPath(); c.ellipse(x, y, 62, 11.5, 0, 0, 7); c.stroke();
+    c.strokeStyle = "rgba(240,199,102,0.3)"; c.beginPath(); c.ellipse(x, y, 48, 8.5, 0, 0, 7); c.stroke();
+  }
+
+  drawWindow(x, y, w, h, tod) {
+    const c = this.ctx, wt = this.cfg.weather, hr = this.hour, night = tod.night;
+    const bad = wt === "rain" || wt === "snow";
+    c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip();
+    // небо: цвета времени суток; в дождь и снег смешиваем с серым
+    const gray = wt === "rain" ? [[90, 103, 120], [123, 135, 150]] : wt === "snow" ? [[154, 167, 182], [217, 226, 234]] : wt === "cloud" ? [[143, 170, 200], [205, 221, 240]] : null;
+    const k = gray ? (wt === "cloud" ? 0.4 : 0.75) : 0;
+    const top = gray ? mixRgb(tod.top, gray[0].map((v) => v * (1 - 0.55 * night)), k) : tod.top;
+    const bot = gray ? mixRgb(tod.bot, gray[1].map((v) => v * (1 - 0.55 * night)), k) : tod.bot;
+    const sky = c.createLinearGradient(0, y, 0, y + h);
+    sky.addColorStop(0, rgbStr(top)); sky.addColorStop(1, rgbStr(bot));
+    c.fillStyle = sky; c.fillRect(x, y, w, h);
+
+    // картинки вида из окна (если есть): день → вечер → ночь с плавным переходом
+    const wDay = 1 - smooth(16, 18, hr), wEve = smooth(16, 18, hr) * (1 - smooth(19, 20.5, hr)), wNight = smooth(19, 20.5, hr);
+    let anyImg = false;
+    for (const [key, a] of [["bg_window_day", wDay], ["bg_window_evening", wEve], ["bg_window_night", wNight]]) {
+      const im = a > 0.01 && Assets.get(key);
+      if (im) { anyImg = true; c.globalAlpha = a; c.drawImage(im, x, y, w, h); c.globalAlpha = 1; }
+    }
+
+    if (!anyImg) {
+      // звёзды
+      if (night > 0.35 && !bad) {
+        c.fillStyle = "#fff";
+        for (let i = 0; i < 16; i++) { c.globalAlpha = (night - 0.3) * (0.5 + 0.5 * Math.sin(this.t / 500 + i * 3.1)); c.fillRect(x + (i * 37) % w, y + (i * 23) % (h * 0.6), 1, 1); }
+        c.globalAlpha = 1;
+      }
+      // солнце идёт по дуге с 7 до 19, луна — с 18 до 24
+      if (!bad) {
+        const sp = (hr - 7) / 12;
+        if (sp > -0.05 && sp < 1.05) {
+          const sx = x + w * sp, sy = y + h - 20 - Math.sin(Math.PI * Math.max(0, Math.min(1, sp))) * (h - 50), low = 1 - Math.sin(Math.PI * Math.max(0, Math.min(1, sp)));
+          c.fillStyle = rgbStr(mixRgb([255, 215, 94], [255, 130, 60], low * 0.9)); c.beginPath(); c.arc(sx, sy, 9 + low * 3, 0, 7); c.fill();
+        }
+        const mp = (hr - 18) / 6;
+        if (mp > 0 && mp < 1.02) { const mx = x + w * (0.2 + mp * 0.6), my = y + 26 + Math.abs(mp - 0.5) * 26; c.fillStyle = "#f4f1dc"; c.beginPath(); c.arc(mx, my, 6, 0, 7); c.fill(); c.fillStyle = rgbStr(top); c.beginPath(); c.arc(mx + 3, my - 1.5, 5.2, 0, 7); c.fill(); }
+      }
+    }
+    // облака
     const cloud = (cx, cy, s, col) => { c.fillStyle = col; c.beginPath(); c.arc(cx, cy, 8 * s, 0, 7); c.arc(cx + 9 * s, cy - 4 * s, 9 * s, 0, 7); c.arc(cx + 18 * s, cy, 7 * s, 0, 7); c.fill(); };
     const drift = (this.t / 120) % (w + 40);
-    if (wt !== "sun" && wt !== "open") cloud(x - 30 + drift, y + 22, 1, wt === "rain" ? "#4a5462" : "#ffffff");
-    cloud(x + ((drift + 60) % (w + 40)) - 30, y + 40, 0.7, wt === "rain" ? "#55606e" : "rgba(255,255,255,0.85)");
-    // город
-    c.fillStyle = wt === "rain" ? "#3f4855" : wt === "snow" ? "#8796a6" : "#7d93ad";
-    [[0, 30], [14, 44], [30, 26], [44, 52], [60, 34], [76, 46], [92, 30]].forEach(([dx, hh]) => c.fillRect(x + dx, y + h - hh, 14, hh));
+    const cl = (a) => rgbStr(mixRgb([255, 255, 255], [60, 64, 90], night * 0.8), a);
+    if (wt !== "sun" && wt !== "open") cloud(x - 30 + drift, y + 22, 1, wt === "rain" ? rgbStr(mixRgb([74, 84, 98], [30, 34, 52], night)) : cl(1));
+    cloud(x + ((drift + 60) % (w + 40)) - 30, y + 40, 0.7, wt === "rain" ? rgbStr(mixRgb([85, 96, 110], [35, 40, 60], night)) : cl(0.85));
+    // город: силуэты темнеют к вечеру, в домах зажигаются окна
+    if (!anyImg) {
+      const base = wt === "rain" ? [63, 72, 85] : wt === "snow" ? [135, 150, 166] : [125, 147, 173];
+      c.fillStyle = rgbStr(mixRgb(base, [18, 20, 40], night * 0.85));
+      const blds = [[0, 30], [14, 44], [30, 26], [44, 52], [60, 34], [76, 46], [92, 30]];
+      blds.forEach(([dx, hh]) => c.fillRect(x + dx, y + h - hh, 14, hh));
+      if (night > 0.25) {
+        c.fillStyle = `rgba(255,214,120,${Math.min(1, (night - 0.2) * 1.4)})`;
+        blds.forEach(([dx, hh], bi) => { for (let j = 0; j < Math.floor(hh / 9); j++) if ((bi * 5 + j * 3) % 4 !== 0) c.fillRect(x + dx + 3 + ((j + bi) % 2) * 5, y + h - hh + 4 + j * 8, 3, 3); });
+      }
+    }
     // дождь
     c.strokeStyle = "rgba(200,220,255,0.6)"; c.lineWidth = 1;
     for (const d of this.drops) {
@@ -371,7 +563,7 @@ class CafeScene {
     if (d.neon) {
       const flick = Math.sin(this.t / 90) > -0.97 ? 1 : 0.4;
       c.save();
-      c.shadowColor = "#ff5fa2"; c.shadowBlur = 10 * flick;
+      c.shadowColor = "#ff5fa2"; c.shadowBlur = 8 * flick;
       c.fillStyle = `rgba(255,140,190,${0.95 * flick})`; c.font = "bold 13px Unbounded, sans-serif";
       c.fillText("AURA02", 186, 26);
       c.restore();
@@ -582,49 +774,72 @@ class CafeScene {
     for (let i = 0; i < 4; i++) { c.beginPath(); c.ellipse(x - 8 + i * 5, y + 30 + (i % 2) * 6, 3, 7, 0.3, 0, 7); c.fill(); }
   }
 
-  table(x, y) {
+  table(x, y, flowers = false) {
     const c = this.ctx;
     c.fillStyle = "rgba(0,0,0,0.2)"; c.beginPath(); c.ellipse(x, y + 2, 16, 4, 0, 0, 7); c.fill();
-    c.fillStyle = "#3a281d"; c.fillRect(x - 1.5, y - 18, 3, 18);
-    c.fillStyle = "#c8946a"; c.beginPath(); c.ellipse(x, y - 19, 15, 4.5, 0, 0, 7); c.fill();
+    if (!this.spr("prop_table", x, y + 5, 30)) {
+      c.fillStyle = "#3a281d"; c.fillRect(x - 1.5, y - 18, 3, 18);
+      c.fillStyle = "#c8946a"; c.beginPath(); c.ellipse(x, y - 19, 15, 4.5, 0, 0, 7); c.fill();
+    }
+    if (flowers) { // ур. 10+: на столиках появляются цветочки
+      c.fillStyle = "rgba(190,225,255,0.7)"; c.fillRect(x + 6, y - 24, 2.4, 3.4);
+      c.fillStyle = "#e5484d"; c.beginPath(); c.arc(x + 7.2, y - 26.5, 1.7, 0, 7); c.fill();
+      c.fillStyle = "#f0c766"; c.beginPath(); c.arc(x + 9.4, y - 25.2, 1.2, 0, 7); c.fill();
+    }
   }
 
   machine(x, y) {
     const c = this.ctx;
-    c.fillStyle = "#b9bcc2"; this.round(x, y, 34, 22, 3); c.fill();
-    c.fillStyle = "#8d9097"; c.fillRect(x + 3, y + 3, 28, 5);
-    c.fillStyle = "#2b2b2b"; c.fillRect(x + 8, y + 14, 5, 6); c.fillRect(x + 21, y + 14, 5, 6);
-    c.fillStyle = this.cfg.broken ? "#ef8a7a" : "#8fd18a"; c.beginPath(); c.arc(x + 29, y + 5.5, 1.6, 0, 7); c.fill();
-    if (!this.cfg.broken && this.guests.some((g) => g.state === "queue")) {
-      c.fillStyle = "rgba(255,255,255,0.35)";
-      c.beginPath(); c.arc(x + 17, y - 4 - ((this.t / 30) % 10), 3, 0, 7); c.fill();
+    if (this.spr("prop_machine", x + 17, y + 24, 29)) {
+      c.fillStyle = this.cfg.broken ? "#ef8a7a" : "#8fd18a"; c.beginPath(); c.arc(x + 29, y + 5.5, 1.4, 0, 7); c.fill();
+    } else {
+      c.fillStyle = "#b9bcc2"; this.round(x, y, 34, 22, 3); c.fill();
+      c.fillStyle = "#8d9097"; c.fillRect(x + 3, y + 3, 28, 5);
+      c.fillStyle = "#2b2b2b"; c.fillRect(x + 8, y + 14, 5, 6); c.fillRect(x + 21, y + 14, 5, 6);
+      c.fillStyle = this.cfg.broken ? "#ef8a7a" : "#8fd18a"; c.beginPath(); c.arc(x + 29, y + 5.5, 1.6, 0, 7); c.fill();
     }
   }
 
   showcase(x, y) {
     const c = this.ctx;
+    if (this.spr("prop_showcase", x + 21, y + 22, 22)) return;
     c.fillStyle = "rgba(190,225,255,0.25)"; this.round(x, y, 40, 20, 3); c.fill();
     c.strokeStyle = "rgba(255,255,255,0.4)"; c.lineWidth = 1; this.round(x, y, 40, 20, 3); c.stroke();
     const cols = ["#e0a95a", "#c46a4a", "#f3d9a8", "#8a5a3a"];
     for (let i = 0; i < 4; i++) { c.fillStyle = cols[i]; c.beginPath(); c.ellipse(x + 7 + i * 9, y + 14, 4, 3, 0, 0, 7); c.fill(); }
   }
 
-  barista(x, y, i) {
+  barista(x, y, i, sprites = []) {
     const c = this.ctx, bob = Math.sin(this.t / 250 + i) * 1.2;
+    if (sprites.length) { // картинка бариста: дышит и чуть покачивается, пока работает
+      const n = sprites[i % sprites.length];
+      const sway = Math.sin(this.t / 700 + i * 1.3) * 0.025;
+      this.spr("barista_" + n, x, y + 14 + bob * 0.5, 41, false, { rot: sway });
+      return;
+    }
     c.fillStyle = "#f6ece2"; this.round(x - 9, y - 6 + bob, 18, 14, 4); c.fill();            // футболка
     c.fillStyle = "#3a2619"; c.fillRect(x - 7, y - 2 + bob, 14, 12);                         // фартук
     c.fillStyle = "#f0c766"; c.font = "bold 4px Manrope"; c.fillText("A02", x - 4, y + 4 + bob);
+    // руки: правая то тянется к машине, то возвращается
+    const arm = Math.sin(this.t / 420 + i * 1.1);
+    c.strokeStyle = "#f6ece2"; c.lineWidth = 3; c.lineCap = "round";
+    c.beginPath(); c.moveTo(x + 7, y - 3 + bob); c.lineTo(x + 11 + arm * 2, y + 4 + bob - Math.max(0, arm) * 3); c.stroke();
+    c.beginPath(); c.moveTo(x - 7, y - 3 + bob); c.lineTo(x - 10, y + 5 + bob); c.stroke();
     c.fillStyle = ["#f1c7a5", "#d9a37c", "#a8714a"][i % 3];
     c.beginPath(); c.arc(x, y - 13 + bob, 7, 0, 7); c.fill();                               // голова
     c.fillStyle = "#3a2619"; c.beginPath(); c.arc(x, y - 15 + bob, 7, Math.PI, 0); c.fill();  // кепка
     c.fillRect(x - 1, y - 16 + bob, 10, 2.5);
-    c.fillStyle = "#2a1a10"; c.fillRect(x - 3, y - 13 + bob, 1.5, 1.5); c.fillRect(x + 2, y - 13 + bob, 1.5, 1.5);
+    const blink = ((this.t + i * 900) % 3600) < 120;
+    c.fillStyle = "#2a1a10"; c.fillRect(x - 3, y - 13 + bob, 1.5, blink ? 0.6 : 1.5); c.fillRect(x + 2, y - 13 + bob, 1.5, blink ? 0.6 : 1.5);
   }
 
-  person(g) {
+  person(g, sprites = []) {
     const c = this.ctx, x = g.x, y = g.y;
-    const walk = g.moving ? Math.sin(g.phase * 2) * 3 : 0;
     const sitting = g.state === "sit" || g.state === "regSit";
+    const walk = g.moving ? Math.sin(g.phase * 2) * 3 : 0;
+    // шаг: покачивание вверх-вниз при ходьбе, лёгкое «дыхание» в очереди
+    const bob = sitting ? 0 : g.moving ? -Math.abs(Math.sin(g.phase * 2)) * 1.5 : Math.sin(g.phase * 0.6) * 0.45;
+    const lean = g.moving ? (g.flip ? -1 : 1) * 0.04 + Math.sin(g.phase * 2) * 0.025 : Math.sin(g.phase * 0.5) * 0.012;
     // уходящего гостя можно уговорить — красное кольцо под ногами
     if (g.lost && this.cfg.interactive) {
       const p = (this.t % 700) / 700;
@@ -633,22 +848,39 @@ class CafeScene {
     }
     // тень
     c.fillStyle = "rgba(0,0,0,0.25)"; c.beginPath(); c.ellipse(x, y + 1, 7, 2.5, 0, 0, 7); c.fill();
-    // ноги
-    c.strokeStyle = "#2b2f3a"; c.lineWidth = 3; c.lineCap = "round";
-    if (sitting) { c.beginPath(); c.moveTo(x - 2, y - 10); c.lineTo(x - 2, y - 2); c.moveTo(x + 2, y - 10); c.lineTo(x + 2, y - 2); c.stroke(); }
-    else { c.beginPath(); c.moveTo(x - 2, y - 10); c.lineTo(x - 2 + walk, y); c.moveTo(x + 2, y - 10); c.lineTo(x + 2 - walk, y); c.stroke(); }
-    // тело
-    const by = sitting ? y - 22 : y - 24;
-    c.fillStyle = g.shirt; this.round(x - 6, by, 12, 15, 4); c.fill();
-    // голова
-    c.fillStyle = g.skin; c.beginPath(); c.arc(x, by - 6, 5.5, 0, 7); c.fill();
-    c.fillStyle = g.hair; c.beginPath(); c.arc(x, by - 7.5, 5.8, Math.PI, 0); c.fill();
-    if (g.long) c.fillRect(x - 5.8, by - 8, 2.5, 9), c.fillRect(x + 3.3, by - 8, 2.5, 9);
+    let by;
+    // картинка гостя: выбираем из загруженных один раз и запоминаем
+    if (g.spr == null && sprites.length) g.spr = sprites[(Math.random() * sprites.length) | 0];
+    if (g.spr && Assets.has("guest_" + g.spr)) {
+      this.spr("guest_" + g.spr, x, y + 1 + bob + (sitting ? 3 : 0), 42, g.flip, { rot: lean, sy: sitting ? 0.9 : 1 });
+      by = (sitting ? y - 22 : y - 24) + bob;
+    } else {
+      // ноги
+      c.strokeStyle = "#2b2f3a"; c.lineWidth = 3; c.lineCap = "round";
+      if (sitting) { c.beginPath(); c.moveTo(x - 2, y - 10); c.lineTo(x - 2, y - 2); c.moveTo(x + 2, y - 10); c.lineTo(x + 2, y - 2); c.stroke(); }
+      else { c.beginPath(); c.moveTo(x - 2, y - 10 + bob); c.lineTo(x - 2 + walk, y); c.moveTo(x + 2, y - 10 + bob); c.lineTo(x + 2 - walk, y); c.stroke(); }
+      // руки машут при ходьбе
+      by = (sitting ? y - 22 : y - 24) + bob;
+      if (!sitting) {
+        c.strokeStyle = g.shirt; c.lineWidth = 2.6;
+        c.beginPath(); c.moveTo(x - 6, by + 4); c.lineTo(x - 7 - walk * 0.4, by + 12); c.moveTo(x + 6, by + 4); c.lineTo(x + 7 + walk * 0.4, by + 12); c.stroke();
+      }
+      // тело
+      c.fillStyle = g.shirt; this.round(x - 6, by, 12, 15, 4); c.fill();
+      // голова
+      c.fillStyle = g.skin; c.beginPath(); c.arc(x, by - 6, 5.5, 0, 7); c.fill();
+      c.fillStyle = g.hair; c.beginPath(); c.arc(x, by - 7.5, 5.8, Math.PI, 0); c.fill();
+      if (g.long) c.fillRect(x - 5.8, by - 8, 2.5, 9), c.fillRect(x + 3.3, by - 8, 2.5, 9);
+    }
     // кофе в руке
     if (g.cup) {
       const cx = g.flip ? x - 9 : x + 6;
       c.fillStyle = "#f6ece2"; c.fillRect(cx, by + 4, 4, 6);
       c.fillStyle = "#3a2619"; c.fillRect(cx, by + 3, 4, 1.5);
+      if (g.state === "sit" || g.state === "regSit") { // пар над чашкой сидящего гостя
+        const ph = (this.t / 1100 + g.phase) % 1;
+        c.fillStyle = `rgba(255,255,255,${0.4 * (1 - ph)})`; c.beginPath(); c.arc(cx + 2 + Math.sin(this.t / 300) * 1, by + 1 - ph * 8, 1.4 + ph, 0, 7); c.fill();
+      }
     }
     // можно допродать — пульсирующий пузырь над головой
     if (g.upsell && !(g.say && this.t < g.sayUntil)) {
