@@ -56,8 +56,15 @@ python3 -m http.server 5173
 
 Для проверок: http://localhost:5173/?test — отдельное сохранение, облако Telegram отключено.
 
-## Подключение к Telegram
-1. Залить папку на любой HTTPS-хостинг (GitHub Pages, Netlify, Vercel).
-2. В @BotFather: `/newbot` → создать бота.
-3. `/mybots` → бот → Bot Settings → Menu Button → указать HTTPS-ссылку на игру.
-4. Открыть бота в Telegram и нажать кнопку меню.
+## Где игра
+- Ссылка: https://g2ku.github.io/aura02-coffee-game/
+- Репозиторий: https://github.com/g2ku/aura02-coffee-game
+- Хостинг: GitHub Pages, ветка `main`. Обновить игру — сделать коммит и `git push`, через ~1 минуту новая версия.
+
+## Подключение к Telegram (делается один раз в @BotFather)
+1. Открыть @BotFather → `/newbot` → придумать имя (например «Aura02 Coffee») и username, оканчивающийся на `bot` (например `aura02_coffee_bot`).
+2. Кнопка игры в чате: `/mybots` → выбрать бота → **Bot Settings** → **Menu Button** → **Configure menu button** → отправить ссылку `https://g2ku.github.io/aura02-coffee-game/` → название кнопки, например «☕ Играть».
+3. Ссылка на игру для рассылки: `/newapp` → выбрать бота → название, описание, картинка 640×360 → ссылка на игру → короткое имя (например `play`). Получится ссылка вида `https://t.me/aura02_coffee_bot/play` — её можно класть в сторис, на стаканы и в QR-код на кассе.
+4. По желанию: `/setdescription` и `/setuserpic` — описание и аватар бота.
+
+Токен бота, который выдаёт BotFather, никому не отправлять и в код не вставлять — для этой игры он не нужен.
