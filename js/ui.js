@@ -298,6 +298,7 @@ const screens = {
         <div class="progress"><span style="width:${((state.setupStep + 1) / SETUP_STEPS.length) * 100}%"></span></div>
         <p class="step">Подготовка · ${state.setupStep + 1}/${SETUP_STEPS.length}</p>
         <h2>${step.title}</h2>
+        ${state.setupStep === 0 ? citySetupBanner() : ""}
         <p class="muted">${step.desc}</p>
         ${budgetBar()}
         ${step.groups.map((g) => {
@@ -319,7 +320,7 @@ const screens = {
         }).join("")}
         ${b.left < 0 ? `<p class="note bad">Не хватает ${money(-b.left)}. Выбери варианты дешевле или найди инвестора.</p>` : ""}
       </section>
-      ${bar(`<button class="btn ghost" data-action="setup-back">Назад</button>
+      ${bar(`<button class="btn ghost" data-action="setup-back" ${state.setupStep === 0 && (state.fr?.circles || state.fr?.city !== "almaty") ? "disabled" : ""}>Назад</button>
              <button class="btn primary" data-action="setup-next" ${canNext ? "" : "disabled"}>${missing ? "Выбери всё" : b.left < 0 ? "Не хватает денег" : "Дальше"}</button>`)}`;
   },
 
@@ -365,7 +366,7 @@ const screens = {
       <section class="screen">
         <div class="hub-top">
           <div>
-            <p class="step">${c.emoji} ${esc(state.name)} · Aura02 Coffee · ${diff().icon}</p>
+            <p class="step">${c.emoji} ${esc(state.name)} · Aura02 ${curCity().icon} ${curCity().title} · ${diff().icon}</p>
             <h2>День ${state.dayNum + 1}</h2>
             <p class="muted">${dateText(state.dayNum + 1)} · ${seasonOf(state.dayNum + 1).icon} ${seasonOf(state.dayNum + 1).name} · ${WEEKDAY_NAMES[weekdayIdx(state.dayNum + 1)]}${isWeekend(state.dayNum + 1) && state.dayNum >= 2 ? ` · выходной ${(locFx().weekend || 0) > 0 ? "+" : ""}${locFx().weekend || 0}% гостей` : ""}</p>
             ${branchList().length ? `<p class="at-line">📍 ${esc(curPoint().name)}${atMain() ? " · главная" : ""}</p>` : ""}
@@ -440,6 +441,7 @@ const screens = {
           <button class="menu-btn" data-action="open-network"><span>🗺️</span>Карта</button>
           <button class="menu-btn" data-action="set-at" data-id="main"><span>☕</span>Главная</button>
         </div>`}
+        ${franchiseButton()}
         <button class="menu-btn wide ${albumOpen() ? "" : "locked"}" data-action="open-album">
           <span>${albumOpen() ? "📖" : "🔒"}</span><div><b>Альбом гостей</b><small>${albumOpen() ? `друзей ${regFriends().length} / ${regMain().length} · знакомых ${regMet().length}` : lockText("feature", "album")}</small></div>
         </button>
@@ -1040,6 +1042,7 @@ const screens = {
         </div>
         <p class="muted">Игра продолжается: впереди ещё районы, бонусы сети и новые цели.</p>
         <button class="btn primary" data-action="to-hub">Продолжить играть</button>
+        <button class="btn gold" data-action="open-franchise">🌆 Продать сеть и открыть новый город</button>
         <button class="btn ghost" data-action="share-win">📤 Похвастаться</button>
         <button class="btn ghost" data-action="reset">Новая игра</button>
       </section>`;
@@ -1052,7 +1055,8 @@ const screens = {
         <div class="cup">💀</div>
         <h2>Банкротство</h2>
         <p class="lead">Деньги закончились, и кофейню пришлось закрыть.<br/>Ты продержался ${daysWord(days)}.</p>
-        <button class="btn primary" data-action="reset">Начать заново</button>
+        <button class="btn primary" data-action="restart-keep">Начать заново${(state.fr?.total || state.fr?.circles) ? ` · ⭐ ${state.fr.stars}` : ""}</button>
+        ${(state.fr?.total || state.fr?.circles) ? `<p class="muted">Звёзды, перки, альбом гостей и зёрна останутся с тобой.</p>` : ""}
       </section>`;
   },
 };

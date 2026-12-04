@@ -9,6 +9,7 @@ let lastScreen = null;
 let lastDecisionScrolled = -1;
 function render() {
   clearTimeout(dayTimer);
+  syncCity();
   app.classList.toggle("no-anim", state.screen === lastScreen && state.screen !== "story");
   lastScreen = state.screen;
   if (state.screen === "day") preparePeak();
@@ -43,7 +44,7 @@ function render() {
 }
 
 // ---------- Системная кнопка «Назад» в Telegram ----------
-const BACK_SELECTOR = '.bar [data-action="to-hub"], .bar [data-action="open-quests"], .bar [data-action="open-finance"], .bar [data-action="setup-back"], .bar [data-action="back-choose"], .bar [data-action="summary-back"], .bar [data-action="open-network"]';
+const BACK_SELECTOR = '.bar [data-action="to-hub"], .bar [data-action="open-quests"], .bar [data-action="open-finance"], .bar [data-action="setup-back"], .bar [data-action="back-choose"], .bar [data-action="summary-back"], .bar [data-action="open-network"], .bar [data-action="open-franchise"], .bar [data-action="fr-perks-back"]';
 const tgBack = tg?.BackButton && tg.isVersionAtLeast?.("6.1") ? tg.BackButton : null;
 tgBack?.onClick(() => app.querySelector(BACK_SELECTOR)?.click());
 function updateBackButton() {
@@ -69,7 +70,7 @@ function setupScene() {
   if (!slot) return;
   const s = shopStats();
   const furn = state.choices.furniture;
-  const weatherId = state.screen === "day" ? state.day.weather.id : (state.nextWeather || {}).id;
+  const weatherId = sceneWeather(state.screen === "day" ? state.day.weather.id : (state.nextWeather || {}).id);
   scene.configure({
     baristas: Math.min(4, s.baristas), machines: 1 + upLevel("machine_up"), pastry: s.pastry.rate > 0,
     plants: furn === "design" ? 2 : furn === "cozy" ? 1 : 0 + (upLevel("terrace") ? 1 : 0),
@@ -212,10 +213,11 @@ const actions = {
     window.scrollTo(0, 0);
     go({
       screen: "hub", cash: budget().left, dayNum: 0, pop: 0, effects: [], ratings: [], history: [],
-      upgrades: {}, taxOwed: 0, taxReserve: 0, ledger: emptyLedger(1), reports: [], queue: [], menu: defaultMenu(), rival: null, rivalDay: randInt(RIVAL.appearDay[0], RIVAL.appearDay[1]),
+      upgrades: {}, taxOwed: 0, taxReserve: 0, ledger: emptyLedger(1), reports: [], queue: [], menu: startMenu(), rival: null, rivalDay: randInt(RIVAL.appearDay[0], RIVAL.appearDay[1]),
       lastLogin: "", streak: 0, dailyPending: null,
-      xpVer: 1, xp: 0, level: 1, lvlSeen: 1, xpWelcome: false, heroTaps: 0,
-      regs: {}, regLast: 0, albumClaimed: [], albumSel: "",
+      xpVer: 1, ...startLevelPatch(), xpWelcome: false, heroTaps: 0, sixAt: 0,
+      fr: { ...state.fr, carry: 0, last: null }, frAsk: false, frSel: "",
+      regLast: 0, albumSel: "", // дружба с гостями и награды альбома остаются между кругами
       at: "main", netVer: 1, netWelcome: false, netSel: "", openSel: null, brSel: "", brHire: false, chest: null, branches: [],
       nextWeather: pickWeather(1), toast: "🎉 Кофейня готова к открытию! Загляни в «Финансы», чтобы понять, как работают налог и платежи.",
     });
@@ -310,7 +312,7 @@ const actions = {
     const box = document.getElementById("importBox");
     try {
       state = importCode(box.value);
-      migrateXp(); migrateNet(); migrateQuests();
+      migrateXp(); migrateNet(); migrateQuests(); migrateFr();
       save(); notify("success"); Sound.good();
       window.scrollTo(0, 0);
       go({ toast: `✅ Прогресс загружен: день ${state.dayNum}, ${money(state.cash)}.` });
@@ -411,14 +413,15 @@ app.addEventListener("click", (e) => {
   actions[name](el);
 });
 
-Object.assign(screens, netScreens, questScreens);
-Object.assign(actions, netActions, questActions);
+Object.assign(screens, netScreens, questScreens, frScreens);
+Object.assign(actions, netActions, questActions, frActions);
 
 function boot() {
   Sound.on = state.sound !== false;
   migrateXp();
   migrateNet();
   migrateQuests();
+  migrateFr();
   netCheck(); // офлайн-выручка филиалов (до checkDaily: он сохраняет и сдвигает время последнего входа)
   checkDaily();
   questSync(); // задания дня, неделя и сезонное событие (по реальной дате)

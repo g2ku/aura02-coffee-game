@@ -106,6 +106,7 @@ function finishDayXp() {
   if (!d || d.xpDone || !state.xpVer) return;
   catchUpDayXp();
   d.xpDone = true;
+  frNoteDay(d);
   const rb = (XP.rating.find(([min]) => d.rating >= min) || [0, 0])[1];
   const rec = isRecordDay(d) ? XP.record : 0;
   const net = branchList().length * BRANCH.xpDay; // за каждую работающую точку сети

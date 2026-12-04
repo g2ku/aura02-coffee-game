@@ -2,7 +2,7 @@
 
 Всё в игре **необязательно**: нет картинки — игра рисует по-старому. Каждая готовая картинка просто «встаёт» на своё место. Сколько осталось — смотри на странице проверки `index.html?test&assets` (открой игру с таким хвостом в адресе).
 
-Слотов всего: **84**.
+Слотов всего: **102**.
 
 ## Как добавить картинку (5 шагов)
 1. **Сгенерируй** картинку в Gemini по промпту из списка ниже (стиль-якорь уже вставлен в начало каждого промпта — копируй блок целиком).
@@ -318,7 +318,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Full-body side view of a cafe guest walking pose (neutral), facing RIGHT, bearded man in a denim jacket and beanie. Head about one fifth of body height, feet at the very bottom of the image. Tall and narrow composition. Aspect ratio 5:8. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
 ```
 
-## 5. Портреты постоянных гостей (28 шт.) — папка `assets/regulars/`
+## 5. Портреты постоянных гостей (40 шт.) — папка `assets/regulars/`
 Квадрат, **портрет по плечи**, лицо анфас/чуть в три четверти, смотрит на зрителя, **одинаковый ракурс и масштаб** у всех, фон — простой мягкий тёплый градиент (рамку не рисуй: игра обрежет кружком/скруглением и добавит свою рамку по редкости). Лицо — в центре, оставь поля. Делай по одному, всегда прикладывая первый удачный портрет как референс.
 
 #### `regulars/regular_aigul.png` — Айгуль Сериковна
@@ -573,6 +573,114 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, person in a big pumpkin-head costume with a carved smile, playful spooky-cute, orange tones, tiny bat accessory. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
 ```
 
+#### `regulars/regular_madiyar.png` — Мадияр Ержанович (Астана)
+- **Что это:** Мадияр Ержанович — чиновник из министерства, всегда при галстуке. Редкость: обычный.
+- **Размер:** 256×256 px · **Фон:** обычный, без прозрачности
+- **Промпт:**
+
+```text
+STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, middle-aged Kazakh man in a neat grey suit and tie with a ministry lanyard badge, calm formal expression, short dark hair. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
+```
+
+#### `regulars/regular_zhanel.png` — Жанель (Астана)
+- **Что это:** Жанель — студентка, учит английский в кофейне. Редкость: обычный.
+- **Размер:** 256×256 px · **Фон:** обычный, без прозрачности
+- **Промпт:**
+
+```text
+STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, young Kazakh woman student with headphones around her neck and an English textbook, long dark hair, friendly curious smile. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
+```
+
+#### `regulars/regular_ilya.png` — Илья (Астана)
+- **Что это:** Илья — курьер, которому не страшны −30. Редкость: редкий.
+- **Размер:** 256×256 px · **Фон:** обычный, без прозрачности
+- **Промпт:**
+
+```text
+STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, young courier in a thick puffy jacket and a frosty scarf, fur ushanka hat with frost, rosy cheeks, delivery backpack straps, shivering but cheerful. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
+```
+
+#### `regulars/regular_tolegen.png` — Төлеген-аға (Астана)
+- **Что это:** Төлеген-аға — архитектор, рисовал башни столицы. Редкость: легендарный.
+- **Размер:** 256×256 px · **Фон:** обычный, без прозрачности
+- **Промпт:**
+
+```text
+STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, elderly Kazakh architect with silver hair and round glasses, tubular blueprint roll under his arm, tiny sketch of a tower in his pocket, wise warm smile. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
+```
+
+#### `regulars/regular_gulnara.png` — Гүлнар-апа (Шымкент)
+- **Что это:** Гүлнар-апа — печёт баурсаки на углу. Редкость: обычный.
+- **Размер:** 256×256 px · **Фон:** обычный, без прозрачности
+- **Промпт:**
+
+```text
+STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, friendly middle-aged woman in a bright headscarf and apron, holding a plate of golden baursaki, warm motherly smile. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
+```
+
+#### `regulars/regular_azamat.png` — Азамат (Шымкент)
+- **Что это:** Азамат — курьер на мопеде, сорок заказов в день. Редкость: обычный.
+- **Размер:** 256×256 px · **Фон:** обычный, без прозрачности
+- **Промпт:**
+
+```text
+STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, young delivery guy in a helmet with a thermal delivery bag, sweaty and tired but grinning, hot summer vibe. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
+```
+
+#### `regulars/regular_dilnoza.png` — Дильноза (Шымкент)
+- **Что это:** Дильноза — певица, выступает на свадьбах по всему югу. Редкость: редкий.
+- **Размер:** 256×256 px · **Фон:** обычный, без прозрачности
+- **Промпт:**
+
+```text
+STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, glamorous singer in a sparkly stage dress holding a microphone, bold earrings, big cheerful smile. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
+```
+
+#### `regulars/regular_samat.png` — Самат-ага (Шымкент)
+- **Что это:** Самат-ага — мастер с базара, торгуется даже за кофе. Редкость: легендарный.
+- **Размер:** 256×256 px · **Фон:** обычный, без прозрачности
+- **Промпт:**
+
+```text
+STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, older bazaar craftsman with a mustache and a skullcap (tubeteika), leather apron, sly bargaining smile, a measuring tape around his neck. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
+```
+
+#### `regulars/regular_khalid.png` — Халид (Дубай)
+- **Что это:** Халид — местный предприниматель, любит финики к кофе. Редкость: обычный.
+- **Размер:** 256×256 px · **Фон:** обычный, без прозрачности
+- **Промпт:**
+
+```text
+STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, Emirati businessman in a white kandura and white ghutra headdress, small bowl of dates, calm dignified smile. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
+```
+
+#### `regulars/regular_irina.png` — Ирина (Дубай)
+- **Что это:** Ирина — риелтор из Марины, говорит на пяти языках. Редкость: обычный.
+- **Размер:** 256×256 px · **Фон:** обычный, без прозрачности
+- **Промпт:**
+
+```text
+STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, smart realtor woman in a blazer with a keychain of apartment keys and a tablet, blonde hair in a bun, professional friendly smile. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
+```
+
+#### `regulars/regular_tom.png` — Том (Дубай)
+- **Что это:** Том — турист из Лондона, снимает каждую чашку. Редкость: редкий.
+- **Размер:** 256×256 px · **Фон:** обычный, без прозрачности
+- **Промпт:**
+
+```text
+STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, young tourist in a bright Hawaiian shirt with sunglasses on his head, smartphone photographing an iced coffee, sunburned nose, wide smile. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
+```
+
+#### `regulars/regular_rashid.png` — Шейх Рашид (Дубай)
+- **Что это:** Шейх Рашид — владелец башни напротив, пьёт только лучшее. Редкость: легендарный.
+- **Размер:** 256×256 px · **Фон:** обычный, без прозрачности
+- **Промпт:**
+
+```text
+STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, dignified elderly sheikh in an elegant white kandura and golden-trimmed bisht cloak, neat grey beard, subtle proud smile, tiny tower pin on the chest. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
+```
+
 ## 6. Иконки напитков (14 шт.) — папка `assets/drinks/`
 Квадрат, предмет по центру, **крупно, с запасом полей**, лёгкий угол сверху (3/4), читается на маленьком размере (иконка в игре ~30–40 px). Последние 4 — сезонные (события).
 
@@ -823,5 +931,60 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 
 Дальше по эффекту: окна (день/вечер/ночь) → портреты постоянных → иконки напитков → остальное.
 
-## Заметка на будущее (Этап 7, новые города)
-Для каждого нового города появятся свои слоты: `map_city_<город>.png` (карта) и `bg_window_<город>.png` (вид из окна). Список городов — `ASSET_CITIES` в `data.js`.
+## 9. Города (6 шт.) — папки `assets/bg/` и `assets/map/`
+У каждого нового города два своих слота: вид из окна (вместо обычных окон, пока играешь в этом городе) и фон карты. Алматы использует обычные `bg_window_day/evening/night` и `map_city`. Список городов — `CITIES` в `data.js` (слоты берутся из `ASSET_CITIES`).
+
+#### `bg/bg_window_astana.png` — Вид из окна: Астана
+- **Что это:** Пейзаж за окном кофейни в городе Астана.
+- **Размер:** 220×180 px · **Фон:** обычный, без прозрачности
+- **Промпт:**
+
+```text
+STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. View out of a cafe window, no window frame, a cold winter morning view of a modern capital: stylized futuristic glass towers, a golden tower with a ball on top and a big white tent-shaped dome, pale pink-blue sky, light snow, wind-swept flags. Simple stylized skyline, calm low contrast, no people, no text. Aspect ratio 220:180.
+```
+
+#### `map/map_city_astana.png` — Фон карты: Астана
+- **Что это:** Карта сверху для сети кофеен в городе Астана. Центр и края спокойные, без крупных деталей (под кружками районов).
+- **Размер:** 680×624 px · **Фон:** обычный, без прозрачности
+- **Промпт:**
+
+```text
+STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Top-down stylized cartoon city map background, cozy and soft, inspired by Астана: stylized futuristic glass towers, a golden tower with a ball on top and a big white tent-shaped dome, pale pink-blue sky, light snow, wind-swept flags. Low contrast and calm, with fewer details in the center and wide empty areas so icons can be placed on top. No text, no labels, no icons, no markers. Aspect ratio 680:624 (almost square).
+```
+
+#### `bg/bg_window_shymkent.png` — Вид из окна: Шымкент
+- **Что это:** Пейзаж за окном кофейни в городе Шымкент.
+- **Размер:** 220×180 px · **Фон:** обычный, без прозрачности
+- **Промпт:**
+
+```text
+STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. View out of a cafe window, no window frame, a hot sunny day in a southern city: low sand-coloured houses, a green tree-lined street, minarets and an old bazaar roof in the distance, strong yellow sun, hazy pale-blue sky. Simple stylized skyline, calm low contrast, no people, no text. Aspect ratio 220:180.
+```
+
+#### `map/map_city_shymkent.png` — Фон карты: Шымкент
+- **Что это:** Карта сверху для сети кофеен в городе Шымкент. Центр и края спокойные, без крупных деталей (под кружками районов).
+- **Размер:** 680×624 px · **Фон:** обычный, без прозрачности
+- **Промпт:**
+
+```text
+STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Top-down stylized cartoon city map background, cozy and soft, inspired by Шымкент: low sand-coloured houses, a green tree-lined street, minarets and an old bazaar roof in the distance, strong yellow sun, hazy pale-blue sky. Low contrast and calm, with fewer details in the center and wide empty areas so icons can be placed on top. No text, no labels, no icons, no markers. Aspect ratio 680:624 (almost square).
+```
+
+#### `bg/bg_window_dubai.png` — Вид из окна: Дубай
+- **Что это:** Пейзаж за окном кофейни в городе Дубай.
+- **Размер:** 220×180 px · **Фон:** обычный, без прозрачности
+- **Промпт:**
+
+```text
+STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. View out of a cafe window, no window frame, a sunny day in a futuristic desert metropolis: an ultra-tall spired glass skyscraper and other stylized towers, palm trees, a sparkling sea strip, deep blue sky with a few thin clouds. Simple stylized skyline, calm low contrast, no people, no text. Aspect ratio 220:180.
+```
+
+#### `map/map_city_dubai.png` — Фон карты: Дубай
+- **Что это:** Карта сверху для сети кофеен в городе Дубай. Центр и края спокойные, без крупных деталей (под кружками районов).
+- **Размер:** 680×624 px · **Фон:** обычный, без прозрачности
+- **Промпт:**
+
+```text
+STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Top-down stylized cartoon city map background, cozy and soft, inspired by Дубай: an ultra-tall spired glass skyscraper and other stylized towers, palm trees, a sparkling sea strip, deep blue sky with a few thin clouds. Low contrast and calm, with fewer details in the center and wide empty areas so icons can be placed on top. No text, no labels, no icons, no markers. Aspect ratio 680:624 (almost square).
+```
+

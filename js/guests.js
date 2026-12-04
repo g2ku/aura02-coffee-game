@@ -18,7 +18,8 @@ const regById = (id) => REGULARS.find((r) => r.id === id);
 const regOf = (id) => ({ fr: 0, m: 0, n: 0, last: -1, ...(state.regs?.[id] || {}) });
 function regSet(id, patch) { state.regs = { ...(state.regs || {}), [id]: { ...regOf(id), ...patch } }; }
 // В счёт альбома (6/12/24) идут только обычные гости; событийные (ev) — отдельный раздел «праздничных»
-const regMain = () => REGULARS.filter((r) => !r.ev);
+const regIsMain = (r) => !r.ev && !r.city; // обычные гости Алматы; событийные и городские — отдельные разделы альбома
+const regMain = () => REGULARS.filter(regIsMain);
 const regFriends = () => regMain().filter((r) => (state.regs?.[r.id]?.fr || 0) >= GUESTS.friendMax);
 const regMet = () => regMain().filter((r) => (state.regs?.[r.id]?.n || 0) > 0);
 const albumOpen = () => isUnlocked("feature", "album");
@@ -30,7 +31,7 @@ function regFx(key) {
   let s = 0;
   for (const r of REGULARS) if ((state.regs?.[r.id]?.fr || 0) >= GUESTS.friendMax) s += r.bonus.fx[key] || 0;
   for (const w of GUESTS.rewards) if ((state.albumClaimed || []).includes(w.n)) s += w.fx[key] || 0;
-  return s;
+  return s + frFx(key); // перки франшизы (js/franchise.js) идут в те же ключи
 }
 
 // ---------- Условия появления ----------
@@ -51,6 +52,7 @@ function regCondOk(r, ctx) {
       case "event": if (!eventActive(v)) return false; break; // событийный гость — только пока идёт событие
       case "loc": case "dist": if (curDistId() !== v) return false; break; // живёт в районе: приходит только на точку этого района
       case "points": if (pointCount() < v) return false; break;
+      case "city": if (curCity().id !== v) return false; break; // гость своего города (этап 7)
       default: return false; // условие из будущих этапов (район, событие) — пока закрыто
     }
   }
@@ -61,6 +63,7 @@ const regEligible = (r, ctx) => albumOpen() && isUnlocked("drink", r.fav) && reg
 function regHintText(r) {
   const parts = [];
   if (r.condText) parts.push(r.condText);
+  if (r.city) parts.push(`Живёт в городе ${cityById(r.city).name}.`);
   if (r.cond?.dist) parts.push(`Живёт в районе «${distById(r.cond.dist)?.name}» — заходит только в точку Aura02 там.`);
   if (!isUnlocked("drink", r.fav)) parts.push(`Придёт, когда в меню появится новый напиток (${lockText("drink", r.fav)}).`);
   return parts.join(" ") || "Заходит в обычный день.";
@@ -81,7 +84,7 @@ function rollRegularVisit(dayNum, weather) {
   const ctx = regCtx(dayNum, weather);
   const ok = REGULARS.filter((r) => regOf(r.id).fr < GUESTS.friendMax && regEligible(r, ctx));
   const evOk = ok.filter((r) => r.ev); // праздничный гость ждёт своей встречи — зовём его чаще
-  const chance = metAny ? clamp(GUESTS.chance + GUESTS.pity * gap, evOk.length ? 0.9 : 0, 1) : 1; // самый первый гость — обязательно
+  const chance = metAny ? clamp(GUESTS.chance + frFx("regChance") + GUESTS.pity * gap, evOk.length ? 0.9 : 0, 1) : 1; // самый первый гость — обязательно
   if (Math.random() >= chance || !ok.length) return null;
   if (evOk.length && Math.random() < 0.6) {
     const pick = evOk[randInt(0, evOk.length - 1)];
@@ -281,7 +284,7 @@ function albumClaim(n) {
   addXp(w.xp, { nosave: true });
   addBeans(w.beans || 0);
   keepScroll({
-    cash: state.cash + w.cash, albumClaimed: [...(state.albumClaimed || []), n],
+    cash: state.cash + Math.round(w.cash * (1 + frFx("goalPct") / 100)), albumClaimed: [...(state.albumClaimed || []), n],
     ledger: { ...state.ledger, eventIncome: (state.ledger.eventIncome || 0) + w.cash },
     toast: `${w.icon} «${w.name}»: ${money(w.cash)}, ${w.desc}${w.beans ? `, +${beanText(w.beans)}` : ""}.`,
   });
@@ -350,6 +353,7 @@ function albumScreen() {
       ${evs.length ? `<div class="panel"><div class="kv"><h3>🎉 Праздничные гости</h3><span class="muted">${evs.filter((r) => regOf(r.id).fr >= GUESTS.friendMax).length} / ${evs.length}</span></div>
         <p class="muted">Заходят только во время своего события — смотри «Задания». Не входят в счёт наград альбома, но их бонус остаётся навсегда.</p></div>
         <div class="alb-grid" data-frame="${esc(state.frame || "")}">${evs.map(albumCard).join("")}</div>` : ""}
+      ${albumCitySections()}
       ${sel ? albumDetail(sel) : ""}
       <div class="panel">
         <h3>✨ Бонусы друзей</h3>

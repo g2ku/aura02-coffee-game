@@ -84,7 +84,7 @@ function questEligible(d) {
   if (r.branches && branchList().length < r.branches) return false;
   if (r.pastry && !(shopStats().pastry.rate > 0)) return false;
   if (r.lost && !(state.ledger?.lost > 0 || (state.reports || []).some((x) => x.lost > 0))) return false;
-  if (r.regNew && !REGULARS.some((x) => !x.ev && regOf(x.id).n === 0)) return false;
+  if (r.regNew && !REGULARS.some((x) => regIsMain(x) && regOf(x.id).n === 0)) return false;
   if (r.friendNear && !REGULARS.some((x) => { const f = regOf(x.id).fr; return f >= 1 && f < GUESTS.friendMax; })) return false;
   if (r.dailyPending && !state.dailyPending) return false;
   if (r.upgradeLeft && !upgradesLeft()) return false;
@@ -179,7 +179,7 @@ const weekFinaleKind = () => WEEKLY.finale[weekNo() % WEEKLY.finale.length];
 const weekFreeDecor = () => WEEK_DECOR.filter((x) => !ownsCosm(x.id));
 function legendTarget() {
   if (!albumOpen()) return null;
-  const left = REGULARS.filter((r) => !r.ev && r.rarity === "legend" && regOf(r.id).fr < GUESTS.friendMax);
+  const left = REGULARS.filter((r) => regIsMain(r) && r.rarity === "legend" && regOf(r.id).fr < GUESTS.friendMax);
   const fresh = left.filter((r) => regOf(r.id).n === 0);
   const from = fresh.length ? fresh : left;
   return from.length ? from[weekNo() % from.length] : null;

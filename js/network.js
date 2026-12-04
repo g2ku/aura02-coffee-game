@@ -75,7 +75,7 @@ function ptExtraPct(b, d, quality) {
 // ---------- Деньги ----------
 const mgrPay = (m, spec) => m ? Math.round((MGR.base + MGR.perSkill * m.sk) * (1 + (traitOf(m)?.fx.salaryPct || 0) / 100) * (1 + (SPECS.find((x) => x.id === spec)?.fx.salaryPct || 0) / 100) / 1000) * 1000 : 0;
 function branchCosts(b) {
-  const econ = 1 - bonus("economy") / 100;
+  const econ = (1 - bonus("economy") / 100) * (1 - frFx("billsPct") / 100);
   const sal = 1 + (specOf(b)?.fx.salaryPct || 0) / 100;
   const rent = (distLoc(b.locId)?.monthly || 0) * econ;
   const staff = BRANCH.staffMonthly * sal * econ;
@@ -87,7 +87,7 @@ const branchBills = () => branchList().reduce((s, b) => s + branchCosts(b).total
 // Стоимость открытия точки в районе (растёт с каждой новой точкой)
 function openCost(distId, idx = branchList().length) {
   const L = distLoc(distId);
-  return Math.round((((L?.upfront || 0) + BRANCH.fitout) * (BRANCH.costMul[idx] ?? BRANCH.costMul[BRANCH.costMul.length - 1])) / 50_000) * 50_000;
+  return Math.round((((L?.upfront || 0) + BRANCH.fitout * (curCity().rent || 1)) * (BRANCH.costMul[idx] ?? BRANCH.costMul[BRANCH.costMul.length - 1]) * (1 - frFx("openPct") / 100)) / 50_000) * 50_000;
 }
 // Почему нельзя открыть точку в этом районе (пустая строка — можно)
 function openBlock(distId) {
@@ -194,6 +194,7 @@ function openPoint() {
   const bonuses = NET_BONUSES.filter((n) => before < n.n && pointCount() >= n.n);
   state.toast = `🏙️ Открыли Aura02 — ${distById(sel.d).name}! Управляющий ${mgr.n}, «${SPECS.find((x) => x.id === sel.spec).name}». Работает с завтрашнего дня.` + bonuses.map((n) => `<br/>${n.icon} Бонус сети: «${n.name}» — ${n.desc}`).join("");
   addXp(BRANCH.xpOpen, { nosave: true });
+  frNotePoints();
   return true;
 }
 function buyBranchUp(b, id) {

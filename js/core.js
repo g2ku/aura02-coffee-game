@@ -121,6 +121,10 @@ const freshState = () => ({
   cosm: {},           // купленное за зёрна и полученное за неделю: { id: true }
   frame: "",          // выбранная рамка альбома
   regGuaranteed: "",  // легендарный гость за недельный трек: придёт в ближайший день
+  // --- франшиза и города (js/franchise.js) ---
+  fr: { stars: 0, total: 0, perks: {}, city: "almaty", unlocked: ["almaty"], sold: {}, circles: 0, carry: 0, rec: {}, hist: [] },
+  frTab: "money", frSel: "", frAsk: false, frFrom: "", // экран перков / выбор города / подтверждение продажи
+  sixAt: 0,           // день, когда в этом круге стало 6 точек
 });
 let state = { ...freshState(), ...(load() || {}) };
 
@@ -174,7 +178,7 @@ function cloudLoad() {
         const remote = JSON.parse(Array.from({ length: parts }, (_, i) => vals[`s${i}`] || "").join(""));
         if ((remote.savedAt || 0) > (state.savedAt || 0) + 1000) {
           state = { ...freshState(), ...remote };
-          migrateXp(); migrateNet(); migrateQuests();
+          migrateXp(); migrateNet(); migrateQuests(); migrateFr();
           if (state.screen === "day" && !state.day) state.screen = "hub";
           try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (_) {}
           Sound.on = state.sound !== false;
@@ -212,7 +216,7 @@ const daysWord = (n) => `${n} ${plural(n, "день", "дня", "дней")}`;
 
 // ---------- Сложность ----------
 const diff = () => DIFFICULTY[state.difficulty] || DIFFICULTY.normal;
-const startMoney = () => diff().money;
+const startMoney = () => diff().money + frCash();
 
 // ---------- Персонаж ----------
 const character = () => state.characterId === "custom"
@@ -243,7 +247,7 @@ function upgradeBlocked(u) {
 
 // ---------- Ежедневный бонус (реальные дни) ----------
 const localDate = (d) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
-const PLAYING = ["hub", "day", "results", "report", "taxpaid", "event", "upgrades", "finance", "price", "reports", "team", "style", "network", "rescue", "victory", "settings", "levels", "album", "branch", "quests", "beans"];
+const PLAYING = ["hub", "day", "results", "report", "taxpaid", "event", "upgrades", "finance", "price", "reports", "team", "style", "network", "rescue", "victory", "settings", "levels", "album", "branch", "quests", "beans", "franchise", "frperks", "frsell", "frrecords", "frcities"];
 function checkDaily() {
   if (!PLAYING.includes(state.screen)) return;
   const now = qNow(); // в тестовом режиме дату можно подменить: ?test&date=2026-12-20
@@ -260,11 +264,16 @@ function checkDaily() {
 const MONTHS_GEN = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
 const dateOf = (d) => new Date(START_DATE[0], START_DATE[1], START_DATE[2] + d - 1);
 const dateText = (d) => { const x = dateOf(d); return `${x.getDate()} ${MONTHS_GEN[x.getMonth()]}`; };
+// Времена года считаем по календарю, а погоду и поток гостей берём у текущего города (CITIES[i].seasons)
+const seasonId = (d) => { const m = dateOf(d).getMonth(); return m === 11 || m <= 1 ? "winter" : m <= 4 ? "spring" : m <= 7 ? "summer" : "autumn"; };
+const seasonCache = {};
 function seasonOf(d) {
-  const m = dateOf(d).getMonth();
-  return m === 11 || m <= 1 ? SEASONS.winter : m <= 4 ? SEASONS.spring : m <= 7 ? SEASONS.summer : SEASONS.autumn;
+  const k = seasonId(d), c = curCity(), adj = c.seasons?.[k];
+  if (!adj) return SEASONS[k];
+  const key = c.id + k;
+  return seasonCache[key] || (seasonCache[key] = { ...SEASONS[k], ...adj });
 }
-const terraceOpen = (d) => TERRACE_MONTHS.includes(dateOf(d).getMonth());
+const terraceOpen = (d) => (curCity().terrace || TERRACE_MONTHS).includes(dateOf(d).getMonth());
 
 // ---------- Команда ----------
 function hiredCount() {
@@ -337,9 +346,10 @@ function checkGoals() {
   for (const goal of GOALS) {
     if (done.has(goal.id) || (goal.hidden && goal.hidden(g)) || !goal.check(g)) continue;
     done.add(goal.id);
-    if (goal.reward) state.cash += goal.reward;
+    const rw = Math.round(goal.reward * (1 + frFx("goalPct") / 100));
+    if (rw) state.cash += rw;
     addXp(XP.goal, { nosave: true });
-    msgs.push(`🏆 Цель выполнена: ${goal.icon} ${goal.name}${goal.reward ? ` · награда ${money(goal.reward)}` : ""} · +${XP.goal} XP`);
+    msgs.push(`🏆 Цель выполнена: ${goal.icon} ${goal.name}${rw ? ` · награда ${money(rw)}` : ""} · +${XP.goal} XP`);
     if (goal.final && !state.won) won = true;
   }
   state.goalsDone = [...done];
@@ -355,7 +365,7 @@ const stars = (r) => "★".repeat(Math.round(r)) + "☆".repeat(5 - Math.round(r
 // ---------- Экономика ----------
 // Ежемесячные платежи с разбивкой
 function monthlyBills() {
-  const econ = 1 - bonus("economy") / 100;
+  const econ = (1 - bonus("economy") / 100) * (1 - frFx("billsPct") / 100);
   const loc = chosen("location"), staff = chosen("staff");
   let rent = loc ? costMonth(loc) * (1 + (state.rentPct || 0) / 100) : 0;
   let salaries = staff ? costMonth(staff) : 0;
@@ -428,10 +438,11 @@ const locOption = (id) => allGroups().find((g) => g.key === "location").options.
 // Остальная логика сети (точки, управляющие, карта, офлайн) — в js/network.js
 
 // ---------- Меню ----------
-const seasonKey = (d) => Object.keys(SEASONS).find((k) => SEASONS[k] === seasonOf(d));
+const seasonKey = (d) => seasonId(d);
 function defaultMenu() {
   const mult = PRICE_LEVELS[state.choices.price] || 1;
-  return Object.fromEntries(MENU_ITEMS.map((it) => [it.id, { on: MENU_START_ON.includes(it.id), price: Math.round(it.base * mult / 50) * 50 }]));
+  const tol = curCity().tol || 1; // в дорогом городе гости ждут дорогие цены
+  return Object.fromEntries(MENU_ITEMS.map((it) => [it.id, { on: MENU_START_ON.includes(it.id), price: Math.round(it.base * mult * tol / 50) * 50 }]));
 }
 const menuOf = () => state.menu || defaultMenu();
 
@@ -447,7 +458,7 @@ function isRecordDay(d) {
 
 // Себестоимость одного напитка
 function itemCost(it) {
-  const econ = (1 - bonus("economy") / 100) * (1 + (pFx("cupCostPct") + regFx("cupCostPct") + netFx("cupCostPct")) / 100) * diff().costs;
+  const econ = (1 - bonus("economy") / 100) * (1 + (pFx("cupCostPct") + regFx("cupCostPct") + netFx("cupCostPct")) / 100) * diff().costs * (curCity().cost || 1);
   const bean = costCup(chosen("beans") || {}), milk = costCup(chosen("milk") || {}), cups = costCup(chosen("cups") || {});
   return (bean * it.bean + milk * it.milk + cups + CONFIG.consumables + it.extra) * econ;
 }

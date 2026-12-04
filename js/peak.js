@@ -105,7 +105,7 @@ function peakStart() {
   const d = state.day;
   if (!d?.peak || Peak.run) return;
   Sound.unlock();
-  Peak.run = { hour: d.peak.hour, drinks: peakDrinks(), elapsed: 0, last: performance.now(), nextAt: 500, uid: 0, guests: [], correct: 0, angry: 0, combo: 0, best: 0, tips: 0, ratingSum: 0, ended: false, timer: 0,
+  Peak.run = { hour: d.peak.hour, drinks: peakDrinks(), elapsed: 0, last: performance.now(), nextAt: 500, uid: 0, guests: [], correct: 0, angry: 0, combo: 0, shield: Math.round(frFx("comboSave")), best: 0, tips: 0, ratingSum: 0, ended: false, timer: 0,
     tipScale: clamp(d.hours[d.peak.hour].served / PEAK.refGuests, PEAK.tipScale[0], PEAK.tipScale[1]) * (1 + regFx("tipsPct") / 100) };
   const drinks = Peak.run.drinks;
   if (Math.random() < PEAK.reg.chance) { Peak.run.regPick = regPeakPick(drinks); Peak.run.regAt = rand(0.15, 0.5) * PEAK.duration; }
@@ -199,16 +199,25 @@ function peakAngry(g) {
   r.guests = r.guests.filter((x) => x !== g);
   r.angry++; r.ratingSum -= PEAK.rating.bad * g.kind.rating;
   if (g.reg) r.regRes = { id: g.reg, ok: false };
-  const had = r.combo; r.combo = 0;
+  const saved = peakShield(r);
+  const had = saved ? 0 : r.combo; if (!saved) r.combo = 0;
   peakRemoveCard(g, "angry");
   peakFloat(g.kind.id === "critic" ? "😠 критик!" : "😠", g, "bad");
+  if (saved) peakFloat("🛡️ комбо цело", g, "good");
   if (had) peakCombo(r, "lost");
   Sound.tone("peakBad", [330, 262], { type: "sawtooth", vol: 0.03, len: 0.15, gap: 0.08, throttle: 150 });
   notify("warning");
 }
+// Перк франшизы «Невозмутимый бариста»: первые N ошибок в часе пик не сбрасывают комбо
+function peakShield(r) {
+  if (r.combo > 0 && r.shield > 0) { r.shield--; return true; }
+  return false;
+}
 function peakWrong() {
   const r = Peak.run;
-  const had = r.combo; r.combo = 0;
+  const saved = peakShield(r);
+  const had = saved ? 0 : r.combo; if (!saved) r.combo = 0;
+  if (saved) peakFloat("🛡️ комбо цело", null, "good");
   if (had) peakCombo(r, "lost");
   const bar = document.querySelector(".peak-btns");
   bar?.classList.remove("shake"); void bar?.offsetWidth; bar?.classList.add("shake");

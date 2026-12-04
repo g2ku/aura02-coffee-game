@@ -6,7 +6,7 @@
 // ---------- Симуляция дня ----------
 function pickWeather(d) {
   if (d === 1) return { id: "open", icon: "☀️", name: "Ясно — день открытия", traffic: 0 };
-  if (d === 2) return WEATHER.find((w) => w.id === (seasonOf(d) === SEASONS.winter ? "snow" : "rain"));
+  if (d === 2) return WEATHER.find((w) => w.id === ((seasonOf(d).weights.snow || 0) >= 20 ? "snow" : "rain"));
   const wts = seasonOf(d).weights;
   return pickWeighted(WEATHER, (w) => wts[w.id] || 0);
 }
@@ -369,11 +369,11 @@ function effectText(kind, value) {
 
 function applyChoice(e, idx) {
   const c = e.choices[idx];
-  let effects = c.effects, text = "", rollOk = true;
+  let effects = c.effects || [], text = "", rollOk = true; // у выбора «Работать как обычно» (история критика) эффектов нет
   if (c.roll) {
     const ok = roll(rollChance(c.roll));
     rollOk = ok;
-    effects = ok ? c.effects : (c.fail || c.effects);
+    effects = (ok ? c.effects : (c.fail || c.effects)) || [];
     text = ok ? c.okText : c.failText;
     notify(ok ? "success" : "error");
   } else haptic("medium");
