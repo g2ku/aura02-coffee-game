@@ -184,9 +184,10 @@ function goalsPanel() {
 // Работа за стойкой: итог тапов или подсказка, как играть
 function heroBox(d) {
   const icon = upsellItem().icon;
-  if (d.hero) return `<div class="hero-box"><span>🙌 Удержал <b>${d.hero.saved}</b></span><span>${icon} Допродал <b>${d.hero.upsold}</b></span><b class="pos">+${money(d.hero.profit)}</b></div>`;
-  if ((state.heroTaps || 0) < RUSH.hintUntil) return `<p class="tap-hint">👆 Тапай по гостям с 😤 у двери — уговоришь остаться. ${icon} над головой — допродай.</p>`;
-  return "";
+  const star = d.reg?.st === "here" ? `<p class="tap-hint star">⭐ Зашёл постоянный гость — тапни по нему!</p>` : "";
+  if (d.hero) return star + `<div class="hero-box"><span>🙌 Удержал <b>${d.hero.saved}</b></span><span>${icon} Допродал <b>${d.hero.upsold}</b></span><b class="pos">+${money(d.hero.profit)}</b></div>`;
+  if ((state.heroTaps || 0) < RUSH.hintUntil) return star + `<p class="tap-hint">👆 Тапай по гостям с 😤 у двери — уговоришь остаться. ${icon} над головой — допродай.</p>`;
+  return star;
 }
 
 // Итог опыта за день на экране результатов
@@ -444,6 +445,9 @@ const screens = {
           <button class="menu-btn" data-action="open-team"><span>👥</span>Команда${(state.team || []).some((m) => m.mood < 35) ? ' <i class="dot"></i>' : ""}</button>
           <button class="menu-btn" data-action="open-style"><span>🎨</span>Стиль</button>
         </div>
+        <button class="menu-btn wide ${albumOpen() ? "" : "locked"}" data-action="open-album">
+          <span>${albumOpen() ? "📖" : "🔒"}</span><div><b>Альбом гостей</b><small>${albumOpen() ? `друзей ${regFriends().length} / ${REGULARS.length} · знакомых ${regMet().length}` : lockText("feature", "album")}</small></div>
+        </button>
       </section>
       ${bar(`<button class="btn primary big" data-action="start-day">☀️ Начать день ${state.dayNum + 1}</button>`)}`;
   },
@@ -703,6 +707,7 @@ const screens = {
           ${d.top?.length ? `<div class="kv"><span>Хиты дня</span><b class="wrap">${d.top.slice(0, 3).filter((x) => x.n).map((x) => { const it = MENU_ITEMS.find((i) => i.id === x.id); return `${it.icon} ${it.name} ${x.n}`; }).join(" · ")}</b></div>` : ""}
           <div class="kv"><span>Оценка гостей за день</span><b class="gold">${stars(d.rating)} ${d.rating}</b></div>
           ${(d.peaks || []).map((x) => `<div class="kv"><span>🔥 Час пик ${x.hour}:00 · верно ${x.correct}/${x.total} · серия ${x.best}</span><b class="${x.revBonus + x.tips >= 0 ? "pos" : "neg"}">${signMoney(x.revBonus + x.tips)}</b></div>`).join("")}
+          ${regDayLine(d)}
           ${d.hero ? `<div class="kv"><span>🙌 Ты за стойкой: удержал ${d.hero.saved}, допродал ${d.hero.upsold}</span><b class="pos">+${money(d.hero.profit)}</b></div>` : ""}
         </div>
         <div class="panel">
@@ -913,6 +918,8 @@ const screens = {
       </section>
       ${bar(backBtn())}`;
   },
+
+  album() { return albumScreen(); },
 
   levels() {
     const cur = curLevel();

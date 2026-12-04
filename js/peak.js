@@ -85,6 +85,7 @@ function peakSection(d) {
         <div class="kv"><span>${x.revBonus >= 0 ? "📈 Бонус к выручке часа" : "📉 Минус к выручке часа"}</span><b class="${x.revBonus >= 0 ? "pos" : "neg"}">${signMoney(x.revBonus)}</b></div>
         <div class="kv"><span>⭐ Оценка дня</span><b class="${x.rating >= 0 ? "pos" : "neg"}">${x.rating > 0 ? "+" : ""}${x.rating.toFixed(2)}</b></div>
         <div class="kv"><span>🎓 Опыт</span><b class="gold">+${Math.round(x.xp)} XP</b></div>
+        ${x.reg ? `<div class="kv"><span>⭐ ${regById(x.reg.id).icon} ${esc(firstName(regById(x.reg.id)))}</span><b class="${x.reg.ok ? "pos" : ""}">${x.reg.ok ? `дружба ${x.reg.fr}/${GUESTS.friendMax}` : "ушёл недовольный"}</b></div>` : ""}
       </div>`;
   }
   return "";
@@ -105,7 +106,9 @@ function peakStart() {
   if (!d?.peak || Peak.run) return;
   Sound.unlock();
   Peak.run = { hour: d.peak.hour, drinks: peakDrinks(), elapsed: 0, last: performance.now(), nextAt: 500, uid: 0, guests: [], correct: 0, angry: 0, combo: 0, best: 0, tips: 0, ratingSum: 0, ended: false, timer: 0,
-    tipScale: clamp(d.hours[d.peak.hour].served / PEAK.refGuests, PEAK.tipScale[0], PEAK.tipScale[1]) };
+    tipScale: clamp(d.hours[d.peak.hour].served / PEAK.refGuests, PEAK.tipScale[0], PEAK.tipScale[1]) * (1 + regFx("tipsPct") / 100) };
+  const drinks = Peak.run.drinks;
+  if (Math.random() < PEAK.reg.chance) { Peak.run.regPick = regPeakPick(drinks); Peak.run.regAt = rand(0.15, 0.5) * PEAK.duration; }
   d.peak.stage = "play";
   haptic("medium"); Sound.bell();
   go({});
@@ -131,8 +134,15 @@ function peakNewGuest(r) {
   // чтобы не было двух гостей с одним заказом подряд — пробуем выбрать другой
   const free = r.drinks.filter((x) => !taken.has(x.id));
   const it = free.length && Math.random() < 0.7 ? pickWeighted(free, (x) => x.pop) : drink;
-  const patience = lerp(PEAK.patience[0], PEAK.patience[1], t) * kind.patience;
-  const g = { id: ++r.uid, kind, order: it.id, face: kind.face || PEAK.faces[randInt(0, PEAK.faces.length - 1)], patience, left: patience };
+  const pat = 1 + regFx("patience") / 100;
+  let patience = lerp(PEAK.patience[0], PEAK.patience[1], t) * kind.patience * pat;
+  let g = { id: ++r.uid, kind, order: it.id, face: kind.face || PEAK.faces[randInt(0, PEAK.faces.length - 1)], patience, left: patience };
+  if (r.regPick && !r.regSpawned && r.elapsed >= r.regAt) { // постоянный гость с ⭐
+    const rg = r.regPick, rk = PEAK.reg;
+    patience = lerp(PEAK.patience[0], PEAK.patience[1], t) * rk.patience * pat;
+    g = { id: g.id, kind: { id: "reg", pay: rk.pay, patience: rk.patience, rating: rk.rating, face: rg.icon, tag: `⭐ ${firstName(rg)}` }, order: rg.fav, face: rg.icon, patience, left: patience, reg: rg.id };
+    r.regSpawned = true;
+  }
   r.guests.push(g);
   document.getElementById("peakGuests")?.insertAdjacentHTML("beforeend", peakCard(g));
   Sound.tone("peakIn", [880], { type: "sine", vol: 0.025, len: 0.06, throttle: 150 });
@@ -178,6 +188,7 @@ function peakServe(g) {
   r.guests = r.guests.filter((x) => x !== g);
   peakRemoveCard(g, "ok");
   peakFloat(`+${fmt(tip)} ₸`, g, g.kind.id === "vip" ? "vip" : "");
+  if (g.reg) { r.regRes = regPeakWin(g.reg); peakFloat(`❤️ дружба ${r.regRes.fr}/${GUESTS.friendMax}`, null, "vip"); }
   peakCombo(r);
   if (mult > before && (mult === 3 || mult === 5)) { Sound.combo(mult); haptic("heavy"); document.getElementById("peakCombo")?.classList.add("shake-big"); }
   else { Sound.coin(); haptic(); }
@@ -186,6 +197,7 @@ function peakAngry(g) {
   const r = Peak.run;
   r.guests = r.guests.filter((x) => x !== g);
   r.angry++; r.ratingSum -= PEAK.rating.bad * g.kind.rating;
+  if (g.reg) r.regRes = { id: g.reg, ok: false };
   const had = r.combo; r.combo = 0;
   peakRemoveCard(g, "angry");
   peakFloat(g.kind.id === "critic" ? "😠 критик!" : "😠", g, "bad");
@@ -243,7 +255,7 @@ function peakFinish() {
   const ratings = [...state.ratings]; ratings[ratings.length - 1] = d.rating;
   const history = [...state.history];
   history[history.length - 1] = { ...history[history.length - 1], profit: d.profit, rating: d.rating };
-  const res = { hour: OPEN_HOUR + r.hour, correct: r.correct, total, best: r.best, tips: r.tips, revBonus, rating, xp, q };
+  const res = { hour: OPEN_HOUR + r.hour, correct: r.correct, total, best: r.best, tips: r.tips, revBonus, rating, xp, q, reg: r.regRes ? { id: r.regRes.id, ok: r.regRes.ok, fr: r.regRes.fr, maxed: !!r.regRes.maxed } : null };
   d.peaks = [...(d.peaks || []), res];
   d.peaksDone = { ...(d.peaksDone || {}), [r.hour]: "done" };
   d.peak = { hour: r.hour, stage: "result", res };
@@ -255,6 +267,7 @@ function peakFinish() {
     bestCombo: Math.max(state.bestCombo || 0, r.best), peakPlayed: (state.peakPlayed || 0) + 1,
   });
   addXp(xp, { float: true });
+  if (r.regRes?.maxed) setTimeout(() => regCelebrate(r.regRes.id), 500);
 }
 
 function peakContinue() {

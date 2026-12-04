@@ -18,7 +18,7 @@ function render() {
   }
   setupScene();
   updateBackButton();
-  if (state.screen === "day") catchUpDayXp();
+  if (state.screen === "day") { catchUpDayXp(); regularTick(); }
   maybeShowLevelUp();
   if (state.screen === "day" && decisionWaiting(state.day) && lastDecisionScrolled !== state.dayNum) {
     lastDecisionScrolled = state.dayNum;
@@ -28,7 +28,7 @@ function render() {
   }
   if (state.screen === "day" && state.dayShown < state.day.hours.length && !decisionWaiting(state.day) && !state.day.peak) {
     const tick = () => {
-      if (LevelFx.open) { dayTimer = setTimeout(tick, 300); return; } // пока открыт экран уровня — день на паузе
+      if (LevelFx.open || RegFx.open) { dayTimer = setTimeout(tick, 300); return; } // пока открыт экран уровня или диалог гостя — день на паузе
       const h = state.day.hours[state.dayShown];
       scene.configure({ broken: h.events.some((e) => e.startsWith("🔧")) });
       scene.spawn(h.served, h.lost, HOUR_MS * 0.9, h.revenue);
@@ -74,6 +74,8 @@ scene.onServe = () => { if (state.screen === "day") { Sound.coin(); serveFx(); }
 scene.onEnter = () => state.screen === "day" && Sound.bell();
 scene.onSave = (n) => heroAction("save", n);
 scene.onUpsell = (n) => heroAction("upsell", n);
+scene.onRegular = (id) => regOpen(id);
+scene.onRegLeave = (id) => regLeft(id);
 scene.onCat = () => { haptic(); Sound.tone("meow", [784, 659], { type: "triangle", vol: 0.05, len: 0.18, gap: 0.1 }); };
 
 function changeStat(key, delta) {
@@ -195,6 +197,7 @@ const actions = {
       upgrades: {}, taxOwed: 0, taxReserve: 0, ledger: emptyLedger(1), reports: [], queue: [], menu: defaultMenu(), rival: null, rivalDay: randInt(RIVAL.appearDay[0], RIVAL.appearDay[1]),
       lastLogin: "", streak: 0, dailyPending: null,
       xpVer: 1, xp: 0, level: 1, lvlSeen: 1, xpWelcome: false, heroTaps: 0,
+      regs: {}, regLast: 0, albumClaimed: [], albumSel: "",
       nextWeather: pickWeather(1), toast: "🎉 Кофейня готова к открытию! Загляни в «Финансы», чтобы понять, как работают налог и платежи.",
     });
     checkDaily(); render();
@@ -373,6 +376,14 @@ const actions = {
   },
   "share-win": () => shareText(`🏆 Накопил(а) ${money(state.cash)} на вторую кофейню за ${daysWord(state.dayNum)}! Попробуй быстрее.`),
   "day-results": () => { window.scrollTo(0, 0); state.day.profit >= 0 ? Sound.good() : Sound.bad(); finishDayXp(); go({ screen: "results" }); },
+  "open-album": () => {
+    if (!albumOpen()) { Sound.bad(); return keepScroll({ toast: `📖 Альбом гостей ${lockText("feature", "album")}.` }); }
+    window.scrollTo(0, 0); go({ screen: "album", toast: "" });
+  },
+  "album-pick": (el) => { Sound.click(); keepScroll({ albumSel: state.albumSel === el.dataset.id ? "" : el.dataset.id }); },
+  "album-close": () => { Sound.click(); keepScroll({ albumSel: "" }); },
+  "album-keep": () => {},
+  "album-claim": (el) => albumClaim(+el.dataset.n),
   "open-levels": () => { window.scrollTo(0, 0); go({ screen: "levels", toast: "" }); document.querySelector(".lvl-row.next")?.scrollIntoView({ block: "center" }); },
   "after-day": () => { state.queue = afterDayQueue(); proceed(); },
   "event-choice": (el) => applyChoice(currentEvent(), +el.dataset.idx),

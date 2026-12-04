@@ -21,7 +21,7 @@ function simulateDay(d, weather) {
   const demand = clamp(1 - 0.9 * priceGap + (s.quality - 60) / 120, 0.25, 1.4);
   const seasonPct = d >= 3 ? seasonOf(d).traffic : 0;
   const rivalEff = d >= 3 ? -rivalPct(s, d) : 0;
-  const trafficEff = effectSum("traffic") + s.trafficPct + weekendPct + seasonPct + rivalEff + (plan.traffic || 0);
+  const trafficEff = effectSum("traffic") + s.trafficPct + weekendPct + (d >= 3 && isWeekend(d) ? regFx("weekendPct") : 0) + seasonPct + rivalEff + (plan.traffic || 0);
 
   let target;
   if (d === 1) target = s.traffic * (1 + s.attract / 300 + s.promo / 150) * Math.min(demand, 1.1) * s.menuFactor * rand(0.92, 1.08);
@@ -40,7 +40,7 @@ function simulateDay(d, weather) {
 
   const ev = { breakHour: null, blogHour: null, inspectHour: null, tipHour: null, oopsHour: null };
   if (roll(Math.max(0, breakdown - luck / 5))) ev.breakHour = randInt(1, 10);
-  if (d !== 2 && roll(5 + luck / 3 + bonus("charisma") / 4)) ev.blogHour = randInt(1, 8);
+  if (d !== 2 && roll(5 + luck / 3 + bonus("charisma") / 4 + regFx("blogger"))) ev.blogHour = randInt(1, 8);
   if (roll(8) && d > (state.cleanUntil || 0)) ev.inspectHour = randInt(1, 11);
   if (roll(8 + luck / 2)) ev.tipHour = randInt(0, 12);
   if (roll(UNEXPECTED_CHANCE - luck / 6)) ev.oopsHour = randInt(0, 12);
@@ -49,7 +49,14 @@ function simulateDay(d, weather) {
     for (let g = 0; g < extraGuests; g++) perHour[randInt(ev.blogHour, HOUR_WEIGHTS.length - 1)]++;
   }
 
-  let ratingAdj = 0, unexpected = 0, tips = 0;
+  // Гости-друзья: больше народу утром/вечером (с вероятностным округлением)
+  const mPct = regFx("morningPct"), ePct = regFx("eveningPct");
+  if (d >= 3 && (mPct || ePct)) perHour.forEach((n, i) => {
+    const x = n * ((i <= 3 ? mPct : 0) + (i >= 8 ? ePct : 0)) / 100;
+    perHour[i] += Math.floor(x) + (Math.random() < x % 1 ? 1 : 0);
+  });
+
+  let ratingAdj = 0, unexpected = 0, tips = d >= 3 ? regFx("dayTips") : 0;
   const unexpectedList = [];
   const hours = [];
   const t = { guests: 0, served: 0, lost: 0, revenue: 0, cogs: 0, pastry: 0 };
@@ -92,7 +99,7 @@ function simulateDay(d, weather) {
 
   const lostShare = t.guests ? t.lost / t.guests : 0;
   const rating = Math.round(clamp(
-    3 + (s.quality - 60) / 25 - Math.max(0, priceGap) * 1.5 + Math.max(0, -priceGap) * 0.5 + rep / 100 - lostShare * 1.5 + ratingAdj + (plan.rating || 0),
+    3 + (s.quality - 60) / 25 - Math.max(0, priceGap) * 1.5 + Math.max(0, -priceGap) * 0.5 + rep / 100 - lostShare * 1.5 + ratingAdj + (plan.rating || 0) + regFx("ratingAdd"),
     1, 5) * 10) / 10;
 
   const top = s.mix.map((x) => ({ id: x.id, n: Math.round(t.served * x.share) })).sort((a, b) => b.n - a.n);
@@ -113,6 +120,7 @@ function startDay() {
   const dayNum = state.dayNum + 1;
   const weather = state.nextWeather || pickWeather(dayNum);
   const day = simulateDay(dayNum, weather);
+  day.reg = rollRegularVisit(dayNum, weather); // постоянный гость дня (js/guests.js)
   const s = shopStats();
 
   let pop = state.pop;
@@ -120,7 +128,7 @@ function startDay() {
   if (dayNum >= 2) {
     // потолок зависит от того, насколько цена устраивает гостей
     const cap = s.maxDaily * (1 + s.attract / 200) * clamp(day.demand, 0.45, 1.1);
-    const growth = (day.rating - 3.4) * 2.5 + s.attract / 30 + upFx("popGrowth") + levelFx("popGrowth") + rand(-2, 2.5);
+    const growth = (day.rating - 3.4) * 2.5 + s.attract / 30 + upFx("popGrowth") + levelFx("popGrowth") + regFx("popGrowth") + rand(-2, 2.5);
     pop = Math.max(15, pop + Math.min(growth, Math.max(0, cap - pop)));
     if (pop > cap) pop = Math.max(cap, pop - 5, 15); // если подняли цену — гости уходят постепенно
   }

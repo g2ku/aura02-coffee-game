@@ -16,6 +16,7 @@ class CafeScene {
     this.cfg = { baristas: 1, machines: 1, pastry: false, plants: 0, weather: "cloud", price: 1200, broken: false, lights: false, terrace: false,
       theme: { wall: ["#3a2619", "#4a3122"], floor: "#6b4630", brick: 0.03 }, decor: {} };
     this.cat = { x: 178, y: 150, blink: 0, say: "", sayUntil: 0 };
+    this.tables = [{ x: 212, y: 196 }, { x: 262, y: 196 }, { x: 300, y: 158 }];
     this.t = 0;
     this.idleRate = 0;
     this.nextIdle = 0;
@@ -66,6 +67,21 @@ class CafeScene {
     this.pending.sort((a, b) => a.at - b.at);
   }
 
+  // Постоянный гость с ⭐: заходит, садится за столик и ждёт тапа (linger мс)
+  addRegular(id, icon, linger = 8000) {
+    const g = this.addGuest(false, 0, 1);
+    g.reg = { id, icon }; g.upsell = false; g.state = "regIn"; g.timer = linger; g.speed = 70;
+    return g;
+  }
+  hasReg() { return this.guests.some((g) => g.reg); }
+  // Ответил на вопрос: гость благодарит и вскоре уходит
+  regFinish(id, ok) {
+    const g = this.guests.find((x) => x.reg?.id === id);
+    if (!g) return;
+    g.regDone = true; g.timer = 1800; g.say = ok ? "Спасибо! ❤" : "Ну ладно…"; g.sayUntil = this.t + 1800;
+    this.floatText(ok ? "❤" : "☕", g.x - 3, g.y - 46, ok ? "#ef8a7a" : "#f6ece2");
+  }
+
   idle(perMinute) { this.idleRate = perMinute; this.nextIdle = this.t + 800; }
 
   floatText(text, x = 120, y = 70, color = "#f0c766") {
@@ -86,6 +102,8 @@ class CafeScene {
     const hit = (g, r) => Math.abs(g.x - x) < r && y > g.y - 38 && y < g.y + 6;
     // работа за стойкой: уговорить уходящего гостя остаться
     if (this.cfg.interactive) {
+      const star = this.guests.find((g) => g.reg && !g.regDone && Math.abs(g.x - x) < 17 && y > g.y - 58 && y < g.y + 6);
+      if (star) { this.onRegular?.(star.reg.id); return; }
       const lost = this.guests.find((g) => g.lost && g.x < 362 && hit(g, 15));
       if (lost) {
         lost.lost = false; lost.state = "enter"; lost.value = this.cfg.price;
@@ -123,6 +141,7 @@ class CafeScene {
       speed: 85 + Math.random() * 35, phase: Math.random() * 6, timer: 0, cup: false, flip: true,
     });
     this.onEnter?.();
+    return this.guests[this.guests.length - 1];
   }
 
   update(dt) {
@@ -137,7 +156,7 @@ class CafeScene {
 
     const queue = this.guests.filter((g) => g.state === "queue" || g.state === "enter");
     const service = (this.serviceMs || 1400 / Math.max(1, this.cfg.baristas)) * (this.cfg.broken ? 2 : 1);
-    const tables = [{ x: 212, y: 196 }, { x: 262, y: 196 }, { x: 300, y: 158 }];
+    const tables = this.tables;
 
     queue.forEach((g, i) => {
       const slot = this.queueSlot(i);
@@ -176,6 +195,13 @@ class CafeScene {
         if (g.timer <= 0) { g.state = "leave"; g.table = null; }
       } else if (g.state === "leave") {
         if (move(372, 176)) g.dead = true;
+      } else if (g.state === "regIn") {
+        if (!g.table) g.table = tables.find((t) => !this.guests.some((o) => o !== g && o.table === t)) || tables[1];
+        if (move(g.table.x, g.table.y)) g.state = "regSit";
+      } else if (g.state === "regSit") {
+        g.flip = g.table.x > 240;
+        if (g.regDone || !this.cfg.regHold) g.timer -= dt; // пока открыт диалог — гость ждёт
+        if (g.timer <= 0) { g.state = "leave"; g.table = null; }
       } else if (g.state === "peek") {
         if (move(318, 176)) { g.state = "angry"; g.timer = this.cfg.interactive ? 1500 : 900; g.say = "😤"; g.sayUntil = this.t + g.timer + 900; }
       } else if (g.state === "angry") {
@@ -183,6 +209,7 @@ class CafeScene {
         if (g.timer <= 0) g.state = "leave";
       }
     }
+    for (const g of this.guests) if (g.dead && g.reg) this.onRegLeave?.(g.reg.id);
     this.guests = this.guests.filter((g) => !g.dead);
     this.floats = this.floats.filter((f) => this.t - f.born < f.life);
 
@@ -452,7 +479,7 @@ class CafeScene {
   person(g) {
     const c = this.ctx, x = g.x, y = g.y;
     const walk = g.moving ? Math.sin(g.phase * 2) * 3 : 0;
-    const sitting = g.state === "sit";
+    const sitting = g.state === "sit" || g.state === "regSit";
     // уходящего гостя можно уговорить — красное кольцо под ногами
     if (g.lost && this.cfg.interactive) {
       const p = (this.t % 700) / 700;
@@ -486,6 +513,16 @@ class CafeScene {
       c.beginPath(); c.moveTo(-2, 6); c.lineTo(0, 9); c.lineTo(2, 6); c.fill();
       c.font = "9px sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
       c.fillText(this.cfg.upsellIcon || "🥐", 0, -1);
+      c.restore();
+    }
+    // постоянный гость: золотая ⭐ над головой
+    if (g.reg && !g.regDone && !(g.say && this.t < g.sayUntil)) {
+      const p = 1 + Math.sin(this.t / 180) * 0.1;
+      c.save(); c.translate(x, by - 20 + Math.sin(this.t / 300) * 1.5); c.scale(p, p);
+      c.fillStyle = "rgba(240,199,102,0.96)"; this.round(-9, -9, 18, 16, 6); c.fill();
+      c.beginPath(); c.moveTo(-2.5, 7); c.lineTo(0, 10.5); c.lineTo(2.5, 7); c.fill();
+      c.font = "11px sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
+      c.fillText("⭐", 0, -1);
       c.restore();
     }
     // реплика

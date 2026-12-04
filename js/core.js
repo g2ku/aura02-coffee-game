@@ -99,6 +99,11 @@ const freshState = () => ({
   bestCombo: 0, peakPlayed: 0, // час пик (js/peak.js)
   xpVer: 0,           // 1 — опыт включён (с открытия дверей или после миграции старого сохранения)
   xp: 0, level: 1, lvlSeen: 1, xpWelcome: false, heroTaps: 0,
+  // --- постоянные гости и альбом (js/guests.js) ---
+  regs: {},           // id гостя -> { fr: дружба, m: промахов подряд, n: ответов, last: день }
+  regLast: 0,         // день, на который выпал последний гость
+  albumClaimed: [],   // полученные награды альбома (6 / 12 / 24)
+  albumSel: "",       // открытая карточка в альбоме
 });
 let state = { ...freshState(), ...(load() || {}) };
 
@@ -221,7 +226,7 @@ function upgradeBlocked(u) {
 
 // ---------- Ежедневный бонус (реальные дни) ----------
 const localDate = (d) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
-const PLAYING = ["hub", "day", "results", "report", "taxpaid", "event", "upgrades", "finance", "price", "reports", "team", "style", "network", "rescue", "victory", "settings", "levels"];
+const PLAYING = ["hub", "day", "results", "report", "taxpaid", "event", "upgrades", "finance", "price", "reports", "team", "style", "network", "rescue", "victory", "settings", "levels", "album"];
 function checkDaily() {
   if (!PLAYING.includes(state.screen)) return;
   const now = new Date();
@@ -363,13 +368,13 @@ function shopStats() {
   const fx = (k) => allGroups().reduce((sum, g) => sum + (chosen(g.key)?.fx[k] || 0), 0);
   const staff = chosen("staff")?.fx || {};
   const moodQ = (state.team || []).length ? (teamMood() - 60) * TEAM.qualityPerMood : 0;
-  const qualityRaw = 50 + fx("quality") + upFx("quality") + levelFx("quality") + effectSum("quality") + moodQ + (staff.staffSkill || 0)
+  const qualityRaw = 50 + fx("quality") + upFx("quality") + levelFx("quality") + regFx("quality") + effectSum("quality") + moodQ + (staff.staffSkill || 0)
     + (staff.ownerWorks ? bonus("skill") * 0.6 + upFx("ownerQuality") : 0)
     + (hasHired() ? upFx("staffQuality") : 0);
   const quality = clamp(Math.round(qualityRaw), 0, 100);
   const baristas = (staff.baristas || 1) + upFx("baristas");
   const machineCap = (chosen("machine")?.fx.capacity || 0) + upFx("machineCap");
-  const capacity = Math.round(Math.min(machineCap, baristas * BARISTA_CAPACITY) * (1 + upFx("capacityPct") / 100));
+  const capacity = Math.round(Math.min(machineCap, baristas * BARISTA_CAPACITY) * (1 + (upFx("capacityPct") + regFx("capacityPct")) / 100));
   const m = menuStats();
   const price = m.price, expected = m.expected;
   const cupCost = m.cupCost;
@@ -381,7 +386,7 @@ function shopStats() {
     traffic: chosen("location")?.fx.traffic || 0,
     maxDaily: chosen("location")?.fx.maxDaily || 150,
     attract: fx("atmosphere") + upFx("atmosphere") + styleAtmosphere() - (upLevel("terrace") && !terraceOpen(state.dayNum + 1) ? 10 : 0) + bonus("charisma"),
-    trafficPct: upFx("trafficPct") + levelFx("trafficPct"),
+    trafficPct: upFx("trafficPct") + levelFx("trafficPct") + regFx("trafficPct"),
     promo: fx("promo"),
     breakdown: chosen("machine")?.fx.breakdown || 0,
     pastry: { rate: pastryRate, cost: basePastry.pastryCost || 380, price: basePastry.pastryPrice || 800 },
@@ -432,7 +437,7 @@ function isRecordDay(d) {
 
 // Себестоимость одного напитка
 function itemCost(it) {
-  const econ = (1 - bonus("economy") / 100) * (1 + upFx("cupCostPct") / 100) * diff().costs;
+  const econ = (1 - bonus("economy") / 100) * (1 + (upFx("cupCostPct") + regFx("cupCostPct")) / 100) * diff().costs;
   const bean = costCup(chosen("beans") || {}), milk = costCup(chosen("milk") || {}), cups = costCup(chosen("cups") || {});
   return (bean * it.bean + milk * it.milk + cups + CONFIG.consumables + it.extra) * econ;
 }

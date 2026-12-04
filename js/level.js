@@ -73,6 +73,7 @@ function levelUpOne() {
 // Начислить опыт. opt.float — показать «+N XP» над сценой, opt.nosave — не сохранять (если вызывающий сохранит сам)
 function addXp(n, opt = {}) {
   if (!state.xpVer || !(n > 0)) return;
+  n *= 1 + regFx("xpPct") / 100; // бонус дружбы с постоянными гостями
   state.xp = (state.xp || 0) + n;
   let up = 0;
   while (curLevel() < MAX_LEVEL && state.xp >= LEVELS[curLevel()].xp) { levelUpOne(); up++; }
@@ -198,7 +199,7 @@ function serveFx() { if (++serveCount % 4 === 0) flyCoins(1); }
 const LevelFx = { open: false, raf: 0, el: null };
 
 function maybeShowLevelUp() {
-  if (LevelFx.open || !state.xpVer || !PLAYING.includes(state.screen)) return;
+  if (LevelFx.open || RegFx.open || !state.xpVer || !PLAYING.includes(state.screen)) return;
   if (state.xpWelcome) return showLevelCard(curLevel(), true);
   if ((state.lvlSeen || 1) < curLevel()) showLevelCard((state.lvlSeen || 1) + 1);
 }
@@ -247,6 +248,7 @@ function closeLevelCard(n, welcome) {
   if (welcome) state.xpWelcome = false;
   else state.lvlSeen = Math.max(state.lvlSeen || 1, n);
   save();
+  if (state.screen === "hub") render(); // обновить замочки на главном экране
   setTimeout(maybeShowLevelUp, 200); // если накопилось несколько уровней — покажем следующий
 }
 
