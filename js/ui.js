@@ -189,6 +189,21 @@ function heroBox(d) {
   return "";
 }
 
+// Итог опыта за день на экране результатов
+function xpPanel(d) {
+  if (!d.xp) return "";
+  const x = d.xp, rows = [
+    ["☕ Чашки", x.cups], ["📅 Отработанный день", x.day], ["⭐ Оценка гостей", x.rating], ["🏅 Рекорд дня", x.record], ["🙌 Работа за стойкой", x.taps],
+  ].filter(([, v]) => v >= 1);
+  return `
+    <div class="panel">
+      <div class="kv"><h3>⭐ Опыт за день</h3><b class="gold">+${Math.round(dayXpTotal(d))} XP</b></div>
+      ${rows.map(([n, v]) => `<div class="kv"><span class="muted">${n}</span><b>+${Math.round(v)}</b></div>`).join("")}
+      ${xpBar()}
+      ${nextUnlockLine().replace(' data-action="open-levels"', "")}
+    </div>`;
+}
+
 const decisionWaiting = (d) => d.decision && !d.decision.result && state.dayShown > d.decision.hour;
 
 function decisionPanel(d) {
@@ -374,7 +389,9 @@ const screens = {
             <div class="weather">${w.icon}<small>Прогноз: ${w.name}</small></div>
           </div>
         </div>
+        ${xpBar()}
         <div class="scene-slot"></div>
+        ${nextUnlockLine()}
         ${dailyCard()}
         ${state.chain && state.chain.step !== "start" ? `<p class="note">📖 Продолжение истории через ${daysWord(Math.max(1, state.chain.nextDay - state.dayNum))}…</p>` : ""}
         ${!state.hintsOff && HINTS[state.dayNum + 1] ? `<div class="hint"><p>${HINTS[state.dayNum + 1]}</p><button class="hint-x" data-action="hints-off" aria-label="Скрыть подсказки">✕</button></div>` : ""}
@@ -384,10 +401,12 @@ const screens = {
         <div class="panel">
           <h3>📋 План на день</h3>
           <div class="plans">
-            ${DAY_PLANS.map((p) => `
-              <button class="plan ${state.dayPlan === p.id ? "active" : ""}" data-action="set-plan" data-id="${p.id}" ${p.cost > state.cash ? "disabled" : ""}>
-                <span>${p.icon}</span><b>${p.name}</b><small>${p.cost ? money(p.cost) : "бесплатно"}</small>
-              </button>`).join("")}
+            ${DAY_PLANS.map((p) => {
+              const open = isUnlocked("plan", p.id);
+              return `
+              <button class="plan ${state.dayPlan === p.id ? "active" : ""} ${open ? "" : "locked"}" data-action="set-plan" data-id="${p.id}" ${!open || p.cost > state.cash ? "disabled" : ""}>
+                <span>${open ? p.icon : "🔒"}</span><b>${p.name}</b><small>${open ? (p.cost ? money(p.cost) : "бесплатно") : `ур. ${unlockLevel("plan", p.id)}`}</small>
+              </button>`; }).join("")}
           </div>
           <p class="muted">${(DAY_PLANS.find((p) => p.id === state.dayPlan) || DAY_PLANS[0]).desc}</p>
         </div>
@@ -449,8 +468,17 @@ const screens = {
               const max = u.levels.length;
               const done = lvl >= max;
               const price = done ? 0 : u.levels[lvl];
+              const open = isUnlocked("upgrade", u.id);
               const blocked = upgradeBlocked(u);
               const poor = !done && price > state.cash;
+              if (!open) return `
+                <div class="up locked">
+                  <div class="up-head"><span class="opt-ico">🔒</span>
+                    <div class="opt-body"><b>${u.name}</b><span class="muted">${u.desc}</span>
+                      <span class="cost lock">${lockText("upgrade", u.id)}</span>
+                    </div>
+                  </div>
+                </div>`;
               return `
                 <div class="up ${done ? "done" : ""}">
                   <div class="up-head"><span class="opt-ico">${u.icon}</span>
@@ -486,6 +514,10 @@ const screens = {
         <p class="muted">Дороже ожиданий — гости берут реже и ставят оценки ниже. Мало напитков — часть гостей уходит туда, где выбор больше. Сезонные напитки продаются лучше в свой сезон.</p>
         ${MENU_ITEMS.map((it) => {
           const mi = menu[it.id];
+          if (!isUnlocked("drink", it.id)) return `
+            <div class="drink off locked">
+              <div class="drink-top"><span class="lock-ico">🔒</span><div class="drink-name"><b>${it.icon} ${it.name}</b><span class="cost lock">${lockText("drink", it.id)}</span></div></div>
+            </div>`;
           const cost = itemCost(it), exp = itemExpected(it);
           const sm = it.season?.[sk] ?? 1;
           const popW = it.pop * sm / maxPop * 100;
@@ -616,6 +648,7 @@ const screens = {
           <div class="weather">${d.weather.icon}<small>${d.weather.name}${d.weather.traffic ? ` · ${d.weather.traffic > 0 ? "+" : ""}${d.weather.traffic}% гостей` : ""}</small></div>
         </div>
         <div class="progress"><span style="width:${(shown.length / d.hours.length) * 100}%"></span></div>
+        ${xpBar()}
         <div class="scene-slot"></div>
         <div id="heroBox">${heroBox(d)}</div>
         ${decisionPanel(d)}
@@ -679,6 +712,7 @@ const screens = {
           <div class="kv"><span class="muted">🧾 Налог начислен (не списан)</span><b class="muted">${money(d.tax)}</b></div>
           <div class="kv"><span class="muted">🏠 Аренда и зарплаты</span><b class="muted">${monthSoon ? "сегодня" : `через ${daysWord(daysToMonthEnd())}`}</b></div>
         </div>
+        ${xpPanel(d)}
         ${tips.length ? `<div class="panel"><h3>💡 Советы</h3>${tips.map((x) => `<p class="muted">• ${x}</p>`).join("")}</div>` : ""}
         <button class="btn ghost small" data-action="share-day">📤 Поделиться днём</button>
       </section>
@@ -816,17 +850,26 @@ const screens = {
         <div class="group">
           <h3>🖌️ Покраска стен</h3>
           <div class="themes">
-            ${THEMES.map((t) => `
-              <button class="theme ${t.id === th.id ? "active" : ""}" data-action="buy-theme" data-id="${t.id}" ${t.id !== th.id && t.cost > state.cash ? "disabled" : ""}>
-                <span class="swatch" style="background:linear-gradient(180deg, ${t.wall[0]} 0 60%, ${t.floor} 60% 100%)"></span>
-                <b>${t.name}</b><small>${t.id === th.id ? "сейчас" : t.cost ? money(t.cost) : "бесплатно"}${t.atmosphere ? ` · +${t.atmosphere}%` : ""}</small>
-              </button>`).join("")}
+            ${THEMES.map((t) => {
+              const open = isUnlocked("theme", t.id);
+              return `
+              <button class="theme ${t.id === th.id ? "active" : ""} ${open ? "" : "locked"}" data-action="buy-theme" data-id="${t.id}" ${!open || (t.id !== th.id && t.cost > state.cash) ? "disabled" : ""}>
+                <span class="swatch" style="background:linear-gradient(180deg, ${t.wall[0]} 0 60%, ${t.floor} 60% 100%)">${open ? "" : "🔒"}</span>
+                <b>${t.name}</b><small>${!open ? `ур. ${unlockLevel("theme", t.id)}` : t.id === th.id ? "сейчас" : t.cost ? money(t.cost) : "бесплатно"}${open && t.atmosphere ? ` · +${t.atmosphere}%` : ""}</small>
+              </button>`; }).join("")}
           </div>
         </div>
         <div class="group">
           <h3>🪴 Декор</h3>
           ${DECOR.map((d) => {
             const has = state.decor?.[d.id];
+            if (!isUnlocked("decor", d.id)) return `
+              <div class="up locked">
+                <div class="up-head"><span class="opt-ico">🔒</span>
+                  <div class="opt-body"><b>${d.name}</b><span class="muted">${d.desc}</span>
+                  <span class="cost lock">${lockText("decor", d.id)}</span></div>
+                </div>
+              </div>`;
             return `
               <div class="up ${has ? "done" : ""}">
                 <div class="up-head"><span class="opt-ico">${d.icon}</span>
@@ -864,6 +907,29 @@ const screens = {
               ${taken ? `<p class="muted">Здесь уже есть Aura02</p>` : `<button class="btn small ${cost > state.cash ? "ghost" : "primary"}" data-action="open-branch" data-id="${o.id}" ${cost > state.cash ? "disabled" : ""}>${cost > state.cash ? "Не хватает денег" : "Открыть здесь"}</button>`}
             </div>`;
         }).join("")}
+      </section>
+      ${bar(backBtn())}`;
+  },
+
+  levels() {
+    const cur = curLevel();
+    return `
+      <section class="screen">
+        <p class="step">Уровни кофейни</p>
+        <h2>Что откроется дальше</h2>
+        ${xpBar()}
+        <div class="panel">
+          <h3>Как набирать опыт</h3>
+          <p class="muted">☕ каждая чашка · 📅 каждый день работы · ⭐ оценка гостей 4+ · 🏅 рекорд по чашкам · 🙌 тапы за стойкой · 🏆 цели · 📖 закрытые истории.</p>
+        </div>
+        ${LEVELS.slice(1).map((L) => `
+          <div class="lvl-row ${L.lvl <= cur ? "done" : L.lvl === cur + 1 ? "next" : ""}">
+            <div class="lvl-n">${L.lvl <= cur ? "✓" : L.lvl}</div>
+            <div class="lvl-body">
+              <div class="kv"><b>${esc(L.title)}</b><span class="muted">${fmt(L.xp)} XP</span></div>
+              <div class="chips">${(L.unlock || []).map((u) => `<span class="chip">${unlockChip(u)}</span>`).join("")}${L.cash ? `<span class="chip gold">🎁 ${money(L.cash)}</span>` : ""}</div>
+            </div>
+          </div>`).join("")}
       </section>
       ${bar(backBtn())}`;
   },

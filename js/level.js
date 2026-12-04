@@ -1,0 +1,283 @@
+// ============================================================
+//  Aura02 Coffee — уровень кофейни: опыт, открытия, празднование
+//  Грузится после core.js (см. index.html). Баланс и тексты — в data.js (XP, LEVELS).
+//
+//  Как повесить новую награду на уровень (этапы 2–7):
+//    1) добавь в LEVEL_ROWS[i].unlock объект { type, id, ... };
+//    2) если у типа есть экран — добавь его в unlockCard() (иконка, название, куда вести);
+//    3) закрой нужное место проверкой isUnlocked(type, id) и покажи lockText(type, id).
+//  Опыт из нового источника: addXp(XP.что_то, { float: true }).
+// ============================================================
+
+const MAX_LEVEL = LEVELS.length;
+const curLevel = () => state.level || 1;
+
+// ---------- Что на каком уровне открывается ----------
+const UNLOCK_AT = {};
+LEVELS.forEach((L) => (L.unlock || []).forEach((u) => { if (u.id) UNLOCK_AT[`${u.type}:${u.id}`] = L.lvl; }));
+const unlockLevel = (type, id) => UNLOCK_AT[`${type}:${id}`] || 1;
+
+// Открыто, если хватает уровня — или оно уже у игрока (куплено/включено): ничего не отнимаем
+function isUnlocked(type, id) {
+  if (curLevel() >= unlockLevel(type, id)) return true;
+  switch (type) {
+    case "drink": return !!state.menu?.[id]?.on;
+    case "upgrade": return upLevel(id) > 0;
+    case "decor": return !!state.decor?.[id];
+    case "theme": return themeOf().id === id;
+    case "plan": return state.dayPlan === id;
+  }
+  return false;
+}
+const lockText = (type, id) => `откроется на ${unlockLevel(type, id)} уровне`;
+
+// Карточка открытия: как показать u из LEVELS[i].unlock
+function unlockCard(u) {
+  const find = (list) => list.find((x) => x.id === u.id) || {};
+  switch (u.type) {
+    case "drink": { const x = find(MENU_ITEMS); return { icon: x.icon, name: x.name, kind: "Напиток — уже в меню", where: "open-menu-price" }; }
+    case "plan": { const x = find(DAY_PLANS); return { icon: x.icon, name: x.name, kind: "План дня", where: null }; }
+    case "upgrade": { const x = find(UPGRADES); return { icon: x.icon, name: x.name, kind: "Улучшение", where: "open-upgrades" }; }
+    case "decor": { const x = find(DECOR); return { icon: x.icon, name: x.name, kind: "Декор", where: "open-style" }; }
+    case "theme": { const x = find(THEMES); return { icon: "🎨", name: `Стены: ${x.name}`, kind: "Покраска", where: "open-style" }; }
+    case "perk": return { icon: u.icon, name: u.name, kind: u.desc, where: null, perk: true };
+    default: return { icon: u.icon || "✨", name: u.name || u.id, kind: u.kind || "Новое", where: u.where || null };
+  }
+}
+const unlockChip = (u) => { const c = unlockCard(u); return `${c.icon} ${c.name}`; };
+
+// Постоянные бонусы уровней
+const levelFx = (key) => LEVELS.slice(0, curLevel()).reduce((s, L) => s + (L.unlock || []).reduce((a, u) => a + (u.type === "perk" ? u.fx?.[key] || 0 : 0), 0), 0);
+
+// ---------- Опыт ----------
+function levelProgress() {
+  const l = curLevel(), xp = state.xp || 0;
+  if (l >= MAX_LEVEL) return { level: l, cur: Math.floor(xp - LEVELS[l - 1].xp), need: 0, pct: 100, max: true };
+  const base = LEVELS[l - 1].xp, next = LEVELS[l].xp;
+  return { level: l, cur: Math.floor(xp - base), need: next - base, pct: clamp((xp - base) / (next - base) * 100, 0, 100), max: false };
+}
+
+function levelUpOne() {
+  state.level = curLevel() + 1;
+  const L = LEVELS[state.level - 1];
+  if (L.cash) {
+    state.cash += L.cash;
+    state.ledger = { ...state.ledger, eventIncome: (state.ledger.eventIncome || 0) + L.cash };
+  }
+  // Новые напитки сразу попадают в меню
+  for (const u of L.unlock || []) {
+    if (u.type === "drink" && state.menu?.[u.id] && !state.menu[u.id].on) state.menu = { ...state.menu, [u.id]: { ...state.menu[u.id], on: true } };
+  }
+}
+
+// Начислить опыт. opt.float — показать «+N XP» над сценой, opt.nosave — не сохранять (если вызывающий сохранит сам)
+function addXp(n, opt = {}) {
+  if (!state.xpVer || !(n > 0)) return;
+  state.xp = (state.xp || 0) + n;
+  let up = 0;
+  while (curLevel() < MAX_LEVEL && state.xp >= LEVELS[curLevel()].xp) { levelUpOne(); up++; }
+  if (opt.float && Math.round(n) >= 1) { popText(`+${Math.round(n)} XP`, "xp"); Sound.xp(); }
+  refreshXpBar();
+  if (!opt.nosave) save();
+  if (up) { notify("success"); setTimeout(maybeShowLevelUp, 250); }
+}
+
+// Опыт за чашки, проданные в уже показанные часы дня (вызывается из render и «Итогов дня»)
+function catchUpDayXp() {
+  const d = state.day;
+  if (!d || !state.xpVer) return;
+  const from = d.xpHour || 0, to = Math.min(state.dayShown, d.hours.length);
+  if (to <= from) return;
+  let cups = 0;
+  for (let i = from; i < to; i++) cups += d.hours[i].served;
+  d.xpHour = to;
+  const gain = cups * XP.cup;
+  d.xp = { ...(d.xp || {}), cups: (d.xp?.cups || 0) + gain };
+  addXp(gain, { float: true });
+}
+
+// Конец дня: опыт за день, оценку гостей и рекорд. Один раз на день.
+function finishDayXp() {
+  const d = state.day;
+  if (!d || d.xpDone || !state.xpVer) return;
+  catchUpDayXp();
+  d.xpDone = true;
+  const rb = (XP.rating.find(([min]) => d.rating >= min) || [0, 0])[1];
+  const rec = isRecordDay(d) ? XP.record : 0;
+  d.xp = { ...(d.xp || {}), day: XP.day, rating: rb, record: rec };
+  addXp(XP.day + rb + rec);
+}
+const dayXpTotal = (d) => d.xp ? Object.values(d.xp).reduce((a, b) => a + b, 0) : 0;
+
+// ---------- Миграция старых сохранений ----------
+// Уровень по прожитым дням: считаем опыт по истории дней (чашки, оценки), плюс цели и истории.
+// Ничего не отнимаем: купленное и включённое остаётся доступным (см. isUnlocked).
+function migrateXp() {
+  if (state.xpVer === 1) return;
+  if (!PLAYING.includes(state.screen)) return; // ещё в подготовке — уровни включатся при открытии дверей
+  if (!(state.dayNum > 0)) { state.xpVer = 1; state.xp = 0; state.level = 1; state.lvlSeen = 1; return; }
+  const hist = state.history || [];
+  const dayXp = (h) => XP.day + h.served * XP.cup + (XP.rating.find(([min]) => h.rating >= min) || [0, 0])[1];
+  const known = hist.reduce((s, h) => s + dayXp(h), 0);
+  const avg = hist.length ? known / hist.length : 30;
+  let xp = known + Math.max(0, state.dayNum - hist.length) * avg;
+  xp += (state.goalsDone || []).length * XP.goal + (state.chainsDone || []).length * XP.chain;
+  xp += (state.heroTaps || 0) * XP.tap;
+  state.xp = Math.round(xp);
+  state.level = 1;
+  while (state.level < MAX_LEVEL && state.xp >= LEVELS[state.level].xp) state.level++;
+  state.lvlSeen = state.level;
+  state.xpVer = 1;
+  state.xpWelcome = true;
+  // Старые сохранения до меню: как было
+  if (!state.menu) state.menu = Object.fromEntries(MENU_ITEMS.map((it) => [it.id, { on: LEGACY_MENU_ON.includes(it.id), price: Math.round(it.base * (PRICE_LEVELS[state.choices.price] || 1) / 50) * 50 }]));
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (_) {}
+}
+
+// ---------- Полоса опыта ----------
+function xpBar() {
+  const p = levelProgress();
+  const L = LEVELS[p.level - 1];
+  return `
+    <div class="xp" id="xpBar" ${state.screen === "hub" ? 'data-action="open-levels" role="button"' : ""} aria-label="Уровень кофейни">
+      <div class="xp-badge">${p.level}</div>
+      <div class="xp-main">
+        <div class="xp-top"><b>${esc(L.title)}</b><span class="muted">${p.max ? `${fmt(state.xp)} XP · максимум` : `${p.cur} / ${p.need} XP`}</span></div>
+        <span class="meter xp-meter"><i style="width:${p.pct}%"></i></span>
+      </div>
+    </div>`;
+}
+function refreshXpBar() {
+  const el = document.getElementById("xpBar");
+  if (el) el.outerHTML = xpBar();
+}
+// Что откроется на ближайшем уровне
+function nextUnlockLine() {
+  if (curLevel() >= MAX_LEVEL) return "";
+  const L = LEVELS[curLevel()];
+  const chips = (L.unlock || []).map(unlockChip).join(" · ");
+  return `<p class="muted next-unlock" data-action="open-levels">🔓 Уровень ${L.lvl} откроет: ${chips || "новые награды"}</p>`;
+}
+
+// ---------- Всплывашки над сценой ----------
+function popText(text, kind = "xp") {
+  const slot = document.querySelector(".scene-slot");
+  if (!slot) return;
+  const el = document.createElement("span");
+  el.className = `pop pop-${kind}`;
+  el.textContent = text;
+  el.style.left = 12 + Math.random() * 58 + "%";
+  el.style.top = 22 + Math.random() * 28 + "%";
+  slot.appendChild(el);
+  setTimeout(() => el.remove(), 1900);
+}
+// Монетки летят со сцены в счётчик денег
+function flyCoins(n = 3) {
+  const slot = document.querySelector(".scene-slot"), target = document.querySelector(".hud b.gold");
+  if (!slot || !target || !slot.animate) return;
+  const a = slot.getBoundingClientRect(), b = target.getBoundingClientRect();
+  for (let i = 0; i < n; i++) {
+    const c = document.createElement("span");
+    c.className = "coin-fly";
+    c.textContent = "🪙";
+    const x0 = a.left + a.width * 0.36 + (Math.random() - 0.5) * 24, y0 = a.top + a.height * 0.5;
+    const x1 = b.left + b.width / 2, y1 = b.top + b.height / 2;
+    c.style.left = x0 + "px"; c.style.top = y0 + "px";
+    document.body.appendChild(c);
+    c.animate([
+      { transform: "translate(0,0) scale(.7)", opacity: 0 },
+      { transform: `translate(${(Math.random() - 0.5) * 30}px,-26px) scale(1.15)`, opacity: 1, offset: 0.25 },
+      { transform: `translate(${x1 - x0}px,${y1 - y0}px) scale(.55)`, opacity: 0.9 },
+    ], { duration: 750 + Math.random() * 200, delay: i * 90, easing: "cubic-bezier(.4,0,.6,1)", fill: "both" }).onfinish = () => c.remove();
+  }
+}
+let serveCount = 0;
+function serveFx() { if (++serveCount % 4 === 0) flyCoins(1); }
+
+// ---------- Экран «Новый уровень!» ----------
+const LevelFx = { open: false, raf: 0, el: null };
+
+function maybeShowLevelUp() {
+  if (LevelFx.open || !state.xpVer || !PLAYING.includes(state.screen)) return;
+  if (state.xpWelcome) return showLevelCard(curLevel(), true);
+  if ((state.lvlSeen || 1) < curLevel()) showLevelCard((state.lvlSeen || 1) + 1);
+}
+
+function showLevelCard(n, welcome = false) {
+  const L = LEVELS[n - 1];
+  const cards = (L.unlock || []).map(unlockCard);
+  const lookAt = state.screen === "hub" && !welcome ? cards.find((c) => c.where) : null;
+  const el = document.createElement("div");
+  el.className = "lvl-overlay";
+  el.innerHTML = `
+    <canvas class="lvl-confetti"></canvas>
+    <div class="lvl-card" role="dialog" aria-label="Новый уровень">
+      <div class="lvl-kicker">${welcome ? "Теперь у кофейни есть уровни" : "Новый уровень!"}</div>
+      <div class="lvl-num">${n}</div>
+      <h2>${esc(L.title)}</h2>
+      <p class="muted">${welcome ? "Мы посчитали твой путь: дни работы, цели и истории. Всё, что ты уже купил и включил, осталось с тобой." : esc(L.text)}</p>
+      ${!welcome && L.cash ? `<div class="lvl-reward">🎁 Награда: +${money(L.cash)}</div>` : ""}
+      ${!welcome && cards.length ? `<h3>Что открылось</h3>
+      <div class="lvl-unlocks">${cards.map((c, i) => `
+        <div class="lvl-unlock ${c.perk ? "perk" : ""}" style="animation-delay:${0.35 + i * 0.12}s">
+          <span class="ico">${c.icon}</span><div><b>${esc(c.name)}</b><small>${esc(c.kind)}</small></div>
+        </div>`).join("")}</div>` : ""}
+      <div class="lvl-btns">
+        ${lookAt ? `<button class="btn primary" data-look="${lookAt.where}">Посмотреть</button><button class="btn ghost" data-close>Дальше</button>` : `<button class="btn primary" data-close>${welcome ? "Отлично" : "Дальше"}</button>`}
+      </div>
+    </div>`;
+  document.body.appendChild(el);
+  LevelFx.open = true; LevelFx.el = el;
+  haptic("heavy");
+  if (!welcome) Sound.levelUp();
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) startConfetti(el.querySelector("canvas"));
+  el.addEventListener("click", (e) => {
+    Sound.unlock();
+    const look = e.target.closest("[data-look]")?.dataset.look;
+    if (!look && !e.target.closest("[data-close]")) return;
+    closeLevelCard(n, welcome);
+    if (look && state.screen === "hub") actions[look]?.();
+  });
+}
+
+function closeLevelCard(n, welcome) {
+  cancelAnimationFrame(LevelFx.raf);
+  LevelFx.el?.remove();
+  LevelFx.open = false; LevelFx.el = null;
+  if (welcome) state.xpWelcome = false;
+  else state.lvlSeen = Math.max(state.lvlSeen || 1, n);
+  save();
+  setTimeout(maybeShowLevelUp, 200); // если накопилось несколько уровней — покажем следующий
+}
+
+function startConfetti(canvas) {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const W = (canvas.width = Math.round(innerWidth * dpr)), H = (canvas.height = Math.round(innerHeight * dpr));
+  const ctx = canvas.getContext("2d");
+  const colors = ["#f0c766", "#d4a373", "#8fd18a", "#ef8a7a", "#f6ece2", "#7fb4f0", "#c79cf0"];
+  const pick = () => colors[(Math.random() * colors.length) | 0];
+  const parts = [];
+  // салют из двух нижних углов + дождь сверху
+  for (let i = 0; i < 90; i++) {
+    const left = i % 2 === 0, ang = (left ? -60 : -120) * Math.PI / 180 + (Math.random() - 0.5) * 0.7, sp = (9 + Math.random() * 9) * dpr;
+    parts.push({ x: left ? 0 : W, y: H, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, g: 0.3 * dpr, s: (5 + Math.random() * 6) * dpr, r: Math.random() * 6, vr: (Math.random() - 0.5) * 0.4, c: pick(), round: Math.random() < 0.3 });
+  }
+  for (let i = 0; i < 70; i++) parts.push({ x: Math.random() * W, y: -Math.random() * H * 0.5, vx: (Math.random() - 0.5) * 2 * dpr, vy: (2 + Math.random() * 3) * dpr, g: 0.02 * dpr, s: (5 + Math.random() * 6) * dpr, r: Math.random() * 6, vr: (Math.random() - 0.5) * 0.3, c: pick(), round: Math.random() < 0.3 });
+  let t0 = 0;
+  const frame = (ts) => {
+    t0 = t0 || ts;
+    ctx.clearRect(0, 0, W, H);
+    let alive = 0;
+    for (const p of parts) {
+      p.vx *= 0.995; p.vy += p.g; p.x += p.vx; p.y += p.vy; p.r += p.vr;
+      if (p.y > H + 20) continue;
+      alive++;
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.fillStyle = p.c;
+      if (p.round) { ctx.beginPath(); ctx.arc(0, 0, p.s / 2, 0, 7); ctx.fill(); } else ctx.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2);
+      ctx.restore();
+    }
+    if (alive && ts - t0 < 7000) LevelFx.raf = requestAnimationFrame(frame);
+    else ctx.clearRect(0, 0, W, H);
+  };
+  LevelFx.raf = requestAnimationFrame(frame);
+}

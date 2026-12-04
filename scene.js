@@ -163,7 +163,7 @@ class CafeScene {
           if (g.timer > service) {
             g.cup = true; g.timer = 0; g.upsell = false;
             this.onServe?.();
-            this.floatText("+" + Math.round(g.value || this.cfg.price).toLocaleString("ru-RU").replace(/,/g, " "), 130, 120);
+            this.floatText("+" + Math.round(g.value || this.cfg.price).toLocaleString("ru-RU").replace(/,/g, " ") + " ₸", 124, 120);
             const free = tables.find((t) => !this.guests.some((o) => o.table === t));
             if (free && Math.random() < 0.55) { g.state = "toTable"; g.table = free; }
             else g.state = "leave";
@@ -241,7 +241,7 @@ class CafeScene {
     c.strokeStyle = "#8a5a3a"; c.lineWidth = 3; this.round(16, 18, 118, 46, 4); c.stroke();
     c.fillStyle = "#f6ece2"; c.font = "bold 11px Unbounded, sans-serif"; c.fillText("AURA02", 28, 36);
     c.font = "7px Manrope, sans-serif"; c.fillStyle = "#cbb";
-    c.fillText("эспрессо · капучино · раф", 28, 48);
+    c.fillText("эспрессо · капучино · латте", 28, 48);
     c.fillStyle = "#f0c766"; c.font = "bold 8px Manrope, sans-serif";
     c.fillText("от " + cfg.price.toLocaleString("ru-RU").replace(/,/g, " ") + " ₸", 28, 58);
 

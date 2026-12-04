@@ -693,7 +693,7 @@ const TERRACE_MONTHS = [4, 5, 6, 7, 8]; // май–сентябрь: веран
 
 // Подсказки в первые дни (по номеру следующего дня)
 const HINTS = {
-  1: "👋 Это главный экран. Выбери план на день и нажми «Начать день». Гостей на сцене можно тыкать.",
+  1: "👋 Это главный экран. Нажми «Начать день» — гостей на сцене можно тыкать. ⭐ За чашки и тапы идёт опыт: каждый уровень что-то открывает.",
   2: "🧾 Налог 3% сам не списывается — загляни в «Финансы» и реши, сколько отложить.",
   3: "📈 После открытия ажиотаж спадает. Постоянные гости растут от рейтинга — следи за качеством и ценой.",
   4: "👥 Если нанимаешь бариста — следи за их настроением в «Команде». Уставшие работают хуже.",
@@ -721,7 +721,8 @@ const MENU_ITEMS = [
   { id: "ice_latte",  icon: "🧊", name: "Айс-латте",   base: 1500, bean: 1,   milk: 1.2, extra: 50,  pop: 5, season: { summer: 3.5, spring: 1.5, winter: 0.2, autumn: 0.7 } },
   { id: "tea",        icon: "🍵", name: "Чай",         base: 700,  bean: 0,   milk: 0,   extra: 80,  pop: 6, season: { winter: 1.6, summer: 0.6 } },
 ];
-const MENU_START_ON = ["espresso", "americano", "cappuccino", "latte", "raf", "tea"];
+const MENU_START_ON = ["espresso", "americano", "cappuccino", "latte"]; // остальное открывается уровнями (см. LEVELS)
+const LEGACY_MENU_ON = ["espresso", "americano", "cappuccino", "latte", "raf", "tea"]; // как было до уровней — для старых сохранений
 // Уровень цен из подготовки → множитель к base
 const PRICE_LEVELS = { p800: 0.7, p1200: 1.0, p1600: 1.3, p2200: 1.75 };
 const MENU_PRICE_STEP = 100;
@@ -1056,3 +1057,99 @@ const DIFFICULTY = {
   normal: { icon: "☕", name: "Обычная", desc: "10 млн и честный баланс. Так задумано.",                  money: 10_000_000, traffic: 1,    badEvents: 1,   costs: 1 },
   hard:   { icon: "🔥", name: "Сложная", desc: "8 млн, гостей меньше, неприятности чаще, закупки дороже.", money: 8_000_000,  traffic: 0.85, badEvents: 1.4, costs: 1.1 },
 };
+
+// ============================================================
+//  Опыт и уровни кофейни (js/level.js)
+//  XP — сколько опыта даёт каждое действие. Чашки считаются по часам дня.
+// ============================================================
+const XP = {
+  cup: 0.3,           // за каждую обслуженную чашку
+  day: 12,            // за отработанный день
+  rating: [[4.5, 14], [4, 8], [3.3, 3]], // за оценку гостей за день: [от, XP] — берётся первая подходящая
+  record: 15,         // за рекорд по чашкам
+  tap: 3,             // за удачный тап за стойкой (уговорил гостя / допродал)
+  goal: 40,           // за выполненную цель
+  chain: 35,          // за закрытую сюжетную историю
+  goodEvent: 8,       // за хорошее событие (блогер, заказ, ...) , которое ты принял
+};
+
+// Таблица уровней. xp — сколько всего опыта нужно, чтобы НАЧАТЬ этот уровень.
+// Первые уровни быстрые (1–2 игровых дня), дальше шаг растёт на 15%.
+// unlock — что открывается на уровне:
+//   { type: "drink"|"plan"|"upgrade"|"decor"|"theme", id }   — id из MENU_ITEMS / DAY_PLANS / UPGRADES / DECOR / THEMES
+//   { type: "perk", icon, name, desc, fx: { trafficPct|quality|popGrowth: N } } — постоянный бонус
+// Всё, чего нет в таблице, доступно с 1-го уровня. Новые награды этапов 2–7 (гости, города, ...)
+// добавляются сюда же: { type: "guest"|"city"|..., id, icon, name, kind, where? } — карточка и замок заработают сами.
+const LEVEL_STEPS = [30, 40, 55, 80, 120]; // шаг до уровней 2…6
+const LEVEL_GROWTH = 1.15;                 // дальше каждый шаг больше на 15%
+const LEVEL_ROWS = [
+  { title: "Открытие", text: "Двери открыты, вывеска горит.", cash: 0, unlock: [] },
+  { title: "Первые постоянные", text: "Кто-то вернулся во второй раз. Это уже что-то!", cash: 30_000,
+    unlock: [{ type: "drink", id: "raf" }, { type: "plan", id: "flyers" }, { type: "upgrade", id: "owner_skill" }] },
+  { title: "Запах свежего кофе", text: "Прохожие замедляют шаг у твоей двери.", cash: 35_000,
+    unlock: [{ type: "drink", id: "tea" }, { type: "upgrade", id: "train_staff" }, { type: "upgrade", id: "helper" }] },
+  { title: "Своя кофейня", text: "Пора сделать место по-настоящему своим.", cash: 40_000,
+    unlock: [{ type: "decor", id: "painting" }, { type: "theme", id: "scandi" }] },
+  { title: "Район заметил", text: "Про тебя пишут в местных чатах.", cash: 50_000,
+    unlock: [{ type: "drink", id: "flat" }, { type: "plan", id: "happy" }, { type: "upgrade", id: "hire_barista" }, { type: "upgrade", id: "loyalty" }] },
+  { title: "Бариста со стажем", text: "Руки сами знают, как держать питчер.", cash: 55_000,
+    unlock: [{ type: "drink", id: "matcha" }, { type: "decor", id: "cat" }, { type: "upgrade", id: "smm" }] },
+  { title: "Любимое место", text: "Тебе машут из окон соседних домов.", cash: 60_000,
+    unlock: [{ type: "drink", id: "cocoa" }, { type: "upgrade", id: "pastry_up" }, { type: "theme", id: "loft" }] },
+  { title: "Очередь за дверью", text: "В обед у стойки уже не протолкнуться.", cash: 70_000,
+    unlock: [{ type: "plan", id: "tasting" }, { type: "upgrade", id: "seasonal" }, { type: "decor", id: "shelf" }] },
+  { title: "Фирменный вкус", text: "Твой кофе узнают с закрытыми глазами.", cash: 80_000,
+    unlock: [{ type: "drink", id: "ice_latte" }, { type: "upgrade", id: "grinder_up" }, { type: "theme", id: "emerald" }] },
+  { title: "Местная легенда", text: "Таксисты называют твой адрес вместо ориентира.", cash: 100_000,
+    unlock: [{ type: "upgrade", id: "machine_up" }, { type: "decor", id: "neon" }] },
+  { title: "Про нас пишут", text: "Блогеры приходят сами, без приглашений.", cash: 110_000,
+    unlock: [{ type: "upgrade", id: "delivery" }, { type: "decor", id: "vinyl" }, { type: "theme", id: "terra" }] },
+  { title: "Кофейный бренд", text: "Aura02 — это уже марка, а не просто вывеска.", cash: 130_000,
+    unlock: [{ type: "plan", id: "deep_clean" }, { type: "upgrade", id: "terrace" }] },
+  { title: "Гостей знают по именам", text: "Ты помнишь, кто пьёт овсяный раф без сахара.", cash: 160_000,
+    unlock: [{ type: "perk", icon: "📣", name: "Слава в районе", desc: "+2% гостей навсегда", fx: { trafficPct: 2 } }] },
+  { title: "Мастер своего дела", text: "Новички приходят учиться у твоей команды.", cash: 180_000,
+    unlock: [{ type: "perk", icon: "🎓", name: "Опытные руки", desc: "+1 к качеству кофе навсегда", fx: { quality: 1 } }] },
+  { title: "Хиты сезона", text: "Каждое новое меню — событие в районе.", cash: 200_000,
+    unlock: [{ type: "perk", icon: "💌", name: "Гости зовут друзей", desc: "Постоянные гости растут чуть быстрее", fx: { popGrowth: 0.3 } }] },
+  { title: "Уважаемая точка", text: "Соседи-кафе берут с тебя пример.", cash: 220_000,
+    unlock: [{ type: "perk", icon: "🗞️", name: "Статья в районной газете", desc: "+2% гостей навсегда", fx: { trafficPct: 2 } }] },
+  { title: "Кофейная династия", text: "Зерно привозят прямо к двери — по твоему вкусу.", cash: 240_000,
+    unlock: [{ type: "perk", icon: "🫘", name: "Свои поставщики", desc: "+2 к качеству кофе навсегда", fx: { quality: 2 } }] },
+  { title: "Мечта гурмана", text: "Про твой флэт уайт спорят в соцсетях.", cash: 260_000,
+    unlock: [{ type: "perk", icon: "🤝", name: "Клуб постоянных", desc: "Постоянные гости растут чуть быстрее", fx: { popGrowth: 0.3 } }] },
+  { title: "Знак качества", text: "Проверяющие приходят выпить кофе, а не штрафовать.", cash: 280_000,
+    unlock: [{ type: "perk", icon: "📺", name: "Сюжет по ТВ", desc: "+3% гостей навсегда", fx: { trafficPct: 3 } }] },
+  { title: "Икона района", text: "Без твоей кофейни район — не район.", cash: 400_000,
+    unlock: [{ type: "perk", icon: "🏅", name: "Знак качества", desc: "+2 к качеству кофе навсегда", fx: { quality: 2 } }] },
+  { title: "Сеть на горизонте", text: "Инвесторы стали звонить сами.", cash: 300_000,
+    unlock: [{ type: "perk", icon: "📞", name: "Поток рекомендаций", desc: "Постоянные гости растут чуть быстрее", fx: { popGrowth: 0.3 } }] },
+  { title: "Хозяин положения", text: "Ты знаешь свой район лучше его жителей.", cash: 320_000,
+    unlock: [{ type: "perk", icon: "🗺️", name: "Местная карта", desc: "+2% гостей навсегда", fx: { trafficPct: 2 } }] },
+  { title: "Золотая чашка", text: "Твоя чашка — награда на фестивале.", cash: 340_000,
+    unlock: [{ type: "perk", icon: "🏆", name: "Золотая чашка", desc: "+1 к качеству кофе навсегда", fx: { quality: 1 } }] },
+  { title: "Кофейный магнат", text: "Журналисты спрашивают рецепт успеха.", cash: 360_000,
+    unlock: [{ type: "perk", icon: "💼", name: "Деловая репутация", desc: "Постоянные гости растут чуть быстрее", fx: { popGrowth: 0.3 } }] },
+  { title: "Звезда города", text: "Тебя узнают на улице.", cash: 380_000,
+    unlock: [{ type: "perk", icon: "🌟", name: "Звёздный статус", desc: "+2% гостей навсегда", fx: { trafficPct: 2 } }] },
+  { title: "Эталон вкуса", text: "Новые бариста мечтают попасть к тебе.", cash: 400_000,
+    unlock: [{ type: "perk", icon: "👨‍🍳", name: "Школа Aura02", desc: "+1 к качеству кофе навсегда", fx: { quality: 1 } }] },
+  { title: "Империя в зёрнах", text: "Зерно из Эфиопии — только для тебя.", cash: 420_000,
+    unlock: [{ type: "perk", icon: "🌍", name: "Прямые поставки", desc: "Постоянные гости растут чуть быстрее", fx: { popGrowth: 0.3 } }] },
+  { title: "Легенда города", text: "Про тебя снимают документальный ролик.", cash: 440_000,
+    unlock: [{ type: "perk", icon: "🎬", name: "Документальный фильм", desc: "+3% гостей навсегда", fx: { trafficPct: 3 } }] },
+  { title: "Кофейный гуру", text: "Тебя зовут читать лекции в университете.", cash: 460_000,
+    unlock: [{ type: "perk", icon: "📚", name: "Лекции для начинающих", desc: "+2 к качеству кофе навсегда", fx: { quality: 2 } }] },
+  { title: "Aura02 — номер один", text: "Лучшая кофейня города. Что дальше?", cash: 1_000_000,
+    unlock: [{ type: "perk", icon: "👑", name: "Корона города", desc: "Постоянные гости растут чуть быстрее", fx: { popGrowth: 0.3 } }] },
+];
+const LEVELS = (() => {
+  let xp = 0, step = LEVEL_STEPS[LEVEL_STEPS.length - 1];
+  return LEVEL_ROWS.map((r, i) => {
+    if (i > 0) {
+      step = i <= LEVEL_STEPS.length ? LEVEL_STEPS[i - 1] : Math.round(step * LEVEL_GROWTH / 10) * 10;
+      xp += step;
+    }
+    return { lvl: i + 1, xp, ...r };
+  });
+})();

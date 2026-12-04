@@ -95,6 +95,9 @@ const freshState = () => ({
   lastLogin: "",      // реальная дата последнего входа
   streak: 0,
   dailyPending: null, // { streak, reward }
+  // --- уровень кофейни (js/level.js) ---
+  xpVer: 0,           // 1 — опыт включён (с открытия дверей или после миграции старого сохранения)
+  xp: 0, level: 1, lvlSeen: 1, xpWelcome: false, heroTaps: 0,
 });
 let state = { ...freshState(), ...(load() || {}) };
 
@@ -148,6 +151,7 @@ function cloudLoad() {
         const remote = JSON.parse(Array.from({ length: parts }, (_, i) => vals[`s${i}`] || "").join(""));
         if ((remote.savedAt || 0) > (state.savedAt || 0) + 1000) {
           state = { ...freshState(), ...remote };
+          migrateXp();
           if (state.screen === "day" && !state.day) state.screen = "hub";
           try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (_) {}
           Sound.on = state.sound !== false;
@@ -216,7 +220,7 @@ function upgradeBlocked(u) {
 
 // ---------- Ежедневный бонус (реальные дни) ----------
 const localDate = (d) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
-const PLAYING = ["hub", "day", "results", "report", "taxpaid", "event", "upgrades", "finance", "price", "reports", "team", "style", "network", "rescue", "victory", "settings"];
+const PLAYING = ["hub", "day", "results", "report", "taxpaid", "event", "upgrades", "finance", "price", "reports", "team", "style", "network", "rescue", "victory", "settings", "levels"];
 function checkDaily() {
   if (!PLAYING.includes(state.screen)) return;
   const now = new Date();
@@ -310,7 +314,8 @@ function checkGoals() {
     if (done.has(goal.id) || (goal.hidden && goal.hidden(g)) || !goal.check(g)) continue;
     done.add(goal.id);
     if (goal.reward) state.cash += goal.reward;
-    msgs.push(`🏆 Цель выполнена: ${goal.icon} ${goal.name}${goal.reward ? ` · награда ${money(goal.reward)}` : ""}`);
+    addXp(XP.goal, { nosave: true });
+    msgs.push(`🏆 Цель выполнена: ${goal.icon} ${goal.name}${goal.reward ? ` · награда ${money(goal.reward)}` : ""} · +${XP.goal} XP`);
     if (goal.final && !state.won) won = true;
   }
   state.goalsDone = [...done];
@@ -356,7 +361,7 @@ function shopStats() {
   const fx = (k) => allGroups().reduce((sum, g) => sum + (chosen(g.key)?.fx[k] || 0), 0);
   const staff = chosen("staff")?.fx || {};
   const moodQ = (state.team || []).length ? (teamMood() - 60) * TEAM.qualityPerMood : 0;
-  const qualityRaw = 50 + fx("quality") + upFx("quality") + effectSum("quality") + moodQ + (staff.staffSkill || 0)
+  const qualityRaw = 50 + fx("quality") + upFx("quality") + levelFx("quality") + effectSum("quality") + moodQ + (staff.staffSkill || 0)
     + (staff.ownerWorks ? bonus("skill") * 0.6 + upFx("ownerQuality") : 0)
     + (hasHired() ? upFx("staffQuality") : 0);
   const quality = clamp(Math.round(qualityRaw), 0, 100);
@@ -374,7 +379,7 @@ function shopStats() {
     traffic: chosen("location")?.fx.traffic || 0,
     maxDaily: chosen("location")?.fx.maxDaily || 150,
     attract: fx("atmosphere") + upFx("atmosphere") + styleAtmosphere() - (upLevel("terrace") && !terraceOpen(state.dayNum + 1) ? 10 : 0) + bonus("charisma"),
-    trafficPct: upFx("trafficPct"),
+    trafficPct: upFx("trafficPct") + levelFx("trafficPct"),
     promo: fx("promo"),
     breakdown: chosen("machine")?.fx.breakdown || 0,
     pastry: { rate: pastryRate, cost: basePastry.pastryCost || 380, price: basePastry.pastryPrice || 800 },

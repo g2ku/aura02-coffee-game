@@ -17,6 +17,8 @@ function render() {
   }
   setupScene();
   updateBackButton();
+  if (state.screen === "day") catchUpDayXp();
+  maybeShowLevelUp();
   if (state.screen === "day" && decisionWaiting(state.day) && lastDecisionScrolled !== state.dayNum) {
     lastDecisionScrolled = state.dayNum;
     notify("warning");
@@ -24,13 +26,15 @@ function render() {
     setTimeout(() => document.querySelector(".decision")?.scrollIntoView({ behavior: "smooth", block: "center" }), 50);
   }
   if (state.screen === "day" && state.dayShown < state.day.hours.length && !decisionWaiting(state.day)) {
-    dayTimer = setTimeout(() => {
+    const tick = () => {
+      if (LevelFx.open) { dayTimer = setTimeout(tick, 300); return; } // пока открыт экран уровня — день на паузе
       const h = state.day.hours[state.dayShown];
       scene.configure({ broken: h.events.some((e) => e.startsWith("🔧")) });
       scene.spawn(h.served, h.lost, HOUR_MS * 0.9, h.revenue);
       h.events.forEach((e, i) => setTimeout(() => scene.floatText(e.split(" ")[0], 200 + i * 20, 60, "#f6ece2"), 200 + i * 300));
       go({ dayShown: state.dayShown + 1 });
-    }, state.dayShown === 0 ? 400 : HOUR_MS);
+    };
+    dayTimer = setTimeout(tick, state.dayShown === 0 ? 400 : HOUR_MS);
   }
 }
 
@@ -65,7 +69,7 @@ function setupScene() {
   if (state.screen === "day") { if (scene.mode !== "day-" + state.dayNum) { scene.clear(); scene.mode = "day-" + state.dayNum; } scene.idle(0); }
   scene.attach(slot);
 }
-scene.onServe = () => state.screen === "day" && Sound.coin();
+scene.onServe = () => { if (state.screen === "day") { Sound.coin(); serveFx(); } };
 scene.onEnter = () => state.screen === "day" && Sound.bell();
 scene.onSave = (n) => heroAction("save", n);
 scene.onUpsell = (n) => heroAction("upsell", n);
@@ -116,6 +120,10 @@ function heroAction(kind, n) {
   state.heroTaps = (state.heroTaps || 0) + 1;
   kind === "save" ? haptic("medium") : haptic();
   Sound.coin();
+  popText(`+${money(profit)}`, "money");
+  flyCoins(kind === "save" ? 3 : 2);
+  d.xp = { ...(d.xp || {}), taps: (d.xp?.taps || 0) + XP.tap };
+  addXp(XP.tap, { float: true, nosave: true });
   save();
   const box = document.getElementById("heroBox");
   if (box) box.innerHTML = heroBox(d);
@@ -185,6 +193,7 @@ const actions = {
       screen: "hub", cash: budget().left, dayNum: 0, pop: 0, effects: [], ratings: [], history: [],
       upgrades: {}, taxOwed: 0, taxReserve: 0, ledger: emptyLedger(1), reports: [], queue: [], menu: defaultMenu(), rival: null, rivalDay: randInt(RIVAL.appearDay[0], RIVAL.appearDay[1]),
       lastLogin: "", streak: 0, dailyPending: null,
+      xpVer: 1, xp: 0, level: 1, lvlSeen: 1, xpWelcome: false, heroTaps: 0,
       nextWeather: pickWeather(1), toast: "🎉 Кофейня готова к открытию! Загляни в «Финансы», чтобы понять, как работают налог и платежи.",
     });
     checkDaily(); render();
@@ -200,6 +209,7 @@ const actions = {
   "menu-toggle": (el) => {
     const menu = { ...menuOf() };
     const cur = menu[el.dataset.id];
+    if (!isUnlocked("drink", el.dataset.id)) return;
     if (cur.on && Object.values(menu).filter((x) => x.on).length <= 1) return;
     Sound.click();
     menu[el.dataset.id] = { ...cur, on: !cur.on };
@@ -217,7 +227,7 @@ const actions = {
     const u = UPGRADES.find((x) => x.id === el.dataset.id);
     const lvl = upLevel(u.id);
     const price = u.levels[lvl];
-    if (price > state.cash || upgradeBlocked(u)) return;
+    if (price > state.cash || upgradeBlocked(u) || !isUnlocked("upgrade", u.id)) return;
     notify("success");
     keepScroll({
       cash: state.cash - price,
@@ -246,7 +256,7 @@ const actions = {
     go({ dayShown: Math.max(state.dayShown, stop) });
   },
   decide: (el) => applyDecision(+el.dataset.idx),
-  "set-plan": (el) => { haptic(); keepScroll({ dayPlan: el.dataset.id }); },
+  "set-plan": (el) => { if (!isUnlocked("plan", el.dataset.id)) return; haptic(); keepScroll({ dayPlan: el.dataset.id }); },
   "take-loan": (el) => takeLoan(el.dataset.id, +el.dataset.amount),
   "sell-upgrade": (el) => sellUpgrade(el.dataset.id),
   "open-loans": () => { window.scrollTo(0, 0); go({ screen: "rescue", loanMode: "voluntary", rescueMsg: "" }); },
@@ -272,6 +282,7 @@ const actions = {
     const box = document.getElementById("importBox");
     try {
       state = importCode(box.value);
+      migrateXp();
       save(); notify("success"); Sound.good();
       window.scrollTo(0, 0);
       go({ toast: `✅ Прогресс загружен: день ${state.dayNum}, ${money(state.cash)}.` });
@@ -293,13 +304,13 @@ const actions = {
   "open-network": () => { window.scrollTo(0, 0); go({ screen: "network", toast: "" }); },
   "buy-theme": (el) => {
     const t = THEMES.find((x) => x.id === el.dataset.id);
-    if (t.id === themeOf().id || t.cost > state.cash) return;
+    if (t.id === themeOf().id || t.cost > state.cash || !isUnlocked("theme", t.id)) return;
     Sound.good();
     keepScroll({ theme: t.id, cash: state.cash - t.cost, ledger: { ...state.ledger, style: (state.ledger.style || 0) + t.cost }, toast: `🖌️ Перекрасили стены: «${t.name}».` });
   },
   "buy-decor": (el) => {
     const d = DECOR.find((x) => x.id === el.dataset.id);
-    if (state.decor?.[d.id] || d.cost > state.cash) return;
+    if (state.decor?.[d.id] || d.cost > state.cash || !isUnlocked("decor", d.id)) return;
     Sound.good();
     keepScroll({ decor: { ...(state.decor || {}), [d.id]: true }, cash: state.cash - d.cost, ledger: { ...state.ledger, style: (state.ledger.style || 0) + d.cost }, toast: `${d.icon} ${d.name} — теперь в кофейне!` });
   },
@@ -356,7 +367,8 @@ const actions = {
     shareText(`📊 Месяц ${r.month} в моей кофейне Aura02 Coffee: ${signMoney(r.net)}, ☕ ${fmt(r.served)} чашек, ★ ${r.avgRating.toFixed(1)}. Попробуй открыть свою!`);
   },
   "share-win": () => shareText(`🏆 Накопил(а) ${money(state.cash)} на вторую кофейню за ${daysWord(state.dayNum)}! Попробуй быстрее.`),
-  "day-results": () => { window.scrollTo(0, 0); state.day.profit >= 0 ? Sound.good() : Sound.bad(); go({ screen: "results" }); },
+  "day-results": () => { window.scrollTo(0, 0); state.day.profit >= 0 ? Sound.good() : Sound.bad(); finishDayXp(); go({ screen: "results" }); },
+  "open-levels": () => { window.scrollTo(0, 0); go({ screen: "levels", toast: "" }); document.querySelector(".lvl-row.next")?.scrollIntoView({ block: "center" }); },
   "after-day": () => { state.queue = afterDayQueue(); proceed(); },
   "event-choice": (el) => applyChoice(currentEvent(), +el.dataset.idx),
   proceed: () => proceed(),
@@ -373,6 +385,7 @@ app.addEventListener("click", (e) => {
 });
 
 Sound.on = state.sound !== false;
+migrateXp();
 checkDaily();
 render();
 cloudLoad();

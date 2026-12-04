@@ -120,7 +120,7 @@ function startDay() {
   if (dayNum >= 2) {
     // потолок зависит от того, насколько цена устраивает гостей
     const cap = s.maxDaily * (1 + s.attract / 200) * clamp(day.demand, 0.45, 1.1);
-    const growth = (day.rating - 3.4) * 2.5 + s.attract / 30 + upFx("popGrowth") + rand(-2, 2.5);
+    const growth = (day.rating - 3.4) * 2.5 + s.attract / 30 + upFx("popGrowth") + levelFx("popGrowth") + rand(-2, 2.5);
     pop = Math.max(15, pop + Math.min(growth, Math.max(0, cap - pop)));
     if (pop > cap) pop = Math.max(cap, pop - 5, 15); // если подняли цену — гости уходят постепенно
   }
@@ -357,6 +357,9 @@ function applyChoice(e, idx) {
     notify(ok ? "success" : "error");
   } else haptic("medium");
   const totalCost = choiceCost(c);
+  // опыт: закрытая история и хорошее событие (до копирования кассы — уровень может дать деньги)
+  if (e.id === "chain" && !c.next) addXp(XP.chain, { nosave: true });
+  else if (e.type === "good" && e.id !== "chain") addXp(XP.goodEvent, { nosave: true });
 
   const L = { ...state.ledger };
   let cash = state.cash - totalCost;
