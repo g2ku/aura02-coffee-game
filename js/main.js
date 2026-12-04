@@ -1,0 +1,317 @@
+// ============================================================
+//  Aura02 Coffee — рендер, сцена, действия игрока, запуск
+//  Файлы грузятся по порядку: core → sim → ui → main (см. index.html)
+// ============================================================
+
+// ---------- Рендер ----------
+let dayTimer = null;
+let lastScreen = null;
+let lastDecisionScrolled = -1;
+function render() {
+  clearTimeout(dayTimer);
+  app.classList.toggle("no-anim", state.screen === lastScreen && state.screen !== "story");
+  lastScreen = state.screen;
+  app.innerHTML = (screens[state.screen] || screens.intro)();
+  if (state.screen === "name") {
+    document.getElementById("nameInput").addEventListener("keydown", (e) => e.key === "Enter" && actions["confirm-name"]());
+  }
+  setupScene();
+  updateBackButton();
+  if (state.screen === "day" && decisionWaiting(state.day) && lastDecisionScrolled !== state.dayNum) {
+    lastDecisionScrolled = state.dayNum;
+    notify("warning");
+    Sound.alert();
+    setTimeout(() => document.querySelector(".decision")?.scrollIntoView({ behavior: "smooth", block: "center" }), 50);
+  }
+  if (state.screen === "day" && state.dayShown < state.day.hours.length && !decisionWaiting(state.day)) {
+    dayTimer = setTimeout(() => {
+      const h = state.day.hours[state.dayShown];
+      scene.configure({ broken: h.events.some((e) => e.startsWith("🔧")) });
+      scene.spawn(h.served, h.lost, HOUR_MS * 0.9, h.revenue);
+      h.events.forEach((e, i) => setTimeout(() => scene.floatText(e.split(" ")[0], 200 + i * 20, 60, "#f6ece2"), 200 + i * 300));
+      go({ dayShown: state.dayShown + 1 });
+    }, state.dayShown === 0 ? 400 : HOUR_MS);
+  }
+}
+
+// ---------- Системная кнопка «Назад» в Telegram ----------
+const BACK_SELECTOR = '.bar [data-action="to-hub"], .bar [data-action="open-finance"], .bar [data-action="setup-back"], .bar [data-action="back-choose"], .bar [data-action="summary-back"]';
+const tgBack = tg?.BackButton && tg.isVersionAtLeast?.("6.1") ? tg.BackButton : null;
+tgBack?.onClick(() => app.querySelector(BACK_SELECTOR)?.click());
+function updateBackButton() {
+  if (!tgBack) return;
+  app.querySelector(BACK_SELECTOR) ? tgBack.show() : tgBack.hide();
+}
+
+// ---------- Сцена ----------
+const HOUR_MS = 1100;
+const scene = new CafeScene();
+function setupScene() {
+  const slot = app.querySelector(".scene-slot");
+  if (!slot) return;
+  const s = shopStats();
+  const furn = state.choices.furniture;
+  const weatherId = state.screen === "day" ? state.day.weather.id : (state.nextWeather || {}).id;
+  scene.configure({
+    baristas: Math.min(4, s.baristas), machines: 1 + upLevel("machine_up"), pastry: s.pastry.rate > 0,
+    plants: furn === "design" ? 2 : furn === "cozy" ? 1 : 0 + (upLevel("terrace") ? 1 : 0),
+    lights: furn === "design" || upLevel("terrace") > 0, price: Math.min(...Object.values(menuOf()).filter((m) => m.on).map((m) => m.price)), weather: weatherId || "cloud",
+    dim: state.screen === "hub",
+    theme: themeOf(), decor: state.decor || {},
+  });
+  if (state.screen === "style") { if (scene.mode !== "style") { scene.clear(); scene.mode = "style"; } scene.idle(6); }
+  if (state.screen === "hub") { if (scene.mode !== "hub") { scene.clear(); scene.mode = "hub"; } scene.idle(Math.max(4, Math.min(16, (state.pop || 40) / 8))); scene.configure({ broken: false }); }
+  if (state.screen === "day") { if (scene.mode !== "day-" + state.dayNum) { scene.clear(); scene.mode = "day-" + state.dayNum; } scene.idle(0); }
+  scene.attach(slot);
+}
+scene.onServe = () => state.screen === "day" && Sound.coin();
+scene.onEnter = () => state.screen === "day" && Sound.bell();
+scene.onCat = () => { haptic(); Sound.tone("meow", [784, 659], { type: "triangle", vol: 0.05, len: 0.18, gap: 0.1 }); };
+
+function changeStat(key, delta) {
+  const b = { ...(state.customBonuses || {}) };
+  const next = (b[key] || 0) + delta;
+  if (next < CUSTOM.min || next > CUSTOM.max || (delta > 0 && customLeft() < delta)) return;
+  haptic();
+  if (next === 0) delete b[key]; else b[key] = next;
+  const y = window.scrollY;
+  go({ customBonuses: b });
+  window.scrollTo(0, y);
+}
+
+const keepScroll = (patch) => { const y = window.scrollY; go(patch); window.scrollTo(0, y); };
+
+// ---------- Действия ----------
+const actions = {
+  start: () => { state = { ...freshState(), screen: "choose" }; save(); render(); },
+  pick: (el) => { haptic(); go({ characterId: el.dataset.id }); document.getElementById("charPanel")?.scrollIntoView({ behavior: "smooth", block: "nearest" }); },
+  confirm: () => { haptic("medium"); go({ screen: "name" }); },
+  "stat-plus": (el) => changeStat(el.dataset.key, CUSTOM.step),
+  "stat-minus": (el) => changeStat(el.dataset.key, -CUSTOM.step),
+  "back-choose": () => go({ screen: "choose" }),
+  "set-diff": (el) => {
+    haptic();
+    const input = document.getElementById("nameInput");
+    keepScroll({ difficulty: el.dataset.id, name: input ? input.value.trim() : state.name });
+  },
+  "confirm-name": () => {
+    const input = document.getElementById("nameInput");
+    const name = input.value.trim();
+    if (!name) { input.classList.add("shake"); haptic("heavy"); setTimeout(() => input.classList.remove("shake"), 400); return; }
+    go({ name, screen: "story", storyStep: 0 });
+  },
+  "next-story": () => { haptic(); go({ storyStep: state.storyStep + 1 }); },
+  "skip-story": () => go({ storyStep: 999 }),
+  "open-setup": () => { notify("success"); window.scrollTo(0, 0); go({ screen: "setup", setupStep: 0 }); },
+
+  "choose-opt": (el) => { haptic(); keepScroll({ choices: { ...state.choices, [el.dataset.group]: el.dataset.id } }); },
+  bargain: (el) => {
+    const g = el.dataset.group;
+    const opt = chosen(g);
+    const ok = roll(bargainChance());
+    const pct = ok ? randInt(10, 20) : 0;
+    notify(ok ? "success" : "error");
+    keepScroll({
+      bargained: { ...state.bargained, [g]: true },
+      discounts: ok ? { ...state.discounts, [opt.id]: pct } : state.discounts,
+      bargainMsg: { ...state.bargainMsg, [g]: ok
+        ? `✅ Удалось сбить цену на «${opt.name}» на ${pct}%!`
+        : `❌ Не уступили. Цена на «${opt.name}» осталась прежней.` },
+    });
+  },
+  investor: () => { const ok = roll(investorChance()); notify(ok ? "success" : "error"); keepScroll({ investor: { tried: true, success: ok } }); },
+  "setup-back": () => { window.scrollTo(0, 0); state.setupStep === 0 ? go({ screen: "story" }) : go({ setupStep: state.setupStep - 1 }); },
+  "setup-next": () => {
+    haptic("medium");
+    window.scrollTo(0, 0);
+    state.setupStep < SETUP_STEPS.length - 1 ? go({ setupStep: state.setupStep + 1 }) : go({ screen: "summary" });
+  },
+  "summary-back": () => go({ screen: "setup", setupStep: SETUP_STEPS.length - 1 }),
+  "open-doors": () => {
+    notify("success");
+    window.scrollTo(0, 0);
+    go({
+      screen: "hub", cash: budget().left, dayNum: 0, pop: 0, effects: [], ratings: [], history: [],
+      upgrades: {}, taxOwed: 0, taxReserve: 0, ledger: emptyLedger(1), reports: [], queue: [], menu: defaultMenu(), rival: null, rivalDay: randInt(RIVAL.appearDay[0], RIVAL.appearDay[1]),
+      lastLogin: "", streak: 0, dailyPending: null,
+      nextWeather: pickWeather(1), toast: "🎉 Кофейня готова к открытию! Загляни в «Финансы», чтобы понять, как работают налог и платежи.",
+    });
+    checkDaily(); render();
+  },
+
+  // --- главный экран ---
+  "start-day": () => { notify("success"); Sound.bell(); startDay(); },
+  "to-hub": () => { window.scrollTo(0, 0); go({ screen: "hub", toast: "" }); },
+  "open-upgrades": () => { window.scrollTo(0, 0); go({ screen: "upgrades", toast: "" }); },
+  "open-finance": () => { window.scrollTo(0, 0); go({ screen: "finance", toast: "" }); },
+  "open-menu-price": () => { window.scrollTo(0, 0); go({ screen: "price", toast: "" }); },
+  "open-reports": () => { window.scrollTo(0, 0); go({ screen: "reports", toast: "" }); },
+  "menu-toggle": (el) => {
+    const menu = { ...menuOf() };
+    const cur = menu[el.dataset.id];
+    if (cur.on && Object.values(menu).filter((x) => x.on).length <= 1) return;
+    Sound.click();
+    menu[el.dataset.id] = { ...cur, on: !cur.on };
+    keepScroll({ menu });
+  },
+  "menu-price": (el) => {
+    const menu = { ...menuOf() };
+    const cur = menu[el.dataset.id];
+    const price = Math.max(MENU_PRICE_STEP * 3, cur.price + MENU_PRICE_STEP * +el.dataset.d);
+    Sound.click();
+    menu[el.dataset.id] = { ...cur, price };
+    keepScroll({ menu });
+  },
+  "buy-upgrade": (el) => {
+    const u = UPGRADES.find((x) => x.id === el.dataset.id);
+    const lvl = upLevel(u.id);
+    const price = u.levels[lvl];
+    if (price > state.cash || upgradeBlocked(u)) return;
+    notify("success");
+    keepScroll({
+      cash: state.cash - price,
+      upgrades: { ...state.upgrades, [u.id]: lvl + 1 },
+      ledger: { ...state.ledger, upgrades: state.ledger.upgrades + price },
+      toast: `✅ ${u.icon} ${u.name}${u.levels.length > 1 ? ` — уровень ${lvl + 1}` : ""}${u.monthly ? `. Платежи в месяц +${money(u.monthly)}` : ""}`,
+    });
+  },
+  reserve: (el) => {
+    const v = Math.min(+el.dataset.v, state.cash);
+    if (v <= 0) return;
+    haptic();
+    keepScroll({ cash: state.cash - v, taxReserve: state.taxReserve + v, toast: `🐷 Отложено на налог ${money(v)}` });
+  },
+  withdraw: (el) => {
+    const v = Math.min(+el.dataset.v, state.taxReserve);
+    if (v <= 0) return;
+    haptic();
+    keepScroll({ cash: state.cash + v, taxReserve: state.taxReserve - v, toast: `↩️ Вернул из копилки ${money(v)}` });
+  },
+
+  // --- день ---
+  "day-skip": () => {
+    const d = state.day;
+    const stop = d.decision && !d.decision.result ? d.decision.hour + 1 : d.hours.length;
+    go({ dayShown: Math.max(state.dayShown, stop) });
+  },
+  decide: (el) => applyDecision(+el.dataset.idx),
+  "set-plan": (el) => { haptic(); keepScroll({ dayPlan: el.dataset.id }); },
+  "take-loan": (el) => takeLoan(el.dataset.id, +el.dataset.amount),
+  "sell-upgrade": (el) => sellUpgrade(el.dataset.id),
+  "open-loans": () => { window.scrollTo(0, 0); go({ screen: "rescue", loanMode: "voluntary", rescueMsg: "" }); },
+  repay: (el) => {
+    const l = state.loans.find((x) => x.id === el.dataset.id);
+    const sum = l.monthly * l.monthsLeft;
+    if (state.cash < sum) return;
+    notify("success");
+    keepScroll({ cash: state.cash - sum, loans: state.loans.filter((x) => x.id !== l.id), toast: `✅ ${l.icon} ${l.title}: долг закрыт` });
+  },
+  "go-bankrupt": () => go({ screen: "bankrupt" }),
+  "open-settings": () => { window.scrollTo(0, 0); go({ screen: "settings", toast: "", exportShown: false, confirmReset: false }); },
+  "toggle-hints": () => keepScroll({ hintsOff: !state.hintsOff }),
+  "export-save": () => keepScroll({ exportShown: true }),
+  "copy-save": () => {
+    const box = document.getElementById("exportBox");
+    box.select();
+    const done = () => keepScroll({ toast: "📋 Код скопирован. Вставь его на другом устройстве в «Настройках»." });
+    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(box.value).then(done, () => { document.execCommand?.("copy"); done(); });
+    else { document.execCommand?.("copy"); done(); }
+  },
+  "import-save": () => {
+    const box = document.getElementById("importBox");
+    try {
+      state = importCode(box.value);
+      save(); notify("success"); Sound.good();
+      window.scrollTo(0, 0);
+      go({ toast: `✅ Прогресс загружен: день ${state.dayNum}, ${money(state.cash)}.` });
+    } catch (_) {
+      notify("error");
+      keepScroll({ toast: "❌ Код не подошёл. Проверь, что скопирован целиком (начинается с AURA02:)." });
+    }
+  },
+  "ask-reset": () => { haptic("heavy"); keepScroll({ confirmReset: true }); },
+  "cancel-reset": () => keepScroll({ confirmReset: false }),
+  "claim-daily": () => {
+    const p = state.dailyPending;
+    if (!p) return;
+    notify("success"); Sound.good();
+    keepScroll({ cash: state.cash + p.reward, dailyPending: null, ledger: { ...state.ledger, eventIncome: state.ledger.eventIncome + p.reward },
+      toast: `🎁 +${money(p.reward)} за вход. Серия: ${daysWord(p.streak)}.` });
+  },
+  "open-style": () => { window.scrollTo(0, 0); go({ screen: "style", toast: "" }); },
+  "open-network": () => { window.scrollTo(0, 0); go({ screen: "network", toast: "" }); },
+  "buy-theme": (el) => {
+    const t = THEMES.find((x) => x.id === el.dataset.id);
+    if (t.id === themeOf().id || t.cost > state.cash) return;
+    Sound.good();
+    keepScroll({ theme: t.id, cash: state.cash - t.cost, ledger: { ...state.ledger, style: (state.ledger.style || 0) + t.cost }, toast: `🖌️ Перекрасили стены: «${t.name}».` });
+  },
+  "buy-decor": (el) => {
+    const d = DECOR.find((x) => x.id === el.dataset.id);
+    if (state.decor?.[d.id] || d.cost > state.cash) return;
+    Sound.good();
+    keepScroll({ decor: { ...(state.decor || {}), [d.id]: true }, cash: state.cash - d.cost, ledger: { ...state.ledger, style: (state.ledger.style || 0) + d.cost }, toast: `${d.icon} ${d.name} — теперь в кофейне!` });
+  },
+  "open-branch": (el) => {
+    const o = locOption(el.dataset.id);
+    const cost = o.upfront + BRANCH.fitout;
+    if (cost > state.cash || (state.branches || []).length >= BRANCH.max) return;
+    notify("success"); Sound.good();
+    const branches = [...(state.branches || []), { id: `${o.id}-${state.dayNum}`, locId: o.id, opened: state.dayNum + 1, pop: 25, lastGuests: null, lastProfit: null }];
+    window.scrollTo(0, 0);
+    go({ branches, cash: state.cash - cost, ledger: { ...state.ledger, upgrades: state.ledger.upgrades + cost }, screen: "hub", toast: `🏙️ Открыли Aura02 — ${o.name}! Филиал начнёт работать завтра.` });
+  },
+  "rival-scout": () => {
+    if (state.cash < RIVAL.scoutCost) return;
+    Sound.click();
+    keepScroll({ cash: state.cash - RIVAL.scoutCost, rival: { ...state.rival, scouted: true }, ledger: { ...state.ledger, events: state.ledger.events + RIVAL.scoutCost }, toast: `🕵️ Сходил в «${state.rival.name}» и всё разузнал.` });
+  },
+  "rival-counter": () => {
+    if (state.cash < RIVAL.counterCost) return;
+    Sound.good();
+    keepScroll({ cash: state.cash - RIVAL.counterCost, rival: { ...state.rival, counterUntil: state.dayNum + RIVAL.counterDays }, ledger: { ...state.ledger, events: state.ledger.events + RIVAL.counterCost }, toast: "📣 Ответная акция запущена на неделю." });
+  },
+  "open-team": () => { window.scrollTo(0, 0); syncTeam(); go({ screen: "team", toast: "" }); },
+  "toggle-sound": () => { Sound.on = !state.sound; keepScroll({ sound: !state.sound }); if (Sound.on) Sound.good(); },
+  "hints-off": () => keepScroll({ hintsOff: true }),
+  "staff-bonus": (el) => {
+    const i = +el.dataset.idx;
+    if (state.cash < TEAM.bonusCost) return;
+    Sound.good();
+    const team = state.team.map((m, k) => k === i ? { ...m, mood: Math.min(100, m.mood + TEAM.bonusMood) } : m);
+    keepScroll({ team, cash: state.cash - TEAM.bonusCost, ledger: { ...state.ledger, team: (state.ledger.team || 0) + TEAM.bonusCost }, toast: `🎁 ${state.team[i].name} получил(а) премию и улыбается.` });
+  },
+  "team-pizza": () => {
+    const cost = TEAM.pizzaCost * state.team.length;
+    if (state.cash < cost) return;
+    Sound.good();
+    keepScroll({ team: state.team.map((m) => ({ ...m, mood: Math.min(100, m.mood + TEAM.pizzaMood) })), cash: state.cash - cost,
+      ledger: { ...state.ledger, team: (state.ledger.team || 0) + cost }, toast: "🍕 Команда наелась пиццы и довольна." });
+  },
+  "team-dayoff": () => {
+    if (state.dayOffDay === state.dayNum) return;
+    Sound.click();
+    keepScroll({ team: state.team.map((m) => ({ ...m, mood: Math.min(100, m.mood + TEAM.dayOffMood) })), dayOffDay: state.dayNum,
+      effects: [...state.effects, { kind: "capacity", value: -20, daysLeft: 1, source: "dayoff", icon: "🛌", title: "Выходной" }],
+      toast: "🛌 Ребята отдыхают по очереди. Завтра работаем медленнее." });
+  },
+  "day-results": () => { window.scrollTo(0, 0); state.day.profit >= 0 ? Sound.good() : Sound.bad(); go({ screen: "results" }); },
+  "after-day": () => { state.queue = afterDayQueue(); proceed(); },
+  "event-choice": (el) => applyChoice(currentEvent(), +el.dataset.idx),
+  proceed: () => proceed(),
+  reset: () => resetGame(),
+};
+
+app.addEventListener("click", (e) => {
+  Sound.unlock();
+  const el = e.target.closest("[data-action]");
+  const name = el?.dataset.action;
+  if (!name || !actions[name] || el.disabled) return;
+  e.stopPropagation();
+  actions[name](el);
+});
+
+Sound.on = state.sound !== false;
+checkDaily();
+render();
+cloudLoad();

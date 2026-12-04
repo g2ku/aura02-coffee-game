@@ -1,0 +1,475 @@
+// ============================================================
+//  Aura02 Coffee — состояние, сохранение, экономика
+//  Файлы грузятся по порядку: core → sim → ui → main (см. index.html)
+// ============================================================
+
+const tg = window.Telegram?.WebApp;
+const app = document.getElementById("app");
+const TEST_MODE = /[?&]test\b/.test(location.search); // ?test — отдельное сохранение для проверок
+const SAVE_KEY = "aura02_save_v4" + (TEST_MODE ? "_test" : "");
+
+// ---------- Telegram ----------
+if (tg) {
+  tg.ready();
+  tg.expand();
+  try { tg.setHeaderColor("#17100b"); tg.setBackgroundColor("#17100b"); } catch (_) {}
+  // Не закрывать игру случайным свайпом вниз, пока листаешь экран
+  try { if (tg.isVersionAtLeast?.("7.7")) tg.disableVerticalSwipes(); } catch (_) {}
+}
+const haptic = (type = "light") => { try { tg?.HapticFeedback?.impactOccurred(type); } catch (_) {} };
+const notify = (type) => { try { tg?.HapticFeedback?.notificationOccurred(type); } catch (_) {} };
+const tgName = () => tg?.initDataUnsafe?.user?.first_name || "";
+
+// ---------- Состояние ----------
+const emptyLedger = (startDay = 1) => ({
+  startDay, days: 0, guests: 0, served: 0, lost: 0, cups: 0, pastry: 0,
+  revenue: 0, tips: 0, cogs: 0, unexpected: 0, events: 0, eventIncome: 0, upgrades: 0, taxAccrued: 0, team: 0,
+  branchRevenue: 0, branchCogs: 0, style: 0,
+  ratingSum: 0, best: null, worst: null,
+});
+
+const freshState = () => ({
+  screen: "intro",
+  characterId: null,
+  customBonuses: {},
+  difficulty: "normal",
+  name: "",
+  storyStep: 0,
+  setupStep: 0,
+  choices: {},
+  discounts: {},
+  bargained: {},
+  bargainMsg: {},
+  investor: null,
+  // --- работа кофейни ---
+  dayNum: 0,          // сколько дней отработано
+  cash: 0,            // свободные деньги
+  taxOwed: 0,         // начисленный, но не оплаченный налог
+  taxReserve: 0,      // отложено на налог
+  pop: 0,             // постоянный поток гостей в день
+  effects: [],
+  ratings: [],
+  history: [],
+  upgrades: {},       // id -> уровень
+  ledger: emptyLedger(),
+  reports: [],        // месячные отчёты
+  day: null,
+  dayShown: 0,
+  event: null,
+  recentEvents: [],
+  lastEventDay: -99,
+  queue: [],          // что показать после дня: отчёт, налог, событие
+  report: null,
+  taxResult: null,
+  nextWeather: null,
+  toast: "",
+  // --- долги, планы, цели ---
+  loans: [],          // { id, kind, title, icon, monthly, monthsLeft }
+  brotherUses: 0,
+  bankTriedDay: -1,
+  loanMode: "rescue", // rescue — спасение от банкротства, voluntary — из «Финансов»
+  rescueMsg: "",
+  hadDebt: false,
+  dayPlan: "normal",
+  cleanUntil: 0,
+  goalsDone: [],
+  bestCups: 0,
+  plusMonths: 0,
+  cleanTax: 0,
+  won: false,
+  // --- команда, звук, подсказки ---
+  team: [],           // { name, mood }
+  dayOffDay: -1,
+  sound: true,
+  hintsOff: false,
+  savedAt: 0,
+  rival: null,        // конкурент
+  rivalDay: 24,
+  theme: "classic",
+  decor: {},
+  branches: [],       // филиалы: { id, locId, opened, pop, lastGuests, lastProfit }
+  chain: null,        // активная сюжетная цепочка: { id, step, flags, startIdx, nextDay }
+  chainsDone: [],
+  chainDays: {},      // id истории -> день, когда закончилась
+  rentPct: 0,         // насколько выросла аренда
+  lastLogin: "",      // реальная дата последнего входа
+  streak: 0,
+  dailyPending: null, // { streak, reward }
+});
+let state = { ...freshState(), ...(load() || {}) };
+
+function load() { try { return JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (_) { return null; } }
+function save() {
+  state.savedAt = Date.now();
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (_) {}
+  cloudSaveSoon();
+}
+
+// ---------- Перенос сохранения кодом ----------
+// Код = JSON в base64 (с поддержкой кириллицы). Историю режем, чтобы код был короче.
+function exportCode() {
+  const slim = { ...state, day: null, screen: "hub", history: state.history.slice(-40), queue: [], event: null, report: null, taxResult: null };
+  return "AURA02:" + btoa(unescape(encodeURIComponent(JSON.stringify(slim))));
+}
+function importCode(code) {
+  const raw = String(code || "").trim().replace(/^AURA02:/, "");
+  const data = JSON.parse(decodeURIComponent(escape(atob(raw))));
+  if (!data || typeof data !== "object" || !data.choices || !("dayNum" in data)) throw new Error("bad");
+  return { ...freshState(), ...data, screen: data.dayNum >= 0 && data.choices?.location ? "hub" : "intro", savedAt: Date.now() };
+}
+
+// ---------- Облачное сохранение Telegram ----------
+// CloudStorage хранит строки до 4096 символов, поэтому режем сохранение на куски.
+const CLOUD = !TEST_MODE && tg?.CloudStorage && tg.isVersionAtLeast?.("6.9") ? tg.CloudStorage : null;
+const CHUNK = 3900;
+let cloudTimer = null;
+function cloudSaveSoon() {
+  if (!CLOUD) return;
+  clearTimeout(cloudTimer);
+  cloudTimer = setTimeout(cloudSave, 2500);
+}
+function cloudSave() {
+  try {
+    const slim = { ...state, day: state.screen === "day" || state.screen === "results" ? state.day : null, history: state.history.slice(-60) };
+    const text = JSON.stringify(slim);
+    const parts = Math.ceil(text.length / CHUNK);
+    for (let i = 0; i < parts; i++) CLOUD.setItem(`s${i}`, text.slice(i * CHUNK, (i + 1) * CHUNK));
+    CLOUD.setItem("sn", String(parts));
+  } catch (_) {}
+}
+function cloudLoad() {
+  if (!CLOUD) return;
+  CLOUD.getItem("sn", (err, n) => {
+    const parts = +n;
+    if (err || !parts) return;
+    CLOUD.getItems(Array.from({ length: parts }, (_, i) => `s${i}`), (err2, vals) => {
+      if (err2 || !vals) return;
+      try {
+        const remote = JSON.parse(Array.from({ length: parts }, (_, i) => vals[`s${i}`] || "").join(""));
+        if ((remote.savedAt || 0) > (state.savedAt || 0) + 1000) {
+          state = { ...freshState(), ...remote };
+          if (state.screen === "day" && !state.day) state.screen = "hub";
+          try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (_) {}
+          Sound.on = state.sound !== false;
+          render();
+        }
+      } catch (_) {}
+    });
+  });
+}
+function go(patch) { state = { ...state, ...patch }; save(); render(); }
+function resetGame() { try { localStorage.removeItem(SAVE_KEY); } catch (_) {} state = freshState(); render(); }
+
+// ---------- Утилиты ----------
+const fmt = (n) => Math.round(n).toLocaleString("ru-RU").replace(/,/g, " ");
+const money = (n) => fmt(n) + " " + CONFIG.currency;
+const signMoney = (n) => (n >= 0 ? "+" : "−") + money(Math.abs(n));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const rand = (a, b) => a + Math.random() * (b - a);
+const randInt = (a, b) => Math.floor(rand(a, b + 1));
+const roll = (pct) => Math.random() * 100 < pct;
+const pickWeighted = (list, w = (x) => x.weight) => {
+  const total = list.reduce((s, x) => s + w(x), 0);
+  let r = Math.random() * total;
+  for (const x of list) { r -= w(x); if (r <= 0) return x; }
+  return list[list.length - 1];
+};
+const esc = (s) => String(s).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+function plural(n, one, few, many) {
+  const m10 = n % 10, m100 = n % 100;
+  if (m10 === 1 && m100 !== 11) return one;
+  if (m10 >= 2 && m10 <= 4 && (m100 < 10 || m100 >= 20)) return few;
+  return many;
+}
+const daysWord = (n) => `${n} ${plural(n, "день", "дня", "дней")}`;
+
+// ---------- Сложность ----------
+const diff = () => DIFFICULTY[state.difficulty] || DIFFICULTY.normal;
+const startMoney = () => diff().money;
+
+// ---------- Персонаж ----------
+const character = () => state.characterId === "custom"
+  ? { ...CUSTOM.character, bonuses: state.customBonuses || {} }
+  : CHARACTERS.find((c) => c.id === state.characterId);
+const bonus = (key) => character()?.bonuses[key] || 0;
+const customLeft = () => CUSTOM.points - Object.values(state.customBonuses || {}).reduce((a, b) => a + b, 0);
+
+// ---------- Выбор при подготовке ----------
+const allGroups = () => SETUP_STEPS.flatMap((s) => s.groups);
+const findOption = (groupKey, optId) => allGroups().find((g) => g.key === groupKey)?.options.find((o) => o.id === optId);
+const chosen = (groupKey) => findOption(groupKey, state.choices[groupKey]);
+const disc = (opt) => 1 - (state.discounts[opt.id] || 0) / 100;
+const costUp = (opt) => (opt.upfront || 0) * disc(opt);
+const costMonth = (opt) => (opt.monthly || 0) * disc(opt);
+const costCup = (opt) => (opt.perCup || 0) * disc(opt);
+
+// ---------- Улучшения ----------
+const upLevel = (id) => state.upgrades?.[id] || 0;
+const upFx = (key) => UPGRADES.reduce((s, u) => s + (u.fx[key] || 0) * upLevel(u.id), 0);
+const ownerWorks = () => !!chosen("staff")?.fx.ownerWorks;
+const hasHired = () => !ownerWorks() || (chosen("staff")?.fx.baristas || 1) > 1 || upLevel("hire_barista") > 0;
+function upgradeBlocked(u) {
+  if (u.needs === "owner" && !ownerWorks()) return "Ты не стоишь за стойкой";
+  if (u.needs === "staff" && !hasHired()) return "Сначала найми бариста";
+  return "";
+}
+
+// ---------- Ежедневный бонус (реальные дни) ----------
+const localDate = (d) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+const PLAYING = ["hub", "day", "results", "report", "taxpaid", "event", "upgrades", "finance", "price", "reports", "team", "style", "network", "rescue", "victory", "settings"];
+function checkDaily() {
+  if (!PLAYING.includes(state.screen)) return;
+  const now = new Date();
+  const today = localDate(now);
+  if (state.lastLogin === today) return;
+  const y = new Date(now); y.setDate(now.getDate() - 1);
+  const streak = state.lastLogin === localDate(y) ? (state.streak || 0) + 1 : 1;
+  const reward = DAILY.rewards[(streak - 1) % DAILY.rewards.length];
+  state.lastLogin = today; state.streak = streak; state.dailyPending = { streak, reward };
+  save();
+}
+
+// ---------- Календарь и сезоны ----------
+const MONTHS_GEN = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
+const dateOf = (d) => new Date(START_DATE[0], START_DATE[1], START_DATE[2] + d - 1);
+const dateText = (d) => { const x = dateOf(d); return `${x.getDate()} ${MONTHS_GEN[x.getMonth()]}`; };
+function seasonOf(d) {
+  const m = dateOf(d).getMonth();
+  return m === 11 || m <= 1 ? SEASONS.winter : m <= 4 ? SEASONS.spring : m <= 7 ? SEASONS.summer : SEASONS.autumn;
+}
+const terraceOpen = (d) => TERRACE_MONTHS.includes(dateOf(d).getMonth());
+
+// ---------- Команда ----------
+function hiredCount() {
+  const staff = chosen("staff")?.fx || {};
+  return Math.max(0, (staff.baristas || 1) + upFx("baristas") - (staff.ownerWorks ? 1 : 0));
+}
+function syncTeam() {
+  const need = hiredCount();
+  const team = [...(state.team || [])];
+  const used = new Set(team.map((m) => m.name));
+  while (team.length < need) {
+    const free = STAFF_NAMES.filter((n) => !used.has(n));
+    const name = free[randInt(0, free.length - 1)] || `Бариста ${team.length + 1}`;
+    used.add(name);
+    team.push({ name, mood: TEAM.startMood });
+  }
+  team.length = need;
+  state.team = team;
+  return team;
+}
+const teamMood = () => (state.team || []).length ? state.team.reduce((s, m) => s + m.mood, 0) / state.team.length : 0;
+const moodFace = (m) => m >= 75 ? "😄" : m >= 55 ? "🙂" : m >= 35 ? "😐" : m >= 20 ? "😩" : "🤬";
+
+// ---------- Дни недели ----------
+const weekdayIdx = (d) => (d - 1) % 7;
+const isWeekend = (d) => weekdayIdx(d) >= 5;
+
+// ---------- Долги ----------
+const debtTotal = () => (state.loans || []).reduce((s, l) => s + l.monthly * l.monthsLeft, 0);
+const loanMonthly = () => (state.loans || []).reduce((s, l) => s + l.monthly, 0);
+const hasLoan = (kind) => (state.loans || []).some((l) => l.kind === kind);
+function bankChance() {
+  const r = avgRating() || 3;
+  return clamp(Math.round(30 + bonus("reputation") + (r - 3) * 20 + (state.plusMonths || 0) * 8 + bonus("investor") / 2 - (state.loans || []).length * 15), 5, 90);
+}
+function loanChance(L) {
+  if (L.id === "brother") return L.chances[state.brotherUses] ?? 0;
+  if (L.id === "bank") return bankChance();
+  return 100;
+}
+function loanBlocked(L) {
+  if (L.id === "brother" && state.brotherUses >= L.chances.length) return "Брат больше не берёт трубку";
+  if (L.id === "brother" && hasLoan("brother")) return "Сначала верни брату прошлый долг";
+  if (L.id === "bank" && hasLoan("bank")) return "Уже есть кредит в банке";
+  if (L.id === "bank" && state.bankTriedDay === state.dayNum) return "Банк уже отказал сегодня";
+  if (L.id === "micro" && hasLoan("micro")) return "Уже есть микрозайм";
+  return "";
+}
+function loanAmounts(L, need) {
+  const round = (v) => Math.ceil(v / 100_000) * 100_000;
+  const list = need > 0 ? [round(need + 50_000), round(need + 1_000_000)] : [500_000, 1_000_000, 2_000_000, 5_000_000];
+  return [...new Set(list.map((v) => Math.min(v, L.max)))].filter((v) => v > 0);
+}
+
+// ---------- Цели ----------
+function goalStats() {
+  return {
+    dayNum: state.dayNum, bestCups: state.bestCups || 0, rating: avgRating(), plusMonths: state.plusMonths || 0,
+    upgrades: Object.values(state.upgrades || {}).reduce((a, b) => a + b, 0) + Object.values(state.decor || {}).filter(Boolean).length,
+    hadDebt: state.hadDebt, debt: debtTotal(), cleanTax: state.cleanTax || 0, cash: state.cash,
+    branches: (state.branches || []).length, won: state.won,
+  };
+}
+function checkGoals() {
+  const g = goalStats();
+  const done = new Set(state.goalsDone || []);
+  const msgs = [];
+  let won = false;
+  for (const goal of GOALS) {
+    if (done.has(goal.id) || (goal.hidden && goal.hidden(g)) || !goal.check(g)) continue;
+    done.add(goal.id);
+    if (goal.reward) state.cash += goal.reward;
+    msgs.push(`🏆 Цель выполнена: ${goal.icon} ${goal.name}${goal.reward ? ` · награда ${money(goal.reward)}` : ""}`);
+    if (goal.final && !state.won) won = true;
+  }
+  state.goalsDone = [...done];
+  if (msgs.length) notify("success");
+  return { msgs, won };
+}
+
+// ---------- Эффекты ----------
+const effectSum = (kind) => state.effects.filter((e) => e.kind === kind).reduce((s, e) => s + e.value, 0);
+const avgRating = (list = state.ratings) => list.length ? list.reduce((a, b) => a + b, 0) / list.length : 0;
+const stars = (r) => "★".repeat(Math.round(r)) + "☆".repeat(5 - Math.round(r));
+
+// ---------- Экономика ----------
+// Ежемесячные платежи с разбивкой
+function monthlyBills() {
+  const econ = 1 - bonus("economy") / 100;
+  const loc = chosen("location"), staff = chosen("staff");
+  let rent = loc ? costMonth(loc) * (1 + (state.rentPct || 0) / 100) : 0;
+  let salaries = staff ? costMonth(staff) : 0;
+  for (const u of UPGRADES) {
+    const m = (u.monthly || 0) * upLevel(u.id);
+    if (u.id === "terrace") rent += m; else salaries += m;
+  }
+  rent *= econ; salaries *= econ;
+  const utilities = CONFIG.utilities * econ;
+  const loans = loanMonthly();
+  const decorMonthly = DECOR.reduce((s, d) => s + (state.decor?.[d.id] ? d.monthly || 0 : 0), 0);
+  const branches = branchBills();
+  const other = utilities + decorMonthly;
+  return { rent, salaries, utilities: other, loans, branches, total: rent + salaries + other + loans + branches };
+}
+
+// Бюджет на этапе подготовки
+function budget() {
+  const invest = state.investor?.success ? INVESTOR_OFFER.amount : 0;
+  const total = startMoney() + invest;
+  let spent = 0;
+  for (const g of allGroups()) { const o = chosen(g.key); if (o) spent += costUp(o); }
+  return { total, spent, left: total - spent, monthly: monthlyBills().total, invest };
+}
+
+function shopStats() {
+  const fx = (k) => allGroups().reduce((sum, g) => sum + (chosen(g.key)?.fx[k] || 0), 0);
+  const staff = chosen("staff")?.fx || {};
+  const moodQ = (state.team || []).length ? (teamMood() - 60) * TEAM.qualityPerMood : 0;
+  const qualityRaw = 50 + fx("quality") + upFx("quality") + effectSum("quality") + moodQ + (staff.staffSkill || 0)
+    + (staff.ownerWorks ? bonus("skill") * 0.6 + upFx("ownerQuality") : 0)
+    + (hasHired() ? upFx("staffQuality") : 0);
+  const quality = clamp(Math.round(qualityRaw), 0, 100);
+  const baristas = (staff.baristas || 1) + upFx("baristas");
+  const machineCap = (chosen("machine")?.fx.capacity || 0) + upFx("machineCap");
+  const capacity = Math.round(Math.min(machineCap, baristas * BARISTA_CAPACITY) * (1 + upFx("capacityPct") / 100));
+  const m = menuStats();
+  const price = m.price, expected = m.expected;
+  const cupCost = m.cupCost;
+  const basePastry = chosen("pastry")?.fx || {};
+  const pastryRate = (basePastry.pastryRate || 0) + upFx("pastryRate");
+  return {
+    quality, capacity, baristas, machineCap, price, expected, cupCost,
+    priceGap: m.gap, menuFactor: m.factor, mix: m.mix,
+    traffic: chosen("location")?.fx.traffic || 0,
+    maxDaily: chosen("location")?.fx.maxDaily || 150,
+    attract: fx("atmosphere") + upFx("atmosphere") + styleAtmosphere() - (upLevel("terrace") && !terraceOpen(state.dayNum + 1) ? 10 : 0) + bonus("charisma"),
+    trafficPct: upFx("trafficPct"),
+    promo: fx("promo"),
+    breakdown: chosen("machine")?.fx.breakdown || 0,
+    pastry: { rate: pastryRate, cost: basePastry.pastryCost || 380, price: basePastry.pastryPrice || 800 },
+    solo: baristas === 1,
+  };
+}
+
+// ---------- Стиль ----------
+const themeOf = () => THEMES.find((t) => t.id === (state.theme || "classic")) || THEMES[0];
+const styleAtmosphere = () => (themeOf().atmosphere || 0) + DECOR.reduce((s, d) => s + (state.decor?.[d.id] ? d.atmosphere : 0), 0);
+
+// ---------- Филиалы ----------
+const locOption = (id) => allGroups().find((g) => g.key === "location").options.find((o) => o.id === id);
+function branchBills() {
+  return (state.branches || []).reduce((s, b) => s + locOption(b.locId).monthly + BRANCH.staffMonthly, 0);
+}
+function branchDay(b, s, d) {
+  const loc = locOption(b.locId);
+  const qf = clamp(s.quality / 75, 0.6, 1.15) * clamp((avgRating() || 3.5) / 4, 0.7, 1.15);
+  const target = loc.fx.maxDaily * BRANCH.share * qf;
+  const pop = Math.min(target, b.pop + target / BRANCH.rampDays * 1.5);
+  const wk = isWeekend(d) ? 1 + (loc.fx.weekend || 0) / 100 : 1;
+  const guests = Math.round(pop * wk * (1 + seasonOf(d).traffic / 100) * rand(0.85, 1.15));
+  const mainTol = chosen("location")?.fx.tolerance || 1;
+  const check = s.price * Math.sqrt(loc.fx.tolerance / mainTol) * (1 + s.pastry.rate * 0.5);
+  const revenue = guests * check;
+  const cogs = revenue * clamp(s.cupCost / Math.max(1, s.price), 0.3, 0.7);
+  return { ...b, pop, lastGuests: guests, lastRevenue: revenue, lastCogs: cogs, lastProfit: revenue - cogs };
+}
+
+// ---------- Меню ----------
+const seasonKey = (d) => Object.keys(SEASONS).find((k) => SEASONS[k] === seasonOf(d));
+function defaultMenu() {
+  const mult = PRICE_LEVELS[state.choices.price] || 1;
+  return Object.fromEntries(MENU_ITEMS.map((it) => [it.id, { on: MENU_START_ON.includes(it.id), price: Math.round(it.base * mult / 50) * 50 }]));
+}
+const menuOf = () => state.menu || defaultMenu();
+
+// Себестоимость одного напитка
+function itemCost(it) {
+  const econ = (1 - bonus("economy") / 100) * (1 + upFx("cupCostPct") / 100) * diff().costs;
+  const bean = costCup(chosen("beans") || {}), milk = costCup(chosen("milk") || {}), cups = costCup(chosen("cups") || {});
+  return (bean * it.bean + milk * it.milk + cups + CONFIG.consumables + it.extra) * econ;
+}
+const itemExpected = (it) => it.base * (chosen("location")?.fx.tolerance || 1);
+// Насколько цена напитка отпугивает: 1 — нормально, меньше — дорого
+const priceFactor = (price, exp) => clamp(1 - 1.2 * (price / exp - 1), 0.15, 1.4);
+
+function menuStats(d = state.dayNum + 1) {
+  const menu = menuOf();
+  const sk = seasonKey(d);
+  let wAll = 0, wOn = 0, sumShare = 0, sumP = 0, sumC = 0, gapW = 0;
+  const mix = [];
+  for (const it of MENU_ITEMS) {
+    const w = it.pop * (it.season?.[sk] ?? 1);
+    wAll += w;
+    const m = menu[it.id];
+    if (!m?.on) continue;
+    wOn += w;
+    const exp = itemExpected(it);
+    const share = w * priceFactor(m.price, exp);
+    sumShare += share; sumP += share * m.price; sumC += share * itemCost(it);
+    gapW += w * (m.price / exp - 1);
+    mix.push({ id: it.id, share });
+  }
+  if (!sumShare) return { price: 0, cupCost: 0, expected: 1, gap: 2, factor: 0.1, mix: [] };
+  const gap = gapW / wOn;
+  const price = sumP / sumShare;
+  mix.forEach((x) => (x.share /= sumShare));
+  return {
+    price, cupCost: sumC / sumShare, gap, expected: price / (1 + gap),
+    factor: 0.65 + 0.35 * Math.min(1, wOn / wAll / 0.8), // мало напитков — часть гостей уходит
+    mix,
+  };
+}
+
+// ---------- Конкурент ----------
+const rivalActive = () => state.rival && !state.rival.closed;
+function rivalNow(d = state.dayNum + 1) {
+  const r = state.rival;
+  const st = r.strategy && (r.strategy.days === 0 || d <= r.stratUntil) ? r.strategy : null;
+  return { gap: r.price - 1 + (st && st.days ? st.price : 0), quality: r.quality, pull: st?.pull || 0, rating: 2.5 + r.quality / 40, st };
+}
+// На сколько % конкурент забирает гостей
+function rivalPct(s = shopStats(), d = state.dayNum + 1) {
+  if (!rivalActive()) return 0;
+  const rv = rivalNow(d);
+  let pct = clamp(8 + rv.pull + (s.priceGap - rv.gap) * 25 + (rv.quality - s.quality) / 3, 0, 35);
+  if (d <= (state.rival.counterUntil || 0)) pct *= 0.4;
+  return Math.round(pct);
+}
+
+const bargainChance = () => clamp(Math.round(25 + bonus("negotiation") + bonus("luck") / 2), 5, 90);
+const investorChance = () => clamp(Math.round(10 + bonus("investor") + bonus("reputation") / 2 + bonus("luck") / 4), 3, 85);
+const rollChance = (r) => clamp(Math.round(r.base + bonus(r.stat) + bonus("luck") / 4), 5, 95);
+const daysToMonthEnd = () => CONFIG.monthDays - (state.dayNum % CONFIG.monthDays);
+const daysToTax = () => CONFIG.taxPeriod - (state.dayNum % CONFIG.taxPeriod);
+
