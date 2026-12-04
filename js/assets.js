@@ -8,28 +8,46 @@
 // ============================================================
 
 const Assets = (() => {
-  const EXTS = ["png", "webp"];
+  // Один формат — PNG. Грузим по требованию (когда слот реально рисуется). «Файла нет» помним в localStorage
+  // под ключом с ASSET_VER — повторный запуск не стучится за отсутствующими файлами. Положил картинки → увеличь ASSET_VER.
   const cache = {};
   const listeners = [];
-  const urlOf = (key, i) => `assets/${ASSETS[key].path}.${EXTS[i]}?v=${ASSET_VER}`;
+  const FORCE = typeof TEST_MODE !== "undefined" && TEST_MODE && /[?&]assets\b/.test(location.search); // ?test&assets — проверяем всё заново
+  const MISS_KEY = "aura02_asset_miss_v" + ASSET_VER;
+  let miss = {};
+  try {
+    miss = FORCE ? {} : JSON.parse(localStorage.getItem(MISS_KEY)) || {};
+    for (let i = localStorage.length - 1; i >= 0; i--) { // чистим кэши старых версий
+      const k = localStorage.key(i);
+      if (k && k.startsWith("aura02_asset_miss_v") && k !== MISS_KEY) localStorage.removeItem(k);
+    }
+  } catch (_) { miss = {}; }
+  let saveT = 0;
+  const saveMiss = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(MISS_KEY, JSON.stringify(miss)); } catch (_) {} }, 300); };
+  const urlOf = (key) => `assets/${ASSETS[key].path}.png?v=${ASSET_VER}`;
   const fire = () => { listeners.forEach((f) => f()); };
+  const fail = (e, key) => { e.st = "fail"; if (!FORCE) { miss[key] = 1; saveMiss(); } fire(); };
+  // бариста и гости нумеруются подряд (barista_1, _2…): нет предыдущего номера — следующие даже не запрашиваем
+  const SEQ = /^(barista|guest)_(\d+)$/;
 
   function load(key) {
     let e = cache[key];
     if (e) return e;
     e = cache[key] = { st: "load", img: null, url: "" };
     if (!ASSETS[key]) { e.st = "fail"; return e; }
-    let i = 0;
-    const next = () => {
-      if (i >= EXTS.length) { e.st = "fail"; fire(); return; }
+    if (miss[key]) { e.st = "fail"; return e; }
+    const go = () => {
       const im = new Image();
-      im.onload = () => {
-        if (im.naturalWidth > 0) { e.st = "ok"; e.img = im; e.url = im.src; fire(); } else { i++; next(); }
-      };
-      im.onerror = () => { i++; next(); };
-      im.src = urlOf(key, i);
+      im.onload = () => { if (im.naturalWidth > 0) { e.st = "ok"; e.img = im; e.url = im.src; fire(); } else fail(e, key); };
+      im.onerror = () => fail(e, key);
+      im.src = urlOf(key);
     };
-    next();
+    const m = !FORCE && SEQ.exec(key);
+    if (m && +m[2] > 1) {
+      const prevKey = m[1] + "_" + (m[2] - 1), prev = load(prevKey);
+      const wait = () => { if (prev.st === "ok") go(); else if (prev.st === "fail") { e.st = "fail"; fire(); } else setTimeout(wait, 40); };
+      wait();
+    } else go();
     return e;
   }
   return {
@@ -39,7 +57,7 @@ const Assets = (() => {
     state: (key) => load(key).st,
     has: (key) => load(key).st === "ok",
     onChange: (f) => listeners.push(f),
-    reset: () => { for (const k in cache) delete cache[k]; },
+    reset: () => { for (const k in cache) delete cache[k]; miss = {}; try { localStorage.removeItem(MISS_KEY); } catch (_) {} },
   };
 })();
 
