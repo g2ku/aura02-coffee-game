@@ -2,7 +2,7 @@
 // ============================================================
 //  Aura02 Coffee — бот-прогон баланса (этап 8)
 //  Грузит настоящую игру (data.js + js/*.js) в Node без браузера, «играет» за типичного игрока и печатает таблицу.
-//  Запуск:  node tools/balance-bot.js [--days 200] [--seeds 5] [--diff easy,normal,hard] [--char barista|all|id,id] [--smart [--acc 0.55 --tap 1500]] [--csv файл] [--districts]
+//  Запуск:  node tools/balance-bot.js [--days 200] [--seeds 5] [--diff easy,normal,hard] [--char barista|all|id,id] [--smart [--acc 0.55 --tap 1500]] [--csv файл] [--districts] [--report]
 //  Воспроизводимо: случайность — по seed (1..N), одинаковые параметры дают одинаковый результат.
 //  Бот: набор «Рекомендуемый» (RECOMMENDED), час пик пропускает, тапы не делает, на событиях берёт самый выгодный выбор,
 //  тратит деньги по очереди улучшений при запасе кассы, открывает точки как только позволяют уровень и деньги.
@@ -101,6 +101,16 @@ for (const diff of DIFFS) {
     lines.push(`${String(cp).padStart(4)} | ${M(median(at.map((x) => x.cash)))} | ${median(at.map((x) => x.lvl))} | ${median(at.map((x) => x.pts))}`);
   }
   console.log(lines.join("\n") + "\n");
+}
+if (opt("report", false)) {
+  // Отчёт журнала (js/log.js) бота после всех дней: такой же текст получит владелец от плейтестера. Время — виртуальное: день бота ≈ 2 минуты.
+  for (const diff of DIFFS) {
+    const g = results[diff][0];
+    console.log(`## Отчёт журнала, ${diff}, прогон 1\n`);
+    console.log(g.run("logReport()"));
+    const size = g.run("JSON.stringify(state.log).length"), n = g.run("state.log.length"), an = g.run("JSON.stringify(state.an).length");
+    console.log(`\n(журнал: ${n} записей, ${(size / 1024).toFixed(1)} КБ; итоги an: ${(an / 1024).toFixed(1)} КБ)\n`);
+  }
 }
 const csvPath = opt("csv", null);
 if (csvPath && csvPath !== true) {

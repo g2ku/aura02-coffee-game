@@ -28,7 +28,8 @@ function preparePeak() {
   const d = state.day;
   if (!d || !state.xpVer) return;
   if (d.peak && d.peak.stage === "play" && !Peak.run) { // перезагрузили страницу посреди пика
-    d.peaksDone = { ...(d.peaksDone || {}), [d.peak.hour]: "skip" };
+    logPeak(false, OPEN_HOUR + d.peak.hour);
+  d.peaksDone = { ...(d.peaksDone || {}), [d.peak.hour]: "skip" };
     d.peak = null;
   }
   if (d.peak || decisionWaiting(d)) return;
@@ -266,6 +267,7 @@ function peakFinish() {
   const history = [...state.history];
   history[history.length - 1] = { ...history[history.length - 1], profit: d.profit, rating: d.rating };
   const res = { hour: OPEN_HOUR + r.hour, correct: r.correct, total, best: r.best, tips: r.tips, revBonus, rating, xp, q, reg: r.regRes ? { id: r.regRes.id, ok: r.regRes.ok, fr: r.regRes.fr, maxed: !!r.regRes.maxed } : null };
+  logPeak(true, OPEN_HOUR + r.hour, Math.round(q * 100), r.best);
   d.peaks = [...(d.peaks || []), res];
   d.peaksDone = { ...(d.peaksDone || {}), [r.hour]: "done" };
   d.peak = { hour: r.hour, stage: "result", res };

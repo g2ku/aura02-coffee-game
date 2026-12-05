@@ -28,7 +28,7 @@ for (const f of files) {
   try {
     // как при запуске игры: core.js делает state = {...freshState(), ...load()}, потом boot()
     run(`localStorage.setItem(SAVE_KEY, ${JSON.stringify(text)}); state = { ...freshState(), ...load() };
-         migrateXp(); migrateNet(); migrateQuests(); migrateFr(); netCheck(); checkDaily(); questSync();`, "boot");
+         migrateXp(); migrateNet(); migrateQuests(); migrateFr(); logMigrate(); netCheck(); checkDaily(); questSync();`, "boot");
     // экраны, доступные с главного меню: шаблоны не должны падать
     const keys = run("Object.keys(screens)");
     const skip = new Set(["intro", "story", "name", "choose", "setup", "summary", "day", "results", "report", "taxpaid", "event", "rescue", "bankrupt", "victory", "loan", "loans"]);
@@ -53,6 +53,17 @@ for (const f of files) {
       minCash = Math.min(minCash, cash);
       if (!alive) { if (f.includes("weak")) { notes.push(`банкротство на дне ${run("state.dayNum")}`); try { run("screens.bankrupt().length", "bankrupt-screen"); } catch (e) { problems.push("экран банкротства: " + e.message); } } else problems.push(`банкротство на дне ${run("state.dayNum")} (спасений ${bot.rescues})`); break; }
     }
+    // журнал (этап 10): старое сохранение без state.log получает пустой журнал и отметки «до журнала»; отчёт строится, размер в норме
+    if (run("typeof logReport") === "function") {
+      try {
+        const rep = run("logReport()"), L = run("({ n: state.log.length, kb: JSON.stringify(state.log).length / 1024, an: JSON.stringify(state.an).length, ok: state.log.every((r) => Array.isArray(r) && typeof r[0] === 'string' && r.every((x) => x === null || typeof x !== 'number' || Number.isFinite(x))) })");
+        if (!L.ok) problems.push("в журнале есть NaN/мусор");
+        if (L.n > 500) problems.push(`журнал длиннее 500 (${L.n})`);
+        if (/NaN|undefined|\[object/.test(rep)) problems.push("в отчёте журнала NaN/undefined");
+        if (run("Array.isArray(state.log) && state.an && typeof state.an === 'object'") !== true) problems.push("нет state.log/state.an");
+        notes.push(`журнал ${L.n} зап., ${L.kb.toFixed(1)} КБ`);
+      } catch (e) { problems.push("журнал: " + e.message); }
+    } else problems.push("нет js/log.js");
     const end = run(`({ cash: Math.round(state.cash), day: state.dayNum, lvl: curLevel(), pts: pointCount(), loans: (state.loans || []).length, net: Math.round(netMonthRevenue()), rating: +(state.ratings[state.ratings.length - 1] || 0) })`);
     // «Бесконечный минус»: к концу долгого прогона касса не должна быть ниже минимума и должна расти / быть положительной
     const weak = f.includes("weak"); // «слабый» игрок: банкротство допустимо, важно только чтобы игра не ломалась и экран банкротства рисовался

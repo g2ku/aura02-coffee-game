@@ -126,6 +126,9 @@ const freshState = () => ({
   fr: { stars: 0, total: 0, perks: {}, city: "almaty", unlocked: ["almaty"], sold: {}, circles: 0, carry: 0, rec: {}, hist: [] },
   frTab: "money", frSel: "", frAsk: false, frFrom: "", // экран перков / выбор города / подтверждение продажи
   sixAt: 0,           // день, когда в этом круге стало 6 точек
+  log: [],            // журнал событий (js/log.js): кольцевой буфер
+  an: {},             // итоги журнала: воронка, время по экранам
+  dev: false,         // открыт режим разработчика (7 тапов по версии)
 });
 let state = { ...freshState(), ...(load() || {}) };
 
@@ -139,7 +142,7 @@ function save() {
 // ---------- Перенос сохранения кодом ----------
 // Код = JSON в base64 (с поддержкой кириллицы). Историю режем, чтобы код был короче.
 function exportCode() {
-  const slim = { ...state, day: null, screen: "hub", history: state.history.slice(-40), queue: [], event: null, report: null, taxResult: null };
+  const slim = { ...state, day: null, screen: "hub", history: state.history.slice(-40), log: (state.log || []).slice(-30), queue: [], event: null, report: null, taxResult: null };
   return "AURA02:" + btoa(unescape(encodeURIComponent(JSON.stringify(slim))));
 }
 function importCode(code) {
@@ -161,7 +164,7 @@ function cloudSaveSoon() {
 }
 function cloudSave() {
   try {
-    const slim = { ...state, day: state.screen === "day" || state.screen === "results" ? state.day : null, history: state.history.slice(-60) };
+    const slim = { ...state, day: state.screen === "day" || state.screen === "results" ? state.day : null, history: state.history.slice(-60), log: (state.log || []).slice(-100) };
     const text = JSON.stringify(slim);
     const parts = Math.ceil(text.length / CHUNK);
     for (let i = 0; i < parts; i++) CLOUD.setItem(`s${i}`, text.slice(i * CHUNK, (i + 1) * CHUNK));
@@ -179,7 +182,7 @@ function cloudLoad() {
         const remote = JSON.parse(Array.from({ length: parts }, (_, i) => vals[`s${i}`] || "").join(""));
         if ((remote.savedAt || 0) > (state.savedAt || 0) + 1000) {
           state = { ...freshState(), ...remote };
-          migrateXp(); migrateNet(); migrateQuests(); migrateFr();
+          migrateXp(); migrateNet(); migrateQuests(); migrateFr(); logMigrate();
           if (state.screen === "day" && !state.day) state.screen = "hub";
           try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (_) {}
           Sound.on = state.sound !== false;
@@ -248,7 +251,7 @@ function upgradeBlocked(u) {
 
 // ---------- Ежедневный бонус (реальные дни) ----------
 const localDate = (d) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
-const PLAYING = ["hub", "day", "results", "report", "taxpaid", "event", "upgrades", "finance", "price", "reports", "team", "style", "network", "rescue", "victory", "settings", "levels", "album", "branch", "quests", "beans", "franchise", "frperks", "frsell", "frrecords", "frcities"];
+const PLAYING = ["hub", "day", "results", "report", "taxpaid", "event", "upgrades", "finance", "price", "reports", "team", "style", "network", "rescue", "victory", "settings", "levels", "album", "branch", "quests", "beans", "franchise", "frperks", "frsell", "frrecords", "frcities", "dev"];
 function checkDaily() {
   if (!PLAYING.includes(state.screen)) return;
   const now = qNow(); // в тестовом режиме дату можно подменить: ?test&date=2026-12-20

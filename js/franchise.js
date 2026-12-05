@@ -98,7 +98,7 @@ const frDestinations = () => CITIES.filter((c) => frUnlocked().includes(c.id) ||
 const frDefaultDest = () => { const n = frNextCity(); return n && !frUnlocked().includes(n.id) ? n.id : curCity().id; };
 
 // Новый круг: сбрасываем состояние игры, сохраняем то, что копится между кругами. Продажа сети — через franchiseSell
-const KEEP_KEYS = ["characterId", "customBonuses", "difficulty", "name", "sound", "hintsOff", "regs", "albumClaimed", "frame", "beans", "beansTotal", "cosm", "quests", "qVer", "lastLogin", "streak", "dailyPending", "regGuaranteed", "savedAt"];
+const KEEP_KEYS = ["characterId", "customBonuses", "difficulty", "name", "sound", "hintsOff", "regs", "albumClaimed", "frame", "beans", "beansTotal", "cosm", "quests", "qVer", "lastLogin", "streak", "dailyPending", "regGuaranteed", "savedAt", "log", "an", "dev"];
 function newCircle(fr) {
   const keep = {};
   for (const k of KEEP_KEYS) if (state[k] !== undefined) keep[k] = state[k];
@@ -123,6 +123,7 @@ function franchiseSell(destId) {
     last: { stars: calc.stars, from: cur, to: dest, carry: calc.carry, opened: next && !frUnlocked().includes(next.id) ? next.id : "" },
   };
   Sound.levelUp?.(); notify("success");
+  logPrestige(dest, calc.stars);
   newCircle(nf);
 }
 

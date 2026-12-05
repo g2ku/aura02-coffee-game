@@ -60,6 +60,7 @@ function levelProgress() {
 
 function levelUpOne() {
   state.level = curLevel() + 1;
+  logLevel(state.level);
   const L = LEVELS[state.level - 1];
   if (L.cash) {
     state.cash += L.cash;
@@ -106,6 +107,7 @@ function finishDayXp() {
   if (!d || d.xpDone || !state.xpVer) return;
   catchUpDayXp();
   d.xpDone = true;
+  logDay(d);
   frNoteDay(d);
   const rb = (XP.rating.find(([min]) => d.rating >= min) || [0, 0])[1];
   const rec = isRecordDay(d) ? XP.record : 0;

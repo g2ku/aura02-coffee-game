@@ -932,7 +932,9 @@ const screens = {
           <div class="kv"><span>💡 Подсказки для новичка</span><button class="switch ${state.hintsOff ? "" : "on"}" data-action="toggle-hints" aria-label="Подсказки"><i></i></button></div>
           <div class="kv"><span>Сложность</span><b>${d.icon} ${d.name}</b></div>
           <div class="kv"><span>Сохранение</span><b class="muted">${CLOUD ? "в телефоне и облаке Telegram" : "в этом браузере"}</b></div>
+          <div class="kv ver-row" data-action="ver-tap"><span>Версия</span><b class="muted">v${GAME_VERSION}</b></div>
         </div>
+        ${devOn() ? `<div class="panel"><h3>🛠️ Для разработчика</h3><p class="muted">Воронка, время на экранах и отчёт, который можно отправить владельцу игры.</p><button class="btn small ghost" data-action="open-dev">Открыть отчёт</button></div>` : ""}
 
         <div class="panel">
           <h3>📦 Перенести прогресс</h3>

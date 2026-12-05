@@ -464,6 +464,7 @@ function takeLoan(id, amount) {
     return keepScroll(patch);
   }
   notify("success");
+  logEv("n", L.id, kilo(amount));
   const total = amount * (1 + L.rate * L.months / 12);
   const loan = { id: `${L.id}-${state.dayNum}`, kind: L.id, title: L.name, icon: L.icon, monthly: total / L.months, monthsLeft: L.months, principal: amount };
   msg = L.id === "brother" ? `📞 ${L.yes[state.brotherUses] || L.yes[0]}` : `${L.icon} Одобрено!`;

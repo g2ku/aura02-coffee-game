@@ -196,6 +196,7 @@ function openPoint() {
   state.cash -= cost;
   state.ledger = { ...state.ledger, upgrades: state.ledger.upgrades + cost };
   state.netSel = ""; state.openSel = null;
+  logBranch(b.locId);
   const bonuses = NET_BONUSES.filter((n) => before < n.n && pointCount() >= n.n);
   state.toast = `🏙️ Открыли Aura02 — ${distById(sel.d).name}! Управляющий ${mgr.n}, «${SPECS.find((x) => x.id === sel.spec).name}». Работает с завтрашнего дня.` + bonuses.map((n) => `<br/>${n.icon} Бонус сети: «${n.name}» — ${n.desc}`).join("");
   addXp(BRANCH.xpOpen, { nosave: true });

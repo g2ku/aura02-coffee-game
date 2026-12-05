@@ -611,3 +611,10 @@ details[open].panel summary::after { content: " ▴"; }
 .peak-btn { min-height: 56px; justify-content: center; }
 .xp-top b { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.25; }
 .xp-top { align-items: flex-start; }
+
+/* Этап 10: версия (7 тапов) и экран «Для разработчика» */
+.ver-row { min-height: 44px; align-items: center; cursor: default; user-select: none; -webkit-user-select: none; }
+.dev-log { font-size: 12px; line-height: 1.45; margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.dev-log li { color: var(--muted, #b9a999); overflow-wrap: anywhere; }
+.dev-funnel .kv b.no { color: var(--muted, #b9a999); font-weight: 600; }
+textarea.code.dev-rep { min-height: 220px; font-size: 12px; }

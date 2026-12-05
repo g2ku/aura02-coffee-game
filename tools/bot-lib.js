@@ -4,7 +4,7 @@ const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
 const ROOT = path.join(__dirname, "..");
-const FILES = ["data.js", "js/core.js", "js/level.js", "js/peak.js", "js/guests.js", "js/network.js", "js/quests.js", "js/sim.js", "js/ui.js", "js/netui.js", "js/questui.js", "js/franchise.js"];
+const FILES = ["data.js", "js/core.js", "js/log.js", "js/level.js", "js/peak.js", "js/guests.js", "js/network.js", "js/quests.js", "js/sim.js", "js/ui.js", "js/netui.js", "js/questui.js", "js/franchise.js", "js/dev.js"];
 
 function mulberry(a) { return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
@@ -25,6 +25,9 @@ function makeGame(seed, difficulty, o = {}) {
     Image: function () {}, btoa: (s) => Buffer.from(s, "binary").toString("base64"), atob: (s) => Buffer.from(s, "base64").toString("binary"),
     escape, unescape, Audio: function () {},
   };
+  // Виртуальные часы ТОЛЬКО для журнала (js/log.js): бот играет день за миллисекунды, а минуты игры нужны осмысленные. Игровые даты не трогаем.
+  // Бот двигает ctx.__logClock (день ≈ 2 минуты, сыгранный час пик ≈ +30 с, между сессиями — «ночь»).
+  ctx.__logClock = o.clock || Date.now();
   ctx.window = ctx; ctx.self = ctx; ctx.window.scrollTo = noop; ctx.window.scrollY = 0;
   const R = mulberry(seed * 7919 + 13);
   ctx.Math.random = R;
@@ -34,7 +37,7 @@ function makeGame(seed, difficulty, o = {}) {
   run(`
     const Sound = new Proxy({}, { get: () => () => {} });
     const scene = new Proxy({}, { get: () => () => {} });
-    let render = () => {};
+    let render = () => { globalThis.__logClock += state.screen === "day" ? 1100 : 3000; if (typeof logScreen === "function") logScreen(); };  // журнал экранов (js/log.js): каждый показ экрана ≈ 3 с
     const aimg = (key, fallback = "") => fallback;           // js/assets.js в Node не грузим (там DOM и localStorage)
     const drinkIco = (it) => it.icon;
     const regIco = (r) => r.icon;
@@ -136,6 +139,7 @@ const TAPMS = globalThis.__tap || 1500;
   }
   out.paybackOf = paybackOf;
   out.opened = [];
+  out.nDays = 0;
   out.rows = [];
   out.rescues = 0;
 
@@ -173,6 +177,7 @@ const TAPMS = globalThis.__tap || 1500;
         }
       }
       const res = state.day.peak?.res;
+      globalThis.__logClock += 30000;
       if (res) out.peakQ.push(res.q);
       peakContinue();
     }
@@ -181,6 +186,12 @@ const TAPMS = globalThis.__tap || 1500;
   out.smart = false; out.acc = 0.7;
   out.playDay = function () {
     if (state.screen === "hub" || state.screen === "victory") { if (state.screen === "victory") state.screen = "hub"; }
+    // журнал (js/log.js): сессия начинается с первого дня, дальше «вечерние» сессии по ~7 дней с перерывом 10 часов
+    if (typeof logSessionStart === "function") {
+      if (!out.logOn) { out.logOn = 1; logMigrate(); logSessionStart(); }
+      else if (++out.nDays % 7 === 0) { logSessionEnd(); globalThis.__logClock += 36000000; logSessionStart(); }
+    }
+    globalThis.__logClock += 120000;
     spend();
     startDay();
     if (out.smart) playPeaks(out.acc);

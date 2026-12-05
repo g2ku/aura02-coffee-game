@@ -12,6 +12,7 @@ function render() {
   syncCity();
   app.classList.toggle("no-anim", state.screen === lastScreen && state.screen !== "story");
   lastScreen = state.screen;
+  logScreen();
   if (state.screen === "day") preparePeak();
   if (state.screen === "hub") questTick();
   app.innerHTML = (screens[state.screen] || screens.intro)();
@@ -412,8 +413,8 @@ app.addEventListener("click", (e) => {
   actions[name](el);
 });
 
-Object.assign(screens, netScreens, questScreens, frScreens);
-Object.assign(actions, netActions, questActions, frActions);
+Object.assign(screens, netScreens, questScreens, frScreens, devScreens);
+Object.assign(actions, netActions, questActions, frActions, devActions);
 
 function boot() {
   Sound.on = state.sound !== false;
@@ -421,6 +422,7 @@ function boot() {
   migrateNet();
   migrateQuests();
   migrateFr();
+  logInit();
   netCheck(); // офлайн-выручка филиалов (до checkDaily: он сохраняет и сдвигает время последнего входа)
   checkDaily();
   questSync(); // задания дня, неделя и сезонное событие (по реальной дате)
