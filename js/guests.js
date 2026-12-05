@@ -310,7 +310,7 @@ function albumClaim(n) {
   addBeans(w.beans || 0);
   keepScroll({
     cash: state.cash + Math.round(w.cash * (1 + frFx("goalPct") / 100)), albumClaimed: [...(state.albumClaimed || []), n],
-    ledger: { ...state.ledger, eventIncome: (state.ledger.eventIncome || 0) + w.cash },
+    ledger: { ...state.ledger, eventIncome: (state.ledger.eventIncome || 0) + Math.round(w.cash * (1 + frFx("goalPct") / 100)) },
     toast: `${w.icon} «${w.name}»: ${money(w.cash)}, ${w.desc}${w.beans ? `, +${beanText(w.beans)}` : ""}.`,
   });
 }

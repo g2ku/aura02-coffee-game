@@ -232,6 +232,7 @@ const actions = {
   "open-finance": () => { window.scrollTo(0, 0); go({ screen: "finance", toast: "" }); },
   "open-menu-price": () => { window.scrollTo(0, 0); go({ screen: "price", toast: "" }); },
   "open-reports": () => { window.scrollTo(0, 0); go({ screen: "reports", toast: "" }); },
+  "cup-open": (el) => { Sound.click(); keepScroll({ cupSel: state.cupSel === el.dataset.id ? "" : el.dataset.id }); },
   "menu-toggle": (el) => {
     const menu = { ...menuOf() };
     const cur = menu[el.dataset.id];
@@ -267,13 +268,15 @@ const actions = {
     const v = Math.min(+el.dataset.v, state.cash);
     if (v <= 0) return;
     haptic();
-    keepScroll({ cash: state.cash - v, taxReserve: state.taxReserve + v, toast: `🐷 Отложено на налог ${money(v)}` });
+    moveReserve(v);
+    keepScroll({ toast: `🐷 Отложено на налог ${money(v)}` });
   },
   withdraw: (el) => {
     const v = Math.min(+el.dataset.v, state.taxReserve);
     if (v <= 0) return;
     haptic();
-    keepScroll({ cash: state.cash + v, taxReserve: state.taxReserve - v, toast: `↩️ Вернул из копилки ${money(v)}` });
+    moveReserve(-v);
+    keepScroll({ toast: `↩️ Вернул из копилки ${money(v)}` });
   },
 
   // --- день ---
@@ -296,6 +299,7 @@ const actions = {
     const sum = l.monthly * l.monthsLeft;
     if (state.cash < sum) return;
     notify("success");
+    flow("loanOut", sum);
     keepScroll({ cash: state.cash - sum, loans: state.loans.filter((x) => x.id !== l.id), toast: `✅ ${l.icon} ${l.title}: долг закрыт` });
   },
   "go-bankrupt": () => go({ screen: "bankrupt" }),
@@ -313,7 +317,7 @@ const actions = {
     const box = document.getElementById("importBox");
     try {
       state = importCode(box.value);
-      migrateXp(); migrateNet(); migrateQuests(); migrateFr(); migrateLate(); migrateSoc(); migratePass(); migrateContent();
+      migrateEcon(); migrateXp(); migrateNet(); migrateQuests(); migrateFr(); migrateLate(); migrateSoc(); migratePass(); migrateContent();
       save(); notify("success"); Sound.good();
       window.scrollTo(0, 0);
       go({ toast: `✅ Прогресс загружен: день ${state.dayNum}, ${money(state.cash)}.` });
@@ -386,7 +390,7 @@ const actions = {
   },
   "share-month": () => {
     const r = state.report;
-    shareText(`📊 Месяц ${r.month} в моей кофейне Aura02 Coffee: ${signMoney(r.net)}, ☕ ${fmt(r.served)} чашек, ★ ${r.avgRating.toFixed(1)}. Попробуй открыть свою!`);
+    shareText(`📊 Месяц ${r.month} в моей кофейне Aura02 Coffee: ${signMoney(statement(r).net)}, ☕ ${fmt(r.served)} чашек, ★ ${r.avgRating.toFixed(1)}. Попробуй открыть свою!`);
   },
   "share-win": () => shareText(`👑 Моя сеть Aura02 Coffee: ${pointCount()} кофеен за ${daysWord(state.dayNum)}, выручка сети ${money(netMonthRevenue())} в месяц! Сможешь быстрее?`),
   "day-results": () => { window.scrollTo(0, 0); state.day.profit >= 0 ? Sound.good() : Sound.bad(); finishDayXp(); go({ screen: "results" }); },
@@ -419,6 +423,7 @@ Object.assign(actions, netActions, questActions, frActions, growthActions, devAc
 
 function boot() {
   Sound.on = state.sound !== false;
+  migrateEcon();
   migrateXp();
   migrateNet();
   migrateQuests();

@@ -35,8 +35,8 @@ function mixItem(d) {
   const b = mixPart("bases", d.base), m = mixPart("milks", d.milk), s = mixPart("syrups", d.syrup), t = mixPart("toppings", d.top);
   return {
     id: d.id, icon: b.icon, name: mixClean(d.name) || "Свой напиток", my: true,
-    base: Math.round((b.base + m.add + s.add + t.add) / 50) * 50, bean: b.bean, milk: m.milk,
-    extra: b.extra + m.extra + s.extra + t.extra, pop: MIX.pop + Math.max(0, (d.score || MIX.pass) - MIX.pass),
+    base: Math.round((b.base + m.add + s.add + t.add) / 50) * 50, g: b.g, ml: m.ml, cup: 1, cons: 70,
+    extra: b.extra + m.extra + t.extra, syrup: s.extra, pop: MIX.pop + Math.max(0, (d.score || MIX.pass) - MIX.pass),
   };
 }
 // MENU_ITEMS = обычные напитки + свои из сохранения

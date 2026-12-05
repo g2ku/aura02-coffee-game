@@ -35,6 +35,8 @@ const MUSEUM = [
     after: `state.level = Math.max(state.level, 8); state.lvlSeen = state.level; migrateContent();
             for (const r of [{ base: "esp", milk: "oat", syrup: "salt", top: "nuts", name: "Ночной Алматы" }, { base: "tea", milk: "none", syrup: "apricot", top: "halva", name: "Апорт" }]) { state.mixSel = r; state.mixDay = -1; mixTaste(); }
             checkAchievements(); state.seenChains = { ...state.seenChains, critic: true };` },
+  { id: "stage15-economy", commit: "WORKTREE", days: 65, branches: ["sleep"], note: "этап 15: цены 2026 года, два месячных отчёта по статьям, открытый разбор чашки",
+    after: `state.cupSel = "cappuccino";` },
   { id: "stage11-growth", commit: "WORKTREE", days: 70, branches: ["sleep", "station"], note: "этап 11: два филиала с целями, флагман/реклама/благотворительность/район, налог в рассрочку",
     after: `state.cash = Math.max(state.cash, 40000000); buyFlag(); buyFlag(); buyAds("social"); buyCharity(); buyHood("main"); { const b = branchList()[0]; buyHood(b.id); buyTrain(b); }
             state.taxLater = { amt: 800000, day: state.dayNum + 12 };` },
@@ -79,7 +81,7 @@ const PLAYER = (branches) => `
     const d = state.day;
     if (d.decision && !d.decision.result) applyDecision(pick(DAY_DECISIONS.find((x) => x.id === d.decision.id).choices));
     if (has("finishDayXp")) finishDayXp();
-    { const need = Math.max(0, state.taxOwed - state.taxReserve), put = Math.min(need, Math.max(0, state.cash)); state.cash -= put; state.taxReserve += put; }
+    { const need = Math.max(0, state.taxOwed - state.taxReserve), put = Math.min(need, Math.max(0, state.cash)); if (has("moveReserve")) moveReserve(put); else { state.cash -= put; state.taxReserve += put; } }
     state.screen = "results";
     state.queue = afterDayQueue();
     proceed();

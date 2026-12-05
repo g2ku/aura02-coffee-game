@@ -220,12 +220,12 @@ function coverFromReserve() {
   const need = -state.cash;
   const take = Math.min(need, state.taxReserve);
   if (!take) return "";
-  state.cash += take; state.taxReserve -= take;
+  state.cash += take; state.taxReserve -= take; flow("reserve", -take);
   return `Не хватило денег — взяли ${money(take)} из копилки на налог.`;
 }
 
 function closeMonth() {
-  const L = state.ledger;
+  let L = state.ledger;
   const bills = monthlyBills();
   const opProfit = L.revenue + L.tips + L.eventIncome + (L.branchRevenue || 0) - L.cogs - (L.branchCogs || 0) - L.unexpected - L.events - (L.team || 0) - (L.style || 0);
   const beforeInvestor = opProfit - bills.total - L.taxAccrued - L.upgrades;
@@ -234,13 +234,14 @@ function closeMonth() {
   state.loans = (state.loans || []).map((l) => ({ ...l, monthsLeft: l.monthsLeft - 1 })).filter((l) => l.monthsLeft > 0);
   if (beforeInvestor > 0) state.plusMonths = (state.plusMonths || 0) + 1;
   const note = coverFromReserve();
+  L = state.ledger;
   const report = {
     month: state.reports.length + 1, from: L.startDay, to: state.dayNum, ...L, bills, investorCut,
     net: beforeInvestor - investorCut, cashEnd: state.cash, reserveEnd: state.taxReserve, note,
     avgRating: L.days ? L.ratingSum / L.days : 0,
   };
   state.reports = [...state.reports, report];
-  state.ledger = emptyLedger(state.dayNum + 1);
+  state.ledger = emptyLedger(state.dayNum + 1, state.cash);
   return report;
 }
 
@@ -266,6 +267,8 @@ function payTax() {
     } else { penalty = Math.round(rest * 0.2); state.cash -= rest + penalty; }
   }
   state.taxOwed = 0;
+  if (rest > 0) flow("taxPaid", rest + penalty);
+  if (penalty) flow("penalty", penalty);
   if (!penalty && owed > 0) state.cleanTax = (state.cleanTax || 0) + 1;
   return { owed, fromReserve, fromCash: rest, penalty, later, cashEnd: state.cash };
 }
@@ -488,6 +491,7 @@ function takeLoan(id, amount) {
   const total = amount * (1 + L.rate * L.months / 12);
   const loan = { id: `${L.id}-${state.dayNum}`, kind: L.id, title: L.name, icon: L.icon, monthly: total / L.months, monthsLeft: L.months, principal: amount };
   msg = L.id === "brother" ? `📞 ${L.yes[state.brotherUses] || L.yes[0]}` : `${L.icon} Одобрено!`;
+  flow("loanIn", amount);
   keepScroll({
     cash: state.cash + amount, loans: [...(state.loans || []), loan], hadDebt: true,
     brotherUses: L.id === "brother" ? state.brotherUses + 1 : state.brotherUses,
@@ -501,6 +505,7 @@ function sellUpgrade(id) {
   if (!lvl) return;
   const back = Math.round(u.levels[lvl - 1] * 0.5);
   haptic("medium");
+  flow("sold", back);
   keepScroll({
     cash: state.cash + back, upgrades: { ...state.upgrades, [id]: lvl - 1 },
     rescueMsg: `🔨 Продали «${u.name}» за ${money(back)}.`,
@@ -544,8 +549,8 @@ function openDoors() {
   notify("success");
   window.scrollTo(0, 0);
   go({
-    screen: "hub", cash: budget().left, dayNum: 0, pop: 0, effects: [], ratings: [], history: [],
-    upgrades: {}, taxOwed: 0, taxReserve: 0, ledger: emptyLedger(1), reports: [], queue: [], menu: startMenu(), rival: null, rivalDay: randInt(RIVAL.appearDay[0], RIVAL.appearDay[1]),
+    screen: "hub", cash: budget().left, econVer: 1, dayNum: 0, pop: 0, effects: [], ratings: [], history: [],
+    upgrades: {}, taxOwed: 0, taxReserve: 0, ledger: emptyLedger(1, budget().left), reports: [], queue: [], menu: startMenu(), rival: null, rivalDay: randInt(RIVAL.appearDay[0], RIVAL.appearDay[1]),
     lastLogin: "", streak: 0, dailyPending: null,
     mp: freshState().mp, mpVer: 1,
     xpVer: 1, ...startLevelPatch(), xpWelcome: false, heroTaps: 0, sixAt: 0,

@@ -6,12 +6,11 @@
 
 const CONFIG = {
   currency: "₸",
-  startMoney: 10_000_000,
-  utilities: 150_000, // коммуналка, интернет, касса — в месяц
+  startMoney: 10_300_000,
+  utilities: 300_000, // коммуналка, интернет, касса — в месяц
   taxRate: 0.03,      // налог с выручки (упрощёнка)
   taxPeriod: 180,     // раз в сколько дней платится налог
   monthDays: 30,      // раз в сколько дней аренда, зарплаты и отчёт
-  consumables: 40,    // сиропы, вода, салфетки, сахар — на каждую чашку
   shareUrl: "https://g2ku.github.io/aura02-coffee-game/", // ссылка в «Поделиться» (можно заменить на t.me/бот/play)
 };
 
@@ -21,7 +20,7 @@ const CONFIG = {
 const RUSH = {
   saveShare: 0.5,     // какую часть группы ушедших удаётся уговорить (остальные всё равно уходят — нанимай бариста)
   upsellChance: 0.22, // доля гостей в очереди, которым можно что-то допродать
-  syrup: { icon: "🍯", price: 300, cost: 60 },
+  syrup: { icon: "🍯", price: 500, cost: 140 },
   hintUntil: 12,      // подсказка видна, пока игрок не сделал столько удачных тапов
 };
 
@@ -146,7 +145,8 @@ const STORY_FINALE = [
 
 // ============================================================
 //  Подготовка кофейни: шаги и варианты
-//  upfront — платишь сразу, monthly — в месяц, perCup — себестоимость на 1 продажу.
+//  upfront — платишь сразу, monthly — в месяц,
+//  perCup — себестоимость на стандартную порцию: зерно 18 г, молоко 180 мл, стакан обычного размера (напитки пересчитывают по рецепту).
 //  fx — влияние на игру:
 //    traffic   — поток гостей в день открытия (локация)
 //    maxDaily  — потолок постоянного потока для локации
@@ -157,7 +157,7 @@ const STORY_FINALE = [
 //    breakdown — шанс поломки за день, %
 //    atmosphere— % к потоку гостей (интерьер, стаканы)
 //    baristas, staffSkill, ownerWorks — персонал
-//    price     — цена чашки
+//    price     — цена чашки (капучино)
 //    promo     — % к потоку в первый день
 //    pastryRate, pastryCost, pastryPrice — выпечка
 // ============================================================
@@ -172,10 +172,10 @@ const SETUP_STEPS = [
         key: "location",
         title: "Помещение",
         options: [
-          { id: "sleep", name: "Спальный район, у остановки", desc: "Дёшево, гости небогатые, но свои. В выходные чуть больше людей.", upfront: 1_500_000, monthly: 350_000, fx: { traffic: 75, maxDaily: 110, tolerance: 0.8, weekend: 10 } },
-          { id: "uni", name: "Возле университета", desc: "Много студентов, любят скидки. В выходные пусто.", upfront: 2_200_000, monthly: 600_000, fx: { traffic: 100, maxDaily: 160, tolerance: 0.9, weekend: -35 } },
-          { id: "bc", name: "Первый этаж бизнес-центра", desc: "Офисные утром и в обед, платят хорошо. В выходные почти никого.", upfront: 3_500_000, monthly: 1_200_000, fx: { traffic: 100, maxDaily: 180, tolerance: 1.2, weekend: -55 } },
-          { id: "center", name: "Центр, пешеходная улица", desc: "Огромный поток, дорогая аренда. Выходные — лучшие дни.", upfront: 4_500_000, monthly: 1_800_000, fx: { traffic: 105, maxDaily: 220, tolerance: 1.3, weekend: 25 } },
+          { id: "sleep", name: "Спальный район, у остановки", desc: "Дёшево, гости небогатые, но свои. В выходные чуть больше людей.", upfront: 1_500_000, monthly: 520_000, fx: { traffic: 75, maxDaily: 110, tolerance: 0.8, weekend: 10 } },
+          { id: "uni", name: "Возле университета", desc: "Много студентов, любят скидки. В выходные пусто.", upfront: 2_200_000, monthly: 900_000, fx: { traffic: 100, maxDaily: 160, tolerance: 0.9, weekend: -35 } },
+          { id: "bc", name: "Первый этаж бизнес-центра", desc: "Офисные утром и в обед, платят хорошо. В выходные почти никого.", upfront: 3_500_000, monthly: 1_800_000, fx: { traffic: 100, maxDaily: 180, tolerance: 1.2, weekend: -55 } },
+          { id: "center", name: "Центр, пешеходная улица", desc: "Огромный поток, дорогая аренда. Выходные — лучшие дни.", upfront: 4_500_000, monthly: 2_700_000, fx: { traffic: 105, maxDaily: 220, tolerance: 1.3, weekend: 25 } },
         ],
       },
     ],
@@ -223,18 +223,18 @@ const SETUP_STEPS = [
         key: "beans",
         title: "Зерно",
         options: [
-          { id: "market", name: "Смесь с рынка (робуста + арабика)", desc: "Горчит, но дёшево.", upfront: 100_000, perCup: 150, fx: { quality: -10 } },
-          { id: "local", name: "Арабика местной обжарки", desc: "Хороший стабильный вкус.", upfront: 250_000, perCup: 260, fx: { quality: 5 } },
-          { id: "specialty", name: "Specialty, свежая обжарка", desc: "Для ценителей. Ягоды, шоколад, всё как надо.", upfront: 400_000, perCup: 400, fx: { quality: 15 } },
+          { id: "market", name: "Смесь с рынка (робуста + арабика)", desc: "Горчит, но дёшево.", upfront: 100_000, perCup: 252, fx: { quality: -10 } },
+          { id: "local", name: "Арабика местной обжарки", desc: "Хороший стабильный вкус.", upfront: 250_000, perCup: 360, fx: { quality: 5 } },
+          { id: "specialty", name: "Specialty, свежая обжарка", desc: "Для ценителей. Ягоды, шоколад, всё как надо.", upfront: 400_000, perCup: 430, fx: { quality: 15 } },
         ],
       },
       {
         key: "milk",
         title: "Молоко",
         options: [
-          { id: "regular", name: "Обычное из магазина", desc: "Плохо взбивается.", upfront: 30_000, perCup: 60, fx: { quality: -3 } },
-          { id: "farm", name: "Фермерское", desc: "Плотная пена, сладкий вкус.", upfront: 60_000, perCup: 100, fx: { quality: 4 } },
-          { id: "farm_alt", name: "Фермерское + овсяное и миндальное", desc: "Приходят и те, кто не пьёт коровье. +5% гостей.", upfront: 120_000, perCup: 120, fx: { quality: 4, atmosphere: 5 } },
+          { id: "regular", name: "Обычное из магазина", desc: "Плохо взбивается.", upfront: 30_000, perCup: 160, fx: { quality: -3 } },
+          { id: "farm", name: "Фермерское", desc: "Плотная пена, сладкий вкус.", upfront: 60_000, perCup: 200, fx: { quality: 4 } },
+          { id: "farm_alt", name: "Фермерское + овсяное и миндальное", desc: "Приходят и те, кто не пьёт коровье. +5% гостей.", upfront: 120_000, perCup: 240, fx: { quality: 4, atmosphere: 5 } },
         ],
       },
     ],
@@ -248,8 +248,8 @@ const SETUP_STEPS = [
         key: "cups",
         title: "Стаканы и упаковка",
         options: [
-          { id: "plain", name: "Белые стаканы без печати", desc: "Дёшево и незаметно.", upfront: 40_000, perCup: 50, fx: {} },
-          { id: "branded", name: "Брендированные Aura02", desc: "Стакан — бесплатная реклама. +5% гостей.", upfront: 150_000, perCup: 90, fx: { atmosphere: 5 } },
+          { id: "plain", name: "Белые стаканы без печати", desc: "Дёшево и незаметно.", upfront: 40_000, perCup: 150, fx: {} },
+          { id: "branded", name: "Брендированные Aura02", desc: "Стакан — бесплатная реклама. +5% гостей.", upfront: 150_000, perCup: 180, fx: { atmosphere: 5 } },
         ],
       },
       {
@@ -257,8 +257,8 @@ const SETUP_STEPS = [
         title: "Выпечка",
         options: [
           { id: "none", name: "Без еды", desc: "Только кофе.", upfront: 0, fx: {} },
-          { id: "bakery", name: "Пекарня-партнёр", desc: "Круассаны по 800, берёт ~20% гостей.", upfront: 50_000, fx: { pastryRate: 0.2, pastryCost: 380, pastryPrice: 800 } },
-          { id: "showcase", name: "Своя витрина + пекарня", desc: "Красиво выложено — берёт ~35% гостей.", upfront: 350_000, fx: { pastryRate: 0.35, pastryCost: 380, pastryPrice: 800 } },
+          { id: "bakery", name: "Пекарня-партнёр", desc: "Круассаны по 1 300, берёт ~20% гостей.", upfront: 50_000, fx: { pastryRate: 0.2, pastryCost: 360, pastryPrice: 1300 } },
+          { id: "showcase", name: "Своя витрина + пекарня", desc: "Красиво выложено — берёт ~35% гостей.", upfront: 350_000, fx: { pastryRate: 0.35, pastryCost: 360, pastryPrice: 1300 } },
         ],
       },
     ],
@@ -273,9 +273,9 @@ const SETUP_STEPS = [
         title: "Команда",
         options: [
           { id: "solo", name: "Работаю сам", desc: "Бесплатно, но ты один на всё.", upfront: 0, monthly: 0, fx: { baristas: 1, staffSkill: 0, ownerWorks: true } },
-          { id: "junior", name: "Сам + бариста-новичок", desc: "Новичок иногда ошибается.", upfront: 0, monthly: 200_000, fx: { baristas: 2, staffSkill: -3, ownerWorks: true } },
-          { id: "senior", name: "Сам + опытный бариста", desc: "Профи рядом — качество выше.", upfront: 0, monthly: 350_000, fx: { baristas: 2, staffSkill: 5, ownerWorks: true } },
-          { id: "team", name: "Три бариста, я управляю", desc: "Ты не за стойкой, но очереди нет.", upfront: 0, monthly: 900_000, fx: { baristas: 3, staffSkill: 8, ownerWorks: false } },
+          { id: "junior", name: "Сам + бариста-новичок", desc: "Новичок иногда ошибается.", upfront: 0, monthly: 480_000, fx: { baristas: 2, staffSkill: -3, ownerWorks: true } },
+          { id: "senior", name: "Сам + опытный бариста", desc: "Профи рядом — качество выше.", upfront: 0, monthly: 840_000, fx: { baristas: 2, staffSkill: 5, ownerWorks: true } },
+          { id: "team", name: "Три бариста, я управляю", desc: "Ты не за стойкой, но очереди нет.", upfront: 0, monthly: 2_160_000, fx: { baristas: 3, staffSkill: 8, ownerWorks: false } },
         ],
       },
     ],
@@ -287,13 +287,13 @@ const SETUP_STEPS = [
     groups: [
       {
         key: "price",
-        title: "Цена средней чашки",
+        title: "Уровень цен (по капучино)",
         noBargain: true,
         options: [
-          { id: "p800", name: "800 ₸ — дешевле всех", desc: "Много гостей, мало маржи.", upfront: 0, fx: { price: 800 } },
-          { id: "p1200", name: "1 200 ₸ — как у всех", desc: "Средняя цена по городу.", upfront: 0, fx: { price: 1200 } },
-          { id: "p1600", name: "1 600 ₸ — чуть дороже", desc: "Нужно оправдать качеством.", upfront: 0, fx: { price: 1600 } },
-          { id: "p2200", name: "2 200 ₸ — премиум", desc: "Только если кофе и место того стоят.", upfront: 0, fx: { price: 2200 } },
+          { id: "p800", name: "1 300 ₸ — дешевле всех", desc: "Много гостей, мало маржи.", upfront: 0, fx: { price: 1300 } },
+          { id: "p1200", name: "2 000 ₸ — как у всех", desc: "Средняя цена по городу.", upfront: 0, fx: { price: 2000 } },
+          { id: "p1600", name: "2 600 ₸ — чуть дороже", desc: "Нужно оправдать качеством.", upfront: 0, fx: { price: 2600 } },
+          { id: "p2200", name: "3 500 ₸ — премиум", desc: "Только если кофе и место того стоят.", upfront: 0, fx: { price: 3500 } },
         ],
       },
       {
@@ -310,7 +310,7 @@ const SETUP_STEPS = [
 ];
 
 // «Рекомендуемый набор» для быстрой настройки (этап 8): один тап — и экран готов. Ручной выбор остаётся.
-// Суммарно ~6,3 млн вместе с локацией: влезает даже в сложный режим (8,5 млн), остаётся запас на первые платежи.
+// Суммарно ~6,3 млн вместе с локацией: влезает даже в сложный режим (9,2 млн), остаётся запас на первые платежи.
 const RECOMMENDED = {
   choices: {
     location: "uni",
@@ -326,7 +326,7 @@ const RECOMMENDED = {
 };
 
 const BARISTA_CAPACITY = 35;      // чашек в час на одного бариста
-const BASE_PRICE_EXPECTATION = 1100; // «нормальная» цена при tolerance = 1
+const BASE_PRICE_EXPECTATION = 1800; // «нормальная» цена при tolerance = 1
 const INVESTOR_OFFER = { amount: 3_000_000, share: 25 };
 const OPEN_HOUR = 8;
 // Как распределяются гости по часам (8:00 … 20:00)
@@ -529,9 +529,9 @@ const UPGRADES = [
   { id: "train_staff", icon: "🎓", cat: "Команда", name: "Обучить команду",
     desc: "Тренинги для бариста. +4 к качеству за уровень.", levels: [150_000, 250_000, 400_000], fx: { staffQuality: 4 }, needs: "staff" },
   { id: "hire_barista", icon: "🧑‍🍳", cat: "Команда", name: "Нанять ещё бариста",
-    desc: "+1 человек за стойкой (+35 чашек в час).", levels: [30_000, 30_000], monthly: 250_000, fx: { baristas: 1 } },
+    desc: "+1 человек за стойкой (+35 чашек в час).", levels: [30_000, 30_000], monthly: 500_000, fx: { baristas: 1 } },
   { id: "helper", icon: "🧹", cat: "Команда", name: "Нанять помощника",
-    desc: "Моет, убирает, принимает заказы. +20% к скорости.", levels: [20_000], monthly: 150_000, fx: { capacityPct: 20 } },
+    desc: "Моет, убирает, принимает заказы. +20% к скорости.", levels: [20_000], monthly: 300_000, fx: { capacityPct: 20 } },
   { id: "machine_up", icon: "⚙️", cat: "Оборудование", name: "Вторая кофемашина",
     desc: "+30 чашек в час к мощности оборудования.", levels: [1_200_000], fx: { machineCap: 30 } },
   { id: "grinder_up", icon: "🫘", cat: "Оборудование", name: "Вторая кофемолка под фильтр",
@@ -541,13 +541,13 @@ const UPGRADES = [
   { id: "seasonal", icon: "🍂", cat: "Меню", name: "Сезонное меню",
     desc: "Тыквенный латте, раф с халвой — гостям интересно. +6% гостей.", levels: [80_000], fx: { trafficPct: 6 } },
   { id: "smm", icon: "📱", cat: "Маркетинг", name: "SMM-менеджер",
-    desc: "Ведёт Instagram и TikTok. +10% гостей постоянно.", levels: [0], monthly: 150_000, fx: { trafficPct: 10 } },
+    desc: "Ведёт Instagram и TikTok. +10% гостей постоянно.", levels: [0], monthly: 300_000, fx: { trafficPct: 10 } },
   { id: "loyalty", icon: "💳", cat: "Маркетинг", name: "Карта лояльности",
     desc: "Каждый 6-й кофе в подарок. Постоянные гости растут быстрее.", levels: [120_000], fx: { popGrowth: 1.5 } },
   { id: "delivery", icon: "🛵", cat: "Маркетинг", name: "Подключить доставку",
     desc: "+8% заказов, но сервис берёт комиссию — себестоимость +6%.", levels: [50_000], fx: { trafficPct: 8, cupCostPct: 6 } },
   { id: "terrace", icon: "🌿", cat: "Помещение", name: "Летняя веранда",
-    desc: "+10% к привлекательности. Аренда растёт на 100 000 в месяц.", levels: [800_000], monthly: 100_000, fx: { atmosphere: 10 } },
+    desc: "+10% к привлекательности. Аренда растёт на 200 000 в месяц.", levels: [800_000], monthly: 200_000, fx: { atmosphere: 10 } },
 ];
 
 // ============================================================
@@ -679,7 +679,7 @@ const GOALS = [
   // Цепочка сети (этап 4): вместо «30 млн на вторую точку». Финальная — сеть из 6 точек.
   { id: "net2", icon: "🏙️", name: "Открыть вторую точку", reward: 300_000, check: (g) => g.points >= 2, progress: (g) => [Math.min(g.points, 2), 2] },
   { id: "net4", icon: "🗺️", name: "Сеть из 4 точек", reward: 1_000_000, check: (g) => g.points >= 4, progress: (g) => [Math.min(g.points, 4), 4], hidden: (g) => g.points < 2 },
-  { id: "netrev", icon: "📈", name: "Выручка сети за месяц — 15 млн", reward: 2_000_000, check: (g) => g.netMonth >= 15_000_000, progress: (g) => [Math.round(g.netMonth / 1e5) / 10, 15], hidden: (g) => g.points < 3 },
+  { id: "netrev", icon: "📈", name: "Выручка сети за месяц — 25 млн", reward: 2_000_000, check: (g) => g.netMonth >= 25_000_000, progress: (g) => [Math.round(g.netMonth / 1e5) / 10, 25], hidden: (g) => g.points < 3 },
   { id: "net6", icon: "👑", name: "Сеть из 6 кофеен", reward: 5_000_000, final: true, check: (g) => g.points >= 6, progress: (g) => [Math.min(g.points, 6), 6], hidden: (g) => g.points < 4 },
   { id: "net8", icon: "🌆", name: "Все 8 районов города", reward: 8_000_000, check: (g) => g.points >= 8, progress: (g) => [Math.min(g.points, 8), 8], hidden: (g) => g.points < 6 },
 ];
@@ -725,29 +725,64 @@ const HINTS = {
 // ============================================================
 //  Меню. Цена каждого напитка задаётся игроком.
 //  base   — «нормальная» цена при tolerance = 1
-//  bean   — сколько порций зерна (себестоимость зерна × bean)
-//  milk   — сколько порций молока
-//  extra  — прочее: сливки, матча, какао, лёд, чай
+//  Рецептура (себестоимость одной чашки, её же показывает «Разбор чашки»):
+//  g — граммы зерна, ml — мл молока (с потерями на питчер), cup — стакан с крышкой и держателем (1 — обычный),
+//  cons — сахар, палочка, салфетка, вода, фильтр (₸), extra — сливки, матча, какао, лёд, чай (₸), syrup — сироп (₸).
+//  Итог на стандартном наборе — 35–45% цены base.
 //  pop    — популярность (доля заказов)
 //  season — множитель популярности по сезону
 // ============================================================
 const MENU_ITEMS = [
-  { id: "espresso",   icon: "☕", name: "Эспрессо",    base: 700,  bean: 1,   milk: 0,   extra: 0,   pop: 7 },
-  { id: "americano",  icon: "🫖", name: "Американо",   base: 900,  bean: 1,   milk: 0,   extra: 0,   pop: 16 },
-  { id: "cappuccino", icon: "☕", name: "Капучино",    base: 1200, bean: 1,   milk: 1,   extra: 0,   pop: 22 },
-  { id: "latte",      icon: "🥛", name: "Латте",       base: 1300, bean: 1,   milk: 1.4, extra: 0,   pop: 20 },
-  { id: "flat",       icon: "☕", name: "Флэт уайт",   base: 1400, bean: 2,   milk: 0.8, extra: 0,   pop: 9 },
-  { id: "raf",        icon: "🍦", name: "Раф",         base: 1500, bean: 1,   milk: 0.6, extra: 160, pop: 11 },
-  { id: "matcha",     icon: "🍵", name: "Матча-латте", base: 1700, bean: 0,   milk: 1.3, extra: 320, pop: 5 },
-  { id: "cocoa",      icon: "🍫", name: "Какао",       base: 1100, bean: 0,   milk: 1.4, extra: 140, pop: 5, season: { winter: 2.2, autumn: 1.4, summer: 0.4 } },
-  { id: "ice_latte",  icon: "🧊", name: "Айс-латте",   base: 1500, bean: 1,   milk: 1.2, extra: 50,  pop: 5, season: { summer: 3.5, spring: 1.5, winter: 0.2, autumn: 0.7 } },
-  { id: "tea",        icon: "🍵", name: "Чай",         base: 700,  bean: 0,   milk: 0,   extra: 80,  pop: 6, season: { winter: 1.6, summer: 0.6 } },
+  { id: "espresso",   icon: "☕", name: "Эспрессо",    base: 1100, g: 17, ml: 0, cup: 0.6, cons: 40, extra: 0,   pop: 7 },
+  { id: "americano",  icon: "🫖", name: "Американо",   base: 1450, g: 18, ml: 0, cup: 1, cons: 50, extra: 0,   pop: 16 },
+  { id: "cappuccino", icon: "☕", name: "Капучино",    base: 2000, g: 18, ml: 180, cup: 1, cons: 70, extra: 0,   pop: 22 },
+  { id: "latte",      icon: "🥛", name: "Латте",       base: 2100, g: 18, ml: 250, cup: 1, cons: 70, extra: 0,   pop: 20 },
+  { id: "flat",       icon: "☕", name: "Флэт уайт",   base: 2200, g: 24, ml: 150, cup: 0.9, cons: 60, extra: 0,   pop: 9 },
+  { id: "raf",        icon: "🍦", name: "Раф",         base: 2400, g: 18, ml: 100, cup: 1, cons: 70, extra: 200, syrup: 60, pop: 11 },
+  { id: "matcha",     icon: "🍵", name: "Матча-латте", base: 2700, g: 0, ml: 220, cup: 1, cons: 70, extra: 520, pop: 5 },
+  { id: "cocoa",      icon: "🍫", name: "Какао",       base: 1800, g: 0, ml: 230, cup: 1, cons: 70, extra: 220, pop: 5, season: { winter: 2.2, autumn: 1.4, summer: 0.4 } },
+  { id: "ice_latte",  icon: "🧊", name: "Айс-латте",   base: 2400, g: 18, ml: 150, cup: 1.2, cons: 70, extra: 90,  pop: 5, season: { summer: 3.5, spring: 1.5, winter: 0.2, autumn: 0.7 } },
+  { id: "tea",        icon: "🍵", name: "Чай",         base: 1100, g: 0, ml: 0, cup: 1, cons: 60, extra: 200,  pop: 6, season: { winter: 1.6, summer: 0.6 } },
 ];
 const MENU_START_ON = ["espresso", "americano", "cappuccino", "latte"]; // остальное открывается уровнями (см. LEVELS)
 const LEGACY_MENU_ON = ["espresso", "americano", "cappuccino", "latte", "raf", "tea"]; // как было до уровней — для старых сохранений
 // Уровень цен из подготовки → множитель к base
 const PRICE_LEVELS = { p800: 0.7, p1200: 1.0, p1600: 1.3, p2200: 1.75 };
 const MENU_PRICE_STEP = 100;
+
+// ============================================================
+//  Юнит-экономика (этап 15): себестоимость чашки, отчёт месяца, бухгалтер
+// ============================================================
+const ECON = {
+  beanDose: 18,      // граммов зерна в порции, к которой относится цена зерна у поставщика (perCup)
+  milkDose: 180,     // мл молока в порции, к которой относится цена молока
+  shareGood: 35,     // доля себестоимости до этой — зелёная
+  shareBad: 45,      // выше этой — красная, между — жёлтая
+  // цены base до обновления 2026 года — по ним старые сохранения переводят свои цены меню
+  oldBase: { espresso: 700, americano: 900, cappuccino: 1200, latte: 1300, flat: 1400, raf: 1500, matcha: 1700, cocoa: 1100, ice_latte: 1500, tea: 700, spiced: 1600, kozhe: 1500, pinkraf: 1600, pumpkin: 1500, glint: 1600, shubat: 1550, apricot: 1500 },
+  oldBaseMul: 1.65,  // для своих напитков из старых сохранений
+  compShare: 0.6,    // разовая компенсация старым сохранениям: эта доля платежей месяца (на столько выросли расходы)
+  updateNote: "🧾 Новые цены 2026 года: меню подорожало, себестоимость, аренда и зарплаты тоже. Разовая компенсация: ",
+};
+// Бухгалтер: по одной реплике на статью. limit — доля выручки, выше которой статья «плохая»; {p} — доля в %.
+const ACCOUNTANT = {
+  icon: "🧮", name: "Бухгалтер Сауле",
+  rules: {
+    cogs:       { limit: 45, text: "Себестоимость {p}% выручки — дорого. Посмотри поставщиков или подними цены на напитки с красной долей." },
+    rent:       { limit: 15, text: "Аренда {p}% выручки — это много. Нужен поток гостей побольше или цены повыше." },
+    salaries:   { limit: 25, text: "Зарплаты {p}% выручки — много. Проверь, все ли руки за стойкой нужны." },
+    utilities:  { limit: 5,  text: "Коммуналка и касса {p}% выручки. Выручка маловата для таких постоянных расходов." },
+    loans:      { limit: 8,  text: "Платежи по долгам {p}% выручки. Не бери новых, гаси старые." },
+    unexpected: { limit: 6,  text: "Непредвиденные расходы, планы и события — {p}% выручки. Выбирай траты на событиях внимательнее." },
+    team:       { limit: 3,  text: "Премии и пиццы — {p}% выручки. Команда довольна, касса не очень." },
+    style:      { limit: 5,  text: "На стиль и декор ушло {p}% выручки. Красиво, но можно растянуть на пару месяцев." },
+    tax:        { limit: 5,  text: "Налоги и пени — {p}% выручки. Копи на налог заранее, чтобы не платить пеню." },
+    investor:   { limit: 12, text: "Инвестор забрал {p}% выручки. Это цена стартовых денег." },
+  },
+  loss: "Месяц в минусе. Начни с самой большой статьи: {name}, {p}% выручки.",
+  fine: "Все статьи в норме, чистыми {p}% выручки. Так держать.",
+  empty: "Выручки не было — считать пока нечего.",
+};
 
 // ============================================================
 //  Конкурент — открывается рядом и живёт своей жизнью
@@ -817,7 +852,7 @@ const BRANCH = {
   fitout: 1_400_000,      // ремонт и оборудование сверх стоимости помещения
   costMul: [0.9, 1.1, 1.3, 1.5, 1.7, 1.9, 2.1], // множитель стоимости открытия: 1-й, 2-й… филиал
   levels: [9, 11, 13, 15, 18, 21, 24],         // с какого уровня можно открыть 1-й, 2-й… филиал
-  staffMonthly: 400_000,  // два бариста филиала (зарплата управляющего — отдельно)
+  staffMonthly: 1_200_000,  // два бариста филиала (зарплата управляющего — отдельно)
   baristas: 2,
   rampDays: 32,           // за сколько дней филиал выходит на полную мощность
   share: 0.9,             // доля от потолка гостей района
@@ -837,7 +872,7 @@ const BRANCH = {
 // premium — множители к вложению (upfront), аренде (monthly) и потоку/потолку гостей (traffic) ТОЛЬКО для филиала в этом районе: у «дорогих» районов (центр, ТРЦ) выручка лучшая, но окупаются они дольше (этап 8).
 const DISTRICTS = [
   { id: "tech", icon: "💻", name: "IT-парк", short: "IT-парк", aud: "программисты и стартапы", x: 168, y: 44,
-    upfront: 3_200_000, monthly: 1_100_000, fx: { traffic: 95, maxDaily: 150, tolerance: 1.25, weekend: -45 },
+    upfront: 3_200_000, monthly: 1_650_000, fx: { traffic: 95, maxDaily: 150, tolerance: 1.25, weekend: -45 },
     desc: "Айтишники работают с ноутбуком по 8 часов и пьют много кофе. В выходные пусто.",
     rival: { name: "Bean Byte", pct: 10 }, fit: { cowork: 14, night: 8 } },
   { id: "uni", icon: "🎓", name: "Студгородок", short: "Студгородок", aud: "студенты и преподаватели", x: 64, y: 90, base: "uni",
@@ -850,18 +885,18 @@ const DISTRICTS = [
     desc: "Огромный поток, дорогая аренда. Выходные — лучшие дни.",
     rival: { name: "Старый город Кофе", pct: 15 }, fit: { dessert: 10, night: 8 }, premium: { upfront: 2.3, monthly: 2.3, traffic: 0.9 } },
   { id: "station", icon: "🚉", name: "Вокзал", short: "Вокзал", aud: "пассажиры и таксисты", x: 292, y: 150,
-    upfront: 2_800_000, monthly: 800_000, fx: { traffic: 110, maxDaily: 170, tolerance: 0.9, weekend: 0 },
+    upfront: 2_800_000, monthly: 1_200_000, fx: { traffic: 110, maxDaily: 170, tolerance: 0.9, weekend: 0 },
     desc: "Все спешат. Кофе берут на бегу, не торгуясь, но и не переплачивая. Работает без выходных.",
     rival: { name: "Киоск «Горячий»", pct: 9 }, fit: { takeaway: 15 } },
   { id: "sleep", icon: "🏘️", name: "Спальный район", short: "Спальный", aud: "семьи и пенсионеры", x: 56, y: 205, base: "sleep",
     desc: "Дёшево, гости небогатые, но свои. В выходные чуть больше людей.",
     rival: { name: "Кофе у дома", pct: 8 }, fit: { dessert: 8, takeaway: 5 } },
   { id: "mall", icon: "🛍️", name: "ТРЦ «Aura Plaza»", short: "ТРЦ", aud: "шопинг и семьи", x: 262, y: 218,
-    upfront: 4_000_000, monthly: 1_500_000, fx: { traffic: 100, maxDaily: 200, tolerance: 1.15, weekend: 30 },
+    upfront: 4_000_000, monthly: 2_250_000, fx: { traffic: 100, maxDaily: 200, tolerance: 1.15, weekend: 30 },
     desc: "Выходные — аншлаг. Люди идут за покупками и берут десерт «для настроения».",
     rival: { name: "Mall Coffee", pct: 13 }, fit: { dessert: 12, night: 6 }, premium: { upfront: 2.3, monthly: 2.3, traffic: 0.9 } },
   { id: "embank", icon: "🌊", name: "Набережная", short: "Набережная", aud: "прогулки и свидания", x: 150, y: 246,
-    upfront: 3_000_000, monthly: 900_000, fx: { traffic: 90, maxDaily: 150, tolerance: 1.1, weekend: 45 },
+    upfront: 3_000_000, monthly: 1_350_000, fx: { traffic: 90, maxDaily: 150, tolerance: 1.1, weekend: 45 },
     desc: "Летом — толпы, зимой — тихо. В выходные поток вдвое больше.",
     rival: { name: "Волна", pct: 11 }, fit: { takeaway: 8, dessert: 10 }, season: { summer: 25, winter: -30 } },
 ];
@@ -886,7 +921,7 @@ const MGR_TRAITS = [
 ];
 const MGR_NAMES = ["Айдар", "Мира", "Тимур", "Салтанат", "Руслан", "Дильназ", "Арсен", "Томирис", "Ержан", "Ляззат", "Бауыржан", "Карина", "Олжас", "Диана", "Самат", "Аяулым"];
 const MGR_ICONS = ["🧑‍💼", "👩‍💼", "👨‍🍳", "👩‍🍳", "🧔", "👩‍🦰"];
-const MGR = { base: 200_000, perSkill: 80_000, skillQ: 2, skillRamp: 0.1, skillPct: 2 }; // salary = base + perSkill × навык; навык даёт +2% к потоку за балл
+const MGR = { base: 600_000, perSkill: 240_000, skillQ: 2, skillRamp: 0.1, skillPct: 2 }; // salary = base + perSkill × навык; навык даёт +2% к потоку за балл
 
 // Три своих улучшения каждого филиала (до 2 уровней). Ключи fx те же, что у UPGRADES.
 const BRANCH_UPS = [
@@ -1138,7 +1173,7 @@ CHAINS.push(
       text: "В дверь заходит твой бывший начальник — тот, что говорил «без меня ты никто». Его кофейня закрывается. Он предлагает купить его почти новую кофемашину за полцены или забрать к себе его лучшего бариста.",
       choices: [
         { label: "Купить машину за 600 000 ₸", cost: 600_000, grantUpgrade: "machine_up", effects: [] },
-        { label: "Позвать его бариста (+250 000 ₸/мес)", grantUpgrade: "hire_barista", effects: [{ kind: "quality", value: 4, days: 30 }] },
+        { label: "Позвать его бариста (+500 000 ₸/мес)", grantUpgrade: "hire_barista", effects: [{ kind: "quality", value: 4, days: 30 }] },
         { label: "Пожелать удачи и угостить кофе", effects: [{ kind: "pop", value: 3 }] },
       ] } } },
   { id: "grey_cash", char: "greedy", minDay: 20, repeatable: false, steps: {
@@ -1242,8 +1277,8 @@ const CHAIN_REPEAT_AFTER = 120; // через сколько дней обычн
 // ============================================================
 const DIFFICULTY = {
   easy:   { icon: "🌱", name: "Лёгкая",  desc: "12 млн на старте, гостей больше, неприятностей меньше.", money: 12_000_000, traffic: 1.12, badEvents: 0.6, costs: 0.93 },
-  normal: { icon: "☕", name: "Обычная", desc: "10 млн и честный баланс. Так задумано.",                  money: 10_000_000, traffic: 1,    badEvents: 1,   costs: 1 },
-  hard:   { icon: "🔥", name: "Сложная", desc: "8,5 млн, гостей меньше, неприятности чаще, закупки дороже.", money: 8_500_000,  traffic: 0.97, badEvents: 1.4, costs: 1.03 },
+  normal: { icon: "☕", name: "Обычная", desc: "10,3 млн и честный баланс. Так задумано.",                money: 10_300_000, traffic: 1,    badEvents: 1,   costs: 1 },
+  hard:   { icon: "🔥", name: "Сложная", desc: "9,2 млн, гостей меньше, неприятности чаще, закупки дороже.", money: 9_200_000,  traffic: 0.97, badEvents: 1.4, costs: 1.03 },
 };
 
 // ============================================================
@@ -1692,10 +1727,10 @@ const EVENTS_SEASONAL = [
 
 // Сезонные напитки: появляются в меню только во время своего события (поле event). Цены и вес — как у обычных.
 MENU_ITEMS.push(
-  { id: "spiced",  icon: "🎄", name: "Пряный латте",        base: 1600, bean: 1, milk: 1.2, extra: 220, pop: 13, event: "newyear" },
-  { id: "kozhe",   icon: "🌷", name: "Наурыз-коже латте",   base: 1500, bean: 1, milk: 1.1, extra: 180, pop: 12, event: "naurys" },
-  { id: "pinkraf", icon: "🌸", name: "Розовый раф",         base: 1600, bean: 1, milk: 0.7, extra: 240, pop: 12, event: "mar8" },
-  { id: "pumpkin", icon: "🎃", name: "Тыквенный латте",     base: 1500, bean: 1, milk: 1.2, extra: 200, pop: 12, event: "halloween" },
+  { id: "spiced",  icon: "🎄", name: "Пряный латте",        base: 2600, g: 18, ml: 220, cup: 1, cons: 70, extra: 180, syrup: 100, pop: 13, event: "newyear" },
+  { id: "kozhe",   icon: "🌷", name: "Наурыз-коже латте",   base: 2400, g: 18, ml: 200, cup: 1, cons: 70, extra: 240, pop: 12, event: "naurys" },
+  { id: "pinkraf", icon: "🌸", name: "Розовый раф",         base: 2600, g: 18, ml: 130, cup: 1, cons: 70, extra: 260, syrup: 100, pop: 12, event: "mar8" },
+  { id: "pumpkin", icon: "🎃", name: "Тыквенный латте",     base: 2400, g: 18, ml: 220, cup: 1, cons: 70, extra: 120, syrup: 100, pop: 12, event: "halloween" },
 );
 
 // Событийные гости: приходят только во время своего события (cond.event), в альбоме — отдельный раздел.
@@ -1768,9 +1803,9 @@ const PASS_THEMES = {
 };
 // Лимитированные напитки: в меню только пока идёт сезон своей темы (поле pass)
 MENU_ITEMS.push(
-  { id: "glint",   icon: "🍊", name: "Апельсиновый раф с корицей", base: 1600, bean: 1, milk: 0.8, extra: 230, pop: 11, pass: "winter" },
-  { id: "shubat",  icon: "🌱", name: "Латте с жентом",             base: 1550, bean: 1, milk: 1.1, extra: 210, pop: 11, pass: "naurys" },
-  { id: "apricot", icon: "🍑", name: "Абрикосовый колд брю",       base: 1500, bean: 1.2, milk: 0, extra: 220, pop: 11, pass: "summer" },
+  { id: "glint",   icon: "🍊", name: "Апельсиновый раф с корицей", base: 2600, g: 18, ml: 140, cup: 1, cons: 70, extra: 230, syrup: 100, pop: 11, pass: "winter" },
+  { id: "shubat",  icon: "🌱", name: "Латте с жентом",             base: 2500, g: 18, ml: 200, cup: 1, cons: 70, extra: 250, pop: 11, pass: "naurys" },
+  { id: "apricot", icon: "🍑", name: "Абрикосовый колд брю",       base: 2400, g: 22, ml: 0, cup: 1.2, cons: 70, extra: 280, pop: 11, pass: "summer" },
 );
 // Гости сезона: редкие, приходят в сезон своей темы после ступени PASS.guestStep (в счёт 6/12/24 не идут)
 REGULARS.push(
@@ -1804,12 +1839,12 @@ const FRANCHISE = {
   reducedMul: 0.6,
   repeatMul: 0.85,     // каждая повторная продажа в том же городе даёт на 15% меньше (новые города выгоднее)
   valueMonths: 10,     // «цена сети» для красоты: столько месячных выручек просит покупатель
-  carry: 0.025,        // доля этой цены, которая становится стартовым капиталом в новом городе (≈2.5%)
+  carry: 0.016,        // доля этой цены, которая становится стартовым капиталом в новом городе (≈1.6%)
   carryCap: 10_000_000, // …но не больше
   // Формула звёзд (каждая строка — отдельный вклад; показываем игроку целиком):
   //  выручка сети за месяц, число точек, средняя оценка, друзья в альбоме, уровень кофейни, дни — чем быстрее, тем больше
   parts: [
-    { id: "rev",    icon: "💰", name: "Выручка сети за месяц", f: (g) => 1.4 * Math.sqrt(g.rev / 5_000_000), note: (g) => `${money(g.rev)}` },
+    { id: "rev",    icon: "💰", name: "Выручка сети за месяц", f: (g) => 1.4 * Math.sqrt(g.rev / 8_000_000), note: (g) => `${money(g.rev)}` },
     { id: "points", icon: "🏙️", name: "Точек в сети",          f: (g) => 0.45 * g.points,                     note: (g) => `${g.points} × 0,45` },
     { id: "rating", icon: "★",  name: "Средняя оценка гостей", f: (g) => Math.max(0, g.rating - 3.5) * 2,     note: (g) => `${g.rating.toFixed(1)}` },
     { id: "album",  icon: "📖", name: "Друзья в альбоме",      f: (g) => 0.15 * g.friends,                     note: (g) => `${g.friends} × 0,15` },
@@ -1997,7 +2032,7 @@ REGULARS.push(
 // ---------- Свой напиток ----------
 //  Оценка гостей = score + like[основа] у молока, сиропа и топпинга + удачные пары (pairs) + вкус города (cities).
 //  Без случайности: тот же рецепт в том же городе всегда получает ту же оценку (перезагрузка не помогает).
-//  bean / milk / extra — себестоимость, как в MENU_ITEMS; add — сколько добавляет к ожидаемой гостями цене.
+//  g / ml / extra — рецептура, как в MENU_ITEMS (extra сиропа и топпинга — их себестоимость); add — сколько добавляет к ожидаемой гостями цене.
 const MIX = {
   level: 5,             // с какого уровня открыта лаборатория вкуса
   cost: 15_000,         // продукты на одну дегустацию (раз в игровой день)
@@ -2008,36 +2043,36 @@ const MIX = {
   nameMax: 20,
   xp: 25, beans: 3,     // награда за принятый рецепт
   bases: [
-    { id: "esp",    icon: "☕", name: "Эспрессо",   base: 1100, bean: 1, extra: 0 },
-    { id: "brew",   icon: "🫗", name: "Фильтр",     base: 1000, bean: 1.2, extra: 0 },
-    { id: "matcha", icon: "🍵", name: "Матча",      base: 1300, bean: 0, extra: 260 },
-    { id: "cocoa",  icon: "🍫", name: "Какао",      base: 1000, bean: 0, extra: 140 },
-    { id: "tea",    icon: "🫖", name: "Чёрный чай", base: 700,  bean: 0, extra: 60 },
+    { id: "esp",    icon: "☕", name: "Эспрессо",   base: 1800, g: 18, extra: 0 },
+    { id: "brew",   icon: "🫗", name: "Фильтр",     base: 1600, g: 20, extra: 0 },
+    { id: "matcha", icon: "🍵", name: "Матча",      base: 2100, g: 0, extra: 450 },
+    { id: "cocoa",  icon: "🍫", name: "Какао",      base: 1600, g: 0, extra: 250 },
+    { id: "tea",    icon: "🫖", name: "Чёрный чай", base: 1100, g: 0, extra: 120 },
   ],
   milks: [
-    { id: "none",  name: "Без молока",  add: 0,   milk: 0,   extra: 0,   like: { brew: 1, matcha: -2, cocoa: -2 } },
-    { id: "cow",   name: "Коровье",     add: 200, milk: 1.2, extra: 0,   like: { esp: 1, cocoa: 2, tea: 1 } },
-    { id: "oat",   name: "Овсяное",     add: 350, milk: 1.2, extra: 90,  like: { esp: 1, matcha: 2, brew: -1 } },
-    { id: "coco",  name: "Кокосовое",   add: 350, milk: 1.2, extra: 110, like: { matcha: 1, cocoa: 1, tea: -1 } },
-    { id: "cond",  name: "Сгущёнка",    add: 250, milk: 0.3, extra: 80,  like: { esp: 1, tea: 1, matcha: -1, brew: -1 } },
+    { id: "none",  name: "Без молока",  add: 0,   ml: 0,   extra: 0,   like: { brew: 1, matcha: -2, cocoa: -2 } },
+    { id: "cow",   name: "Коровье",     add: 300, ml: 200, extra: 0,   like: { esp: 1, cocoa: 2, tea: 1 } },
+    { id: "oat",   name: "Овсяное",     add: 550, ml: 200, extra: 130, like: { esp: 1, matcha: 2, brew: -1 } },
+    { id: "coco",  name: "Кокосовое",   add: 550, ml: 200, extra: 160, like: { matcha: 1, cocoa: 1, tea: -1 } },
+    { id: "cond",  name: "Сгущёнка",    add: 400, ml: 50,  extra: 130, like: { esp: 1, tea: 1, matcha: -1, brew: -1 } },
   ],
   syrups: [
-    { id: "none",    name: "Без сиропа",       add: 0,   extra: 0,   like: { brew: 1 } },
-    { id: "vanilla", name: "Ваниль",           add: 200, extra: 70,  like: { esp: 1, cocoa: 1, matcha: 1 } },
-    { id: "salt",    name: "Солёная карамель", add: 250, extra: 90,  like: { esp: 2, cocoa: 1, tea: -1 } },
-    { id: "lavender",name: "Лаванда",          add: 250, extra: 100, like: { matcha: 1, tea: 1, cocoa: -2, esp: -1 } },
-    { id: "pom",     name: "Гранат",           add: 250, extra: 110, like: { tea: 2, brew: 1, cocoa: -2, esp: -1 } },
-    { id: "date",    name: "Финик",            add: 300, extra: 120, like: { esp: 1, brew: 1, cocoa: 1 } },
-    { id: "apricot", name: "Урюк",             add: 250, extra: 100, like: { tea: 2, matcha: -1 } },
+    { id: "none",    name: "Без сиропа",       add: 0, extra: 0,   like: { brew: 1 } },
+    { id: "vanilla", name: "Ваниль",           add: 300, extra: 100,  like: { esp: 1, cocoa: 1, matcha: 1 } },
+    { id: "salt",    name: "Солёная карамель", add: 400, extra: 140,  like: { esp: 2, cocoa: 1, tea: -1 } },
+    { id: "lavender",name: "Лаванда",          add: 400, extra: 150, like: { matcha: 1, tea: 1, cocoa: -2, esp: -1 } },
+    { id: "pom",     name: "Гранат",           add: 400, extra: 160, like: { tea: 2, brew: 1, cocoa: -2, esp: -1 } },
+    { id: "date",    name: "Финик",            add: 500, extra: 180, like: { esp: 1, brew: 1, cocoa: 1 } },
+    { id: "apricot", name: "Урюк",             add: 400, extra: 150, like: { tea: 2, matcha: -1 } },
   ],
   toppings: [
-    { id: "none",    name: "Без топпинга",  add: 0,   extra: 0,   like: { brew: 1 } },
-    { id: "cinnamon",name: "Корица",        add: 100, extra: 20,  like: { esp: 1, tea: 1, cocoa: 1, matcha: -1 } },
-    { id: "marsh",   name: "Маршмеллоу",    add: 200, extra: 70,  like: { cocoa: 2, brew: -2, tea: -1 } },
-    { id: "nuts",    name: "Орехи",         add: 250, extra: 100, like: { esp: 1, cocoa: 1, tea: -1 } },
-    { id: "cream",   name: "Взбитые сливки",add: 250, extra: 90,  like: { cocoa: 1, matcha: 1, brew: -2, tea: -1 } },
-    { id: "zest",    name: "Цедра апельсина",add: 150,extra: 40,  like: { brew: 2, tea: 1, cocoa: 1 } },
-    { id: "halva",   name: "Халва",         add: 250, extra: 90,  like: { esp: 1, matcha: 1, tea: 1 } },
+    { id: "none",    name: "Без топпинга",  add: 0, extra: 0,   like: { brew: 1 } },
+    { id: "cinnamon",name: "Корица",        add: 150, extra: 30,  like: { esp: 1, tea: 1, cocoa: 1, matcha: -1 } },
+    { id: "marsh",   name: "Маршмеллоу",    add: 300, extra: 100,  like: { cocoa: 2, brew: -2, tea: -1 } },
+    { id: "nuts",    name: "Орехи",         add: 400, extra: 150, like: { esp: 1, cocoa: 1, tea: -1 } },
+    { id: "cream",   name: "Взбитые сливки",add: 400, extra: 140,  like: { cocoa: 1, matcha: 1, brew: -2, tea: -1 } },
+    { id: "zest",    name: "Цедра апельсина",add: 250, extra: 60,  like: { brew: 2, tea: 1, cocoa: 1 } },
+    { id: "halva",   name: "Халва",         add: 400, extra: 140,  like: { esp: 1, matcha: 1, tea: 1 } },
   ],
   // удачные (и неудачные) пары: два ингредиента вместе
   pairs: [

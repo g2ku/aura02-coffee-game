@@ -659,3 +659,18 @@ a.btn { display: block; text-align: center; text-decoration: none; }
 .ach.got.t1 .ach-medal { border-color: #b87b4b; }
 .ach.got.t2 .ach-medal { border-color: #c9ccd3; }
 .ach.got.t3 .ach-medal { border-color: var(--gold); box-shadow: 0 0 12px rgba(240,199,102,.4); }
+
+/* Этап 15: разбор чашки и отчёт месяца */
+.warn { color: #f0a94a; }
+.cup-open { background: none; border: 0; color: inherit; font: inherit; text-align: left; padding: 0; cursor: pointer; font-size: 14px; }
+.cup-open b { text-decoration: underline dotted var(--muted); text-underline-offset: 3px; }
+.cup-card { border-top: 1px solid var(--line); padding-top: 10px; display: flex; flex-direction: column; gap: 7px; }
+.cup-card .kv i { font-style: normal; font-size: 11px; color: var(--muted); display: inline-block; min-width: 40px; }
+.st-line small { display: block; font-size: 11px; color: var(--muted); }
+.st-line.head { font-weight: 700; border-top: 1px solid var(--line); padding-top: 8px; }
+.pie-wrap { display: flex; align-items: center; gap: 14px; }
+.pie { width: 130px; flex: none; }
+.pie-legend { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+.pie-legend div { display: grid; grid-template-columns: 10px 1fr auto; align-items: center; gap: 6px; }
+.pie-legend i { width: 10px; height: 10px; border-radius: 3px; }
+.accountant p { font-size: 13px; }

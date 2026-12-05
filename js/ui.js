@@ -33,7 +33,7 @@ function costLine(o) {
   const d = state.discounts[o.id];
   if (o.upfront) parts.push(`сразу ${money(costUp(o))}`);
   if (o.monthly) parts.push(`${money(costMonth(o))}/мес`);
-  if (o.perCup) parts.push(`${money(costCup(o))} за чашку`);
+  if (o.perCup) parts.push(`${money(costCup(o))} за порцию`);
   if (!parts.length) parts.push("бесплатно");
   return parts.join(" · ") + (d ? ` <span class="pos">(−${d}%)</span>` : "");
 }
@@ -108,7 +108,7 @@ function chartMonths(reports) {
       ${reports.map((r, i) => {
         const rev = r.revenue + (r.branchRevenue || 0);
         const bh = rev / max * (H - pad * 2);
-        return `<rect x="${pad + i * bw + bw * 0.2}" y="${H - pad - bh}" width="${bw * 0.6}" height="${bh}" rx="2" class="${r.net >= 0 ? "c-bar" : "c-bar neg"}"/>
+        return `<rect x="${pad + i * bw + bw * 0.2}" y="${H - pad - bh}" width="${bw * 0.6}" height="${bh}" rx="2" class="${statement(r).net >= 0 ? "c-bar" : "c-bar neg"}"/>
           <text x="${pad + i * bw + bw / 2}" y="${H - 4}" text-anchor="middle" class="c-txt">${r.month}</text>`;
       }).join("")}
       <text x="${pad}" y="11" class="c-txt">выручка до ${(Math.round(max / 1e5) / 10).toString().replace(".", ",")} млн · красные — месяц в минусе</text>
@@ -523,7 +523,7 @@ const screens = {
           <div><small>Себестоимость</small><b>${money(m.cupCost)}</b></div>
           <div><small>Разнообразие</small><b class="${m.factor < 0.9 ? "neg" : "pos"}">${Math.round(m.factor * 100)}%</b></div>
         </div>
-        <p class="muted">Дороже ожиданий — гости берут реже и ставят оценки ниже. Мало напитков — часть гостей уходит туда, где выбор больше. Сезонные напитки продаются лучше в свой сезон.</p>
+        <p class="muted">Нажми на название напитка — увидишь, из чего складывается его цена. Дороже ожиданий — гости берут реже и ставят оценки ниже. Мало напитков — часть гостей уходит туда, где выбор больше. Сезонные напитки продаются лучше в свой сезон.</p>
         ${MENU_ITEMS.map((it) => {
           const mi = menu[it.id];
           if (!isUnlocked("drink", it.id)) return `
@@ -539,7 +539,7 @@ const screens = {
             <div class="drink ${mi.on ? "" : "off"}">
               <div class="drink-top">
                 <button class="switch ${mi.on ? "on" : ""}" data-action="menu-toggle" data-id="${it.id}" aria-label="Включить ${it.name}" ${mi.on && onCount <= 1 ? "disabled" : ""}><i></i></button>
-                <div class="drink-name"><b>${drinkIco(it)} ${it.name}</b>${tag}</div>
+                <button class="drink-name cup-open" data-action="cup-open" data-id="${it.id}" aria-expanded="${state.cupSel === it.id}"><b>${drinkIco(it)} ${it.name}</b>${tag}</button>
                 <div class="stepper">
                   <button class="pm" data-action="menu-price" data-id="${it.id}" data-d="-1" ${!mi.on || mi.price <= MENU_PRICE_STEP * 3 ? "disabled" : ""}>−</button>
                   <b class="${ratio > 1.15 ? "neg" : ratio < 0.9 ? "pos" : ""}">${fmt(mi.price)}</b>
@@ -547,9 +547,10 @@ const screens = {
                 </div>
               </div>
               <div class="drink-info">
-                <span>себест. ${fmt(cost)} · с чашки ${fmt(mi.price - cost)} · ждут ~${fmt(exp)}</span>
+                <span>себест. ${fmt(cost)} · <b class="${shareClass(cost / mi.price * 100)}">${Math.round(cost / mi.price * 100)}%</b> · с чашки ${fmt(mi.price - cost)} · ждут ~${fmt(exp)}</span>
                 <span class="meter thin"><i style="width:${popW}%"></i></span>
               </div>
+              ${state.cupSel === it.id ? cupCard(it, mi.price) : ""}
             </div>`;
         }).join("")}
       </section>
@@ -636,7 +637,7 @@ const screens = {
         ${state.reports.length >= 2 ? `<div class="panel"><h3>📊 По месяцам</h3>${chartMonths(state.reports)}</div>` : ""}
         ${state.reports.length ? state.reports.slice().reverse().map((r) => `
           <div class="panel compact">
-            <div class="kv"><span><b>Месяц ${r.month}</b> · дни ${r.from}–${r.to}</span><b class="${r.net >= 0 ? "pos" : "neg"}">${signMoney(r.net)}</b></div>
+            <div class="kv"><span><b>Месяц ${r.month}</b> · дни ${r.from}–${r.to}</span><b class="${statement(r).net >= 0 ? "pos" : "neg"}">${signMoney(statement(r).net)}</b></div>
             <div class="kv"><span class="muted">Выручка ${money(r.revenue)} · ☕ ${r.served} · ★ ${r.avgRating.toFixed(1)}</span></div>
           </div>`).join("") : `<p class="note">Первый месячный отчёт будет на ${CONFIG.monthDays}-й день.</p>`}
         <div class="panel">
@@ -739,48 +740,17 @@ const screens = {
 
   report() {
     const r = state.report;
-    const spent = r.cogs + (r.branchCogs || 0) + r.unexpected + r.events + r.upgrades + (r.team || 0) + (r.style || 0) + r.bills.total + r.taxAccrued + r.investorCut;
-    const income = r.revenue + r.tips + r.eventIncome + (r.branchRevenue || 0);
-    const rows = [
-      ["☕ Закупки: кофе, молоко, стаканы, еда", r.cogs],
-      ["🏠 Аренда", r.bills.rent],
-      ["👥 Зарплаты", r.bills.salaries],
-      ["💡 Коммуналка, интернет, касса", r.bills.utilities],
-      ["🏦 Платежи по долгам", r.bills.loans || 0],
-      ["🧾 Налог (начислен)", r.taxAccrued],
-      ["💸 Непредвиденные расходы и события", r.unexpected + r.events],
-      ["📈 Вложения в развитие", r.upgrades],
-      ["🎁 Премии и забота о команде", r.team || 0],
-      ["🎨 Стиль и декор", r.style || 0],
-      ["🏙️ Закупки филиалов", r.branchCogs || 0],
-      ["🏙️ Аренда и команды филиалов", r.bills.branches || 0],
-      ...(r.investorCut ? [["💼 Доля инвестора", r.investorCut]] : []),
-    ].filter(([, v]) => v > 0);
+    const st = statement(r);
     return `
       <section class="screen">
         <p class="step">Отчёт · месяц ${r.month} · дни ${r.from}–${r.to}</p>
-        <h2>${r.net >= 0 ? "📈 Месяц в плюсе" : "📉 Месяц в минусе"}</h2>
+        <h2>${st.net >= 0 ? "📈 Месяц в плюсе" : "📉 Месяц в минусе"}</h2>
         <div class="hud two">
-          <div><small>Заработано</small><b class="pos">+${money(income)}</b></div>
-          <div><small>Потрачено</small><b class="neg">−${money(spent)}</b></div>
+          <div><small>Выручка</small><b class="gold">${money(st.revenue)}</b></div>
+          <div><small>Чистая прибыль</small><b class="${st.net >= 0 ? "pos" : "neg"}">${signMoney(st.net)}</b></div>
         </div>
+        ${statementPanels(r)}
         <div class="panel">${chartDays(state.history.filter((h) => h.day >= r.from && h.day <= r.to))}</div>
-        <div class="panel">
-          <div class="kv total"><span>Итог месяца</span><b class="${r.net >= 0 ? "pos" : "neg"}">${signMoney(r.net)}</b></div>
-        </div>
-        <div class="panel">
-          <h3>Куда ушли деньги</h3>
-          ${rows.map(([name, v]) => `
-            <div class="spend"><div class="kv"><span>${name}</span><b>${money(v)}</b></div>
-            <span class="meter"><i style="width:${spent ? v / spent * 100 : 0}%"></i></span></div>`).join("")}
-        </div>
-        <div class="panel">
-          <h3>Откуда пришли</h3>
-          <div class="kv"><span>Выручка</span><b>${money(r.revenue)}</b></div>
-          ${r.branchRevenue ? `<div class="kv"><span>Выручка филиалов</span><b>${money(r.branchRevenue)}</b></div>` : ""}
-          ${r.tips ? `<div class="kv"><span>Чаевые</span><b>${money(r.tips)}</b></div>` : ""}
-          ${r.eventIncome ? `<div class="kv"><span>Заказы и бонусы</span><b>${money(r.eventIncome)}</b></div>` : ""}
-        </div>
         <div class="panel">
           <h3>Гости</h3>
           <div class="kv"><span>Продано чашек</span><b>${r.served}</b></div>
@@ -789,13 +759,6 @@ const screens = {
           <div class="kv"><span>Средняя оценка</span><b class="gold">★ ${r.avgRating.toFixed(1)}</b></div>
           ${r.best ? `<div class="kv"><span>Лучший день</span><b>день ${r.best.day} · ${signMoney(r.best.profit)}</b></div>` : ""}
           ${r.worst ? `<div class="kv"><span>Худший день</span><b>день ${r.worst.day} · ${signMoney(r.worst.profit)}</b></div>` : ""}
-        </div>
-        <div class="panel">
-          <div class="kv"><span>Оплачено аренды, зарплат и долгов сегодня</span><b class="neg">−${money(r.bills.total)}</b></div>
-          ${r.investorCut ? `<div class="kv"><span>Выплачено инвестору</span><b class="neg">−${money(r.investorCut)}</b></div>` : ""}
-          <div class="kv"><span>Осталось денег</span><b class="${r.cashEnd < 0 ? "neg" : "gold"}">${money(r.cashEnd)}</b></div>
-          <div class="kv"><span>В копилке на налог</span><b>${money(r.reserveEnd)}</b></div>
-          ${r.note ? `<p class="note bad">${r.note}</p>` : ""}
         </div>
         <button class="btn ghost small" data-action="share-month">📤 Поделиться итогами месяца</button>
       </section>

@@ -22,14 +22,18 @@ const notify = (type) => { try { tg?.HapticFeedback?.notificationOccurred(type);
 const tgName = () => tg?.initDataUnsafe?.user?.first_name || "";
 
 // ---------- Состояние ----------
-const emptyLedger = (startDay = 1) => ({
-  startDay, days: 0, guests: 0, served: 0, lost: 0, cups: 0, pastry: 0,
+const emptyLedger = (startDay = 1, cashStart = null) => ({
+  startDay, cashStart,
+  // движение денег мимо отчёта о прибыли (для сверки с кассой): долги, копилка на налог, продажа улучшений, уплаченный налог и пеня
+  loanIn: 0, loanOut: 0, reserve: 0, sold: 0, taxPaid: 0, penalty: 0, days: 0, guests: 0, served: 0, lost: 0, cups: 0, pastry: 0,
   revenue: 0, tips: 0, cogs: 0, unexpected: 0, events: 0, eventIncome: 0, upgrades: 0, taxAccrued: 0, team: 0,
   branchRevenue: 0, branchCogs: 0, style: 0,
   ratingSum: 0, best: null, worst: null,
 });
 
 const freshState = () => ({
+  econVer: 0,         // 1 — цены меню в ценах 2026 года (этап 15)
+  cupSel: "",         // открытый «разбор чашки» в меню
   screen: "intro",
   characterId: null,
   customBonuses: {},
@@ -200,7 +204,7 @@ function cloudLoad() {
         const remote = JSON.parse(Array.from({ length: parts }, (_, i) => vals[`s${i}`] || "").join(""));
         if ((remote.savedAt || 0) > (state.savedAt || 0) + 1000) {
           state = { ...freshState(), ...remote };
-          migrateXp(); migrateNet(); migrateQuests(); migrateFr(); migrateLate(); migrateSoc(); migratePass(); migrateContent(); logMigrate();
+          migrateEcon(); migrateXp(); migrateNet(); migrateQuests(); migrateFr(); migrateLate(); migrateSoc(); migratePass(); migrateContent(); logMigrate();
           if (state.screen === "day" && !state.day) state.screen = "hub";
           try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (_) {}
           Sound.on = state.sound !== false;
@@ -212,6 +216,28 @@ function cloudLoad() {
 }
 function go(patch) { state = { ...state, ...patch }; save(); render(); }
 function resetGame() { try { localStorage.removeItem(SAVE_KEY); } catch (_) {} state = freshState(); render(); }
+
+// Деньги мимо прибыли записываем в ledger, чтобы отчёт месяца сходился с кассой до тенге
+const flow = (key, v) => { state.ledger = { ...state.ledger, [key]: (state.ledger[key] || 0) + v }; };
+// Переложить в налоговую копилку (v < 0 — вернуть на счёт)
+function moveReserve(v) { state.cash -= v; state.taxReserve += v; flow("reserve", v); }
+
+// Старые сохранения: цены меню переводим в цены 2026 года (пропорционально) и даём разовую компенсацию. Должна идти до migrateXp.
+function migrateEcon() {
+  if (state.econVer === 1 || !PLAYING.includes(state.screen)) return;
+  state.econVer = 1;
+  if (typeof syncMyDrinks === "function") syncMyDrinks();
+  if (state.menu) state.menu = Object.fromEntries(Object.entries(state.menu).map(([id, m]) => {
+    const it = MENU_ITEMS.find((x) => x.id === id), old = ECON.oldBase[id];
+    const k = it && old ? it.base / old : ECON.oldBaseMul;
+    return [id, { ...m, price: Math.round(m.price * k / 50) * 50 }];
+  }));
+  if (!(state.dayNum > 0)) return;
+  if (typeof syncCity === "function") syncCity();
+  const comp = Math.round(monthlyBills().total * ECON.compShare / 10_000) * 10_000;
+  state.cash += comp;
+  state.toast = ECON.updateNote + money(comp);
+}
 
 // ---------- Утилиты ----------
 const fmt = (n) => Math.round(n).toLocaleString("ru-RU").replace(/,/g, " ");
@@ -369,7 +395,7 @@ function checkGoals() {
     if (done.has(goal.id) || (goal.hidden && goal.hidden(g)) || !goal.check(g)) continue;
     done.add(goal.id);
     const rw = Math.round(goal.reward * (1 + frFx("goalPct") / 100));
-    if (rw) state.cash += rw;
+    if (rw) { state.cash += rw; flow("eventIncome", rw); }
     addXp(XP.goal, { nosave: true });
     msgs.push(`🏆 Цель выполнена: ${goal.icon} ${goal.name}${rw ? ` · награда ${money(rw)}` : ""} · +${XP.goal} XP`);
     if (goal.final && !state.won) won = true;
@@ -393,6 +419,8 @@ function monthlyBills() {
   const econ = (1 - bonus("economy") / 100) * (1 - frFx("billsPct") / 100);
   const loc = chosen("location"), staff = chosen("staff");
   let rent = loc ? costMonth(loc) * (1 + (state.rentPct || 0) / 100) : 0;
+  const br = branchList().map(branchCosts);
+  const branchRent = br.reduce((s, c) => s + c.rent, 0);
   let salaries = staff ? costMonth(staff) : 0;
   for (const u of UPGRADES) {
     const m = (u.monthly || 0) * upLevel(u.id);
@@ -404,7 +432,7 @@ function monthlyBills() {
   const decorMonthly = DECOR.reduce((s, d) => s + (state.decor?.[d.id] ? d.monthly || 0 : 0), 0);
   const branches = branchBills();
   const other = utilities + decorMonthly;
-  return { rent, salaries, utilities: other, loans, branches, total: rent + salaries + other + loans + branches };
+  return { rent, salaries, utilities: other, loans, branches, branchRent, total: rent + salaries + other + loans + branches };
 }
 
 // Бюджет на этапе подготовки
@@ -489,12 +517,21 @@ function isRecordDay(d) {
   return d.dayNum > 2 && prev.length > 0 && d.totals.served > Math.max(...prev.map((h) => h.served));
 }
 
-// Себестоимость одного напитка
-function itemCost(it) {
+// Себестоимость одной чашки по статьям (рецептура напитка × цены выбранных поставщиков)
+function itemParts(it) {
   const econ = (1 - bonus("economy") / 100) * (1 + (pFx("cupCostPct") + regFx("cupCostPct") + netFx("cupCostPct")) / 100) * diff().costs * (curCity().cost || 1);
   const bean = costCup(chosen("beans") || {}), milk = costCup(chosen("milk") || {}), cups = costCup(chosen("cups") || {});
-  return (bean * it.bean + milk * it.milk + cups + CONFIG.consumables + it.extra) * econ;
+  return [
+    { id: "bean", name: `Зерно, ${it.g} г`, v: bean * it.g / ECON.beanDose },
+    { id: "milk", name: `Молоко, ${it.ml} мл`, v: milk * it.ml / ECON.milkDose },
+    { id: "cup", name: "Стакан, крышка, держатель", v: cups * (it.cup ?? 1) },
+    { id: "cons", name: "Сахар, палочка, салфетка, вода, фильтр", v: it.cons ?? 60 },
+    { id: "extra", name: "Добавки (сливки, матча, какао, лёд, чай…)", v: it.extra || 0 },
+    { id: "syrup", name: "Сироп", v: it.syrup || 0 },
+  ].filter((p) => p.v > 0).map((p) => ({ ...p, v: p.v * econ }));
 }
+const itemCost = (it) => itemParts(it).reduce((s, p) => s + p.v, 0);
+const shareClass = (pct) => (pct <= ECON.shareGood ? "pos" : pct <= ECON.shareBad ? "warn" : "neg");
 // Ожидания гостей считаем по главной точке; у филиала цены сами подстраиваются под район (shopStats: tolR)
 const itemExpected = (it) => it.base * (chosen("location")?.fx.tolerance || 1);
 // Насколько цена напитка отпугивает: 1 — нормально, меньше — дорого

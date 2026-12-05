@@ -45,6 +45,23 @@ function runOne(seed, difficulty, cityId = "almaty", days = DAYS, smart = SMART)
   return { bot, rows, run };
 }
 
+// Юнит-экономика (этап 15): доля себестоимости и структура расходов месяца (медиана по прогонам) + сверка отчётов с кассой
+function econLines(rs) {
+  const med = (a) => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)];
+  const all = rs.map((r) => r.run(`state.reports.map((x) => { const s = statement(x); return { m: x.month, rest: s.rest, check: s.delta != null, p: [s.cogs, ...["rent", "salaries", "utilities", "loans", "unexpected", "team", "style", "tax", "investor"].map((id) => s.rows.find((y) => y.id === id).v), s.net].map((v) => (s.revenue ? v / s.revenue * 100 : 0)) }; })`));
+  const names = ["себест.", "аренда", "зарплаты", "коммун.", "долги", "неожид.", "команда", "стиль", "налог", "инвестор", "чистые"];
+  const out = ["структура расходов, % выручки (медиана по прогонам):", "мес | " + names.join(" | ")];
+  for (const m of [1, 2, 3, 6]) {
+    const ms = all.map((a) => a.find((x) => x.m === m)).filter(Boolean);
+    if (ms.length) out.push(`${m} | ` + names.map((_, i) => med(ms.map((x) => x.p[i])).toFixed(1)).join(" | "));
+  }
+  const checked = all.flat().filter((x) => x.check);
+  out.push(`сверка с кассой: ${checked.length} отчётов, наибольшее расхождение ${Math.max(0, ...checked.map((x) => Math.abs(x.rest)))} ₸`);
+  const cups = rs[0].run(`MENU_ITEMS.filter((it) => !it.my).map((it) => it.id + " " + Math.round(itemCost(it)) + "/" + it.base + "=" + Math.round(itemCost(it) / it.base * 100) + "%").join("; ")`);
+  out.push("себестоимость чашки: " + cups);
+  return out.join("\n");
+}
+
 // ---------- Отчёт ----------
 function run0(expr) { return makeGame(1, "normal").run(expr); }
 const median = (a) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : null; };
@@ -109,6 +126,7 @@ for (const diff of DIFFS) {
     const at = rs.map((r) => r.rows.find((x) => x.day === cp) || r.rows[r.rows.length - 1]);
     lines.push(`${String(cp).padStart(4)} | ${M(median(at.map((x) => x.cash)))} | ${median(at.map((x) => x.lvl))} | ${median(at.map((x) => x.pts))}`);
   }
+  lines.push(econLines(rs));
   console.log(lines.join("\n") + "\n");
 }
 if (opt("report", false)) {

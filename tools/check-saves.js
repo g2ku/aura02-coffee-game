@@ -50,7 +50,7 @@ for (const f of files) {
   try {
     // как при запуске игры: core.js делает state = {...freshState(), ...load()}, потом boot()
     run(`localStorage.setItem(SAVE_KEY, ${JSON.stringify(text)}); state = { ...freshState(), ...load() };
-         migrateXp(); migrateNet(); migrateQuests(); migrateFr(); migrateLate(); migrateSoc(); migratePass(); if (typeof migrateContent === "function") migrateContent(); logMigrate(); netCheck(); checkDaily(); questSync();`, "boot");
+         migrateEcon(); migrateXp(); migrateNet(); migrateQuests(); migrateFr(); migrateLate(); migrateSoc(); migratePass(); if (typeof migrateContent === "function") migrateContent(); logMigrate(); netCheck(); checkDaily(); questSync();`, "boot");
     // экраны, доступные с главного меню: шаблоны не должны падать
     const keys = run("Object.keys(screens)");
     const skip = new Set(["intro", "story", "name", "choose", "setup", "summary", "day", "results", "report", "taxpaid", "event", "rescue", "bankrupt", "victory", "loan", "loans"]);
@@ -74,6 +74,12 @@ for (const f of files) {
     if (/NaN|undefined|\[object/.test(season)) problems.push("в экране сезона NaN/undefined");
     if (run(`isUnlocked("feature", "quests") && !state.pass`)) problems.push("нет state.pass");
     if (season) notes.push(`сезон ${run("state.pass.step")}/30`);
+    // этап 15: цены в новых ценах, старая касса не ушла в минус, отчёты по статьям сходятся
+    const econ = run(`({ v: state.econVer, capp: state.menu.cappuccino.price, cash: state.cash, card: cupCard(MENU_ITEMS.find((x) => x.id === "cappuccino"), state.menu.cappuccino.price), reps: state.reports.map((r) => statementPanels(r)).join("") })`);
+    if (econ.v !== 1) problems.push("цены не переведены (econVer)");
+    if (raw.cash >= 0 && econ.cash < raw.cash) problems.push("после миграции денег стало меньше");
+    if (/NaN|undefined|\[object/.test(econ.card + econ.reps)) problems.push("в разборе чашки или отчётах NaN/undefined");
+    if (!raw.econVer) notes.push(`капучино ${raw.menu?.cappuccino?.price ?? "—"}→${econ.capp}, касса ${(raw.cash / 1e6).toFixed(1)}→${(econ.cash / 1e6).toFixed(1)}М`);
     const branches = run("(state.branches || []).length");
     const days = branches ? LONG : DAYS;
     const bot = run(BOT, "bot");
