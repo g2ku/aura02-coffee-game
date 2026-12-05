@@ -209,6 +209,7 @@ function serviceNow(id) {
 function wearMorning() {
   const W = COSTS.wear;
   const out = { cap: 1, cost: 0, events: [] };
+  if (state.dayNum + 1 <= (state.graceUntil || 0)) return out; // первый месяц без поломок
   for (const [id, it] of wearItems()) {
     const w = state.wear[id] || 0;
     if (w < W.risk || !roll((w - W.risk) / (100 - W.risk) * W.riskMax * 100)) continue;

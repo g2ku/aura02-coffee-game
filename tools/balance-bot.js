@@ -2,7 +2,7 @@
 // ============================================================
 //  Aura02 Coffee — бот-прогон баланса (этап 8)
 //  Грузит настоящую игру (data.js + js/*.js) в Node без браузера, «играет» за типичного игрока и печатает таблицу.
-//  Запуск:  node tools/balance-bot.js [--days 200] [--seeds 5] [--diff easy,normal,hard] [--char barista|all|id,id] [--smart [--acc 0.55 --tap 1500]] [--csv файл] [--districts] [--report]
+//  Запуск:  node tools/balance-bot.js [--weak] [--days 200] [--seeds 5] [--diff easy,normal,hard] [--char barista|all|id,id] [--smart [--acc 0.55 --tap 1500]] [--csv файл] [--districts] [--report]
 //  Воспроизводимо: случайность — по seed (1..N), одинаковые параметры дают одинаковый результат.
 //  Бот: набор «Рекомендуемый» (RECOMMENDED), час пик пропускает, тапы не делает, на событиях берёт самый выгодный выбор,
 //  тратит деньги по очереди улучшений при запасе кассы, открывает точки как только позволяют уровень и деньги.
@@ -21,15 +21,19 @@ let CHAR = "barista";
 
 const { makeGame, BOT, ROOT } = require("./bot-lib");
 
+// «Слабый игрок» (этап 17): цены не по качеству, без мастера по графику, на налог копит лишь половину; в боте — оставляет только полмесяца платежей и берёт случайный выбор на событиях
+const WEAK_SETUP = `state.choices = { ...state.choices, furniture: "eco", price: "p1600", pastry: "showcase" };`;
 function runOne(seed, difficulty, cityId = "almaty", days = DAYS, smart = SMART) {
-  const { run } = makeGame(seed, difficulty, { tap: +opt("tap", 1500), buf: +opt("buf", 1.0) });
+  const { run } = makeGame(seed, difficulty, { tap: +opt("tap", 1500), buf: +opt("buf", 1.0), weak: !!opt("weak", false) });
   // быстрая «настройка»: рекомендуемый набор из data.js (RECOMMENDED) и открытие дверей
   run(`
     state = { ...freshState(), screen: "setup", fr: { ...freshState().fr, city: ${JSON.stringify(cityId)} }, characterId: ${JSON.stringify(CHAR)}, difficulty: ${JSON.stringify(difficulty)}, name: "Bot" };
     syncCity();
     state.choices = { ...RECOMMENDED.choices };
     ${typeof opt("noop", false) === "never" ? "" : ""}
+    ${opt("weak", false) ? WEAK_SETUP : ""}
     openDoors();
+    ${opt("weak", false) ? "state.autoTo = false; state.taxAuto = 0.5;" : ""}
   `, "setup");
   const bot = run(BOT, "bot");
   bot.smart = smart; bot.acc = ACC;
@@ -51,7 +55,7 @@ function econLines(rs) {
   const all = rs.map((r) => r.run(`state.reports.map((x) => { const s = statement(x); return { m: x.month, rest: s.rest, check: s.delta != null, p: [s.cogs, ...["waste", "rent", "salaries", "payroll", "utilities", "acquiring", "maintenance", "loans", "unexpected", "team", "style", "vat", "tax", "investor"].map((id) => s.rows.find((y) => y.id === id).v), s.net].map((v) => (s.revenue ? v / s.revenue * 100 : 0)) }; })`));
   const names = ["себест.", "списания", "аренда", "зарплаты", "взносы", "коммун.", "эквайр.", "техника", "долги", "неожид.", "команда", "стиль", "НДС", "налог", "инвестор", "чистые"];
   const out = ["структура расходов, % выручки (медиана по прогонам):", "мес | " + names.join(" | ")];
-  for (const m of [1, 2, 3, 6]) {
+  for (const m of [1, 2, 3, 6, 9, 12]) {
     const ms = all.map((a) => a.find((x) => x.m === m)).filter(Boolean);
     if (ms.length) out.push(`${m} | ` + names.map((_, i) => med(ms.map((x) => x.p[i])).toFixed(1)).join(" | "));
   }
@@ -157,7 +161,7 @@ if (opt("districts", false)) {
     const cheap = rows.filter((x) => !["center", "mall"].includes(x.id));
     const avgCheap = cheap.reduce((a, x) => a + x.days, 0) / cheap.length;
     console.log(`\n### ${cityId}  (среднее по району ${Math.round(avg)} дн., без центра и ТРЦ ${Math.round(avgCheap)} дн.)`);
-    for (const x of rows.sort((a, b) => a.days - b.days)) console.log(`${x.id.padEnd(8)} вложение ${M(x.cost).padStart(6)}  выручка/день ${String(x.rev).padStart(7)} прибыль/день ${String(Math.round(x.daily)).padStart(7)}  окупаемость ${String(x.days).padStart(4)} дн.  (${(x.days / avgCheap).toFixed(2)}× от дешёвых)`);
+    for (const x of rows.sort((a, b) => a.days - b.days)) console.log(`${x.id.padEnd(8)} вложение ${M(x.cost).padStart(6)}  выручка/день ${String(x.rev).padStart(7)} прибыль/день ${String(Math.round(x.daily)).padStart(7)}  чистые ${String(x.netPct).padStart(5)}%  окупаемость ${String(x.days).padStart(4)} дн.  (${(x.days / avgCheap).toFixed(2)}× от дешёвых)`);
   }
 }
 if (opt("months", false)) {

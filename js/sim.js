@@ -43,13 +43,14 @@ function simulateDay(d, weather, opts = {}) {
   let milkLeft = stock.milk, pastryLeft = stock.pastry;
   const cupCost = s.cupCost * (1 + effectSum("cupCost") / 100);
   const breakdown = s.breakdown + effectSum("breakdown");
+  const soft = d <= COSTS.grace.calmDays, noBreak = d <= (state.graceUntil || 0); // первые дни не наказываем, первый месяц без поломок
 
   const ev = { breakHour: null, blogHour: null, inspectHour: null, tipHour: null, oopsHour: null };
-  if (roll(Math.max(0, breakdown - luck / 5))) ev.breakHour = randInt(1, 10);
+  if (roll(Math.max(0, breakdown - luck / 5)) && !noBreak) ev.breakHour = randInt(1, 10);
   if (d !== 2 && roll(5 + luck / 3 + bonus("charisma") / 4 + regFx("blogger"))) ev.blogHour = randInt(1, 8);
-  if (roll(8) && d > (state.cleanUntil || 0)) ev.inspectHour = randInt(1, 11);
+  if (roll(8) && d > (state.cleanUntil || 0) && !soft) ev.inspectHour = randInt(1, 11);
   if (roll(8 + luck / 2)) ev.tipHour = randInt(0, 12);
-  if (roll(UNEXPECTED_CHANCE - luck / 6)) ev.oopsHour = randInt(0, 12);
+  if (roll(UNEXPECTED_CHANCE - luck / 6) && !soft) ev.oopsHour = randInt(0, 12);
   if (ev.blogHour !== null) {
     const extraGuests = Math.round(target * 0.15) + 3;
     for (let g = 0; g < extraGuests; g++) perHour[randInt(ev.blogHour, HOUR_WEIGHTS.length - 1)]++;
@@ -206,7 +207,7 @@ function startDay() {
   const cleanUntil = plan.cleanDays ? dayNum + plan.cleanDays : state.cleanUntil;
 
   // Ситуация во время дня
-  if (dayNum >= 3 && roll(DAY_DECISION_CHANCE)) {
+  if (dayNum > COSTS.grace.calmDays && roll(DAY_DECISION_CHANCE)) {
     const pool = DAY_DECISIONS.filter((x) => x.needs !== "staff" || hasHired());
     const pick = pool[randInt(0, pool.length - 1)];
     day.decision = { id: pick.id, hour: randInt(2, 10), result: null };
@@ -286,7 +287,7 @@ function payTax() {
   const owed = state.taxOwed;
   const fromReserve = Math.min(owed, state.taxReserve);
   let rest = owed - fromReserve;
-  let penalty = 0, later = 0;
+  let penalty = 0, later = 0, deferred = false;
   state.taxReserve -= fromReserve;
   if (rest > 0) {
     // «Налоговая стена» (этап 11): если после налога не хватит на платежи месяца — платим не меньше половины, остальное через месяц без пени
@@ -299,13 +300,19 @@ function payTax() {
       later = rest - now;
       state.cash -= now; rest = now;
       if (later > 0) state.taxLater = { amt: later, day: state.dayNum + CONFIG.monthDays };
-    } else { penalty = Math.round(rest * 0.2); state.cash -= rest + penalty; }
+    } else {
+      // этап 17: денег меньше половины — налоговая даёт отсрочку на месяц целиком, но с пеней
+      deferred = true;
+      later = Math.round(rest * (1 + COSTS.taxDeferFine));
+      state.taxLater = { amt: later, day: state.dayNum + CONFIG.monthDays };
+      rest = 0;
+    }
   }
   state.taxOwed = 0;
   if (rest > 0) flow("taxPaid", rest + penalty);
   if (penalty) flow("penalty", penalty);
-  if (!penalty && owed > 0) state.cleanTax = (state.cleanTax || 0) + 1;
-  return { owed, fromReserve, fromCash: rest, penalty, later, cashEnd: state.cash };
+  if (!penalty && !deferred && owed > 0) state.cleanTax = (state.cleanTax || 0) + 1;
+  return { owed, fromReserve, fromCash: rest, penalty, later, deferred, cashEnd: state.cash };
 }
 
 function proceed() {
@@ -382,6 +389,7 @@ function nextEvent() {
     }
   }
   if (state.dayNum - (state.lastEventDay ?? -99) <= EVENT_COOLDOWN) return null;
+  if (state.dayNum < COSTS.grace.calmDays) return null;
   if (!roll(NIGHT_EVENT_CHANCE * (0.7 + 0.3 * diff().badEvents))) return null;
   const blocked = new Set([...state.effects.map((e) => e.source), ...(state.recentEvents || [])]);
   const pool = EVENTS.filter((e) => !blocked.has(e.id) && !e.requires || (e.requires === "brotherLoan" && hasLoan("brother") && !blocked.has(e.id)));
@@ -593,7 +601,7 @@ function openDoors() {
   notify("success");
   window.scrollTo(0, 0);
   go({
-    screen: "hub", cash: budget().left, econVer: 1, ...freshOps(), opsVer: 1, dayNum: 0, pop: 0, effects: [], ratings: [], history: [],
+    screen: "hub", cash: budget().left, econVer: 1, realVer: 1, graceUntil: COSTS.grace.days, realNews: null, ...freshOps(), opsVer: 1, dayNum: 0, pop: 0, effects: [], ratings: [], history: [],
     upgrades: {}, taxOwed: 0, taxReserve: 0, ledger: emptyLedger(1, budget().left), reports: [], queue: [], menu: startMenu(), rival: null, rivalDay: randInt(RIVAL.appearDay[0], RIVAL.appearDay[1]),
     lastLogin: "", streak: 0, dailyPending: null,
     mp: freshState().mp, mpVer: 1,

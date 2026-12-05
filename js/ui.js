@@ -366,7 +366,7 @@ const screens = {
     const taxShort = Math.max(0, state.taxOwed - state.taxReserve);
     const dm = daysToMonthEnd(), dt = daysToTax();
     const vatDue = vatEstimate();
-    const reserveWarn = state.cash < bills.total + vatDue && dm <= 7;
+    const reserveWarn = state.cash < bills.total + vatDue; // кассовый разрыв: меньше месяца платежей
     return `
       <section class="screen">
         <div class="hub-top">
@@ -393,6 +393,9 @@ const screens = {
         ${!state.hintsOff && HINTS[state.dayNum + 1] ? `<div class="hint"><p>${HINTS[state.dayNum + 1]}</p><button class="hint-x" data-action="hints-off" aria-label="Скрыть подсказки">✕</button></div>` : ""}
         ${state.toast ? `<p class="note">${state.toast}</p>` : ""}
         ${shopHud(state.dayNum, state.cash, state.ratings, "Отработано дней")}
+        ${realNewsCard()}
+        ${gapCard(bills.total + vatDue, dm)}
+        ${softCard()}
 
         <div class="panel">
           <h3>📋 План на день</h3>
@@ -427,7 +430,6 @@ const screens = {
           ${state.loans?.length ? `<div class="kv"><span>🏦 Долги · ${state.loans.length}</span><b class="neg">${money(debtTotal())}</b></div>` : ""}
           ${state.taxLater ? `<div class="kv"><span>🗓️ Налог в рассрочке</span><b>${money(state.taxLater.amt)} · день ${state.taxLater.day}</b></div>` : ""}
           ${taxShort > 0 ? `<p class="muted">Не отложено ${money(taxShort)}. Решай сам: отложить или пустить в развитие.</p>` : ""}
-          ${reserveWarn ? `<p class="note bad">⚠️ Денег может не хватить на ежемесячные платежи.</p>` : ""}
           ${taxWarnText() ? `<p class="note bad">${taxWarnText()}</p>` : ""}
         </div>
 
@@ -797,7 +799,7 @@ const screens = {
           <div class="kv"><span>Из копилки</span><b>${money(r.fromReserve)}</b></div>
           <div class="kv"><span>Со счёта</span><b class="${r.fromCash ? "neg" : ""}">${money(r.fromCash)}</b></div>
           ${r.penalty ? `<div class="kv"><span>Пеня за неуплату</span><b class="neg">${money(r.penalty)}</b></div>` : ""}
-          ${r.later ? `<div class="kv"><span>🗓️ Рассрочка: остаток через ${CONFIG.monthDays} дн.</span><b>${money(r.later)}</b></div><p class="muted">Денег после налога не хватило бы на платежи месяца, поэтому вторую часть налога перенесли — без пени.</p>` : ""}
+          ${r.later ? `<div class="kv"><span>🗓️ Рассрочка: остаток через ${CONFIG.monthDays} дн.</span><b>${money(r.later)}</b></div><p class="muted">${r.deferred ? `Денег не набралось даже на половину налога: дали отсрочку на месяц с пеней ${COSTS.taxDeferFine * 100}%. Откладывай в копилку — в «Финансах» это можно включить автоматически.` : "Денег после налога не хватило бы на платежи месяца, поэтому вторую часть налога перенесли — без пени."}</p>` : ""}
           <div class="kv total"><span>Осталось денег</span><b class="gold">${money(r.cashEnd)}</b></div>
         </div>
       </section>
@@ -1003,7 +1005,8 @@ const screens = {
             <div class="up">
               <div class="up-head"><span class="opt-ico">${L.icon}</span>
                 <div class="opt-body"><b>${L.name}</b><span class="muted">${L.desc}</span>
-                  <span class="cost">${blocked || (ch < 100 ? `Шанс согласия ${ch}%` : "Одобрят точно")} · до ${money(L.max)}</span></div>
+                  <span class="cost">${blocked || (ch < 100 ? `Шанс согласия ${ch}%` : "Одобрят точно")} · до ${money(L.max)}</span>
+                  ${blocked ? "" : `${blocked ? "" : `<span class="muted">${loanPriceText(L, loanAmounts(L, need)[0])}</span>`}`}</div>
               </div>
               ${blocked ? "" : `<div class="row wrap">${loanAmounts(L, need).map((a) =>
                 `<button class="btn small ${a >= need && need ? "primary" : "ghost"}" data-action="take-loan" data-id="${L.id}" data-amount="${a}">Взять ${money(a)}</button>`).join("")}</div>`}

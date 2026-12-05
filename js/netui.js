@@ -30,7 +30,7 @@ function networkPanel() {
         const b = p.b;
         const last = p.main ? state.history[state.history.length - 1] : null;
         return `<div class="kv net-row" data-action="${p.main ? "set-at" : "br-open"}" data-id="${p.id}"><span>${p.icon} ${esc(p.name)}${p.main ? " · главная" : ""}<br/><small class="muted">${b ? `${b.rating ? "★ " + b.rating.toFixed(1) + " · " : ""}${specOf(b) ? specOf(b).icon + " " + specOf(b).name : ""}` : last ? `★ ${last.rating}` : ""}</small></span>
-          <b class="${b ? ((b.lastProfit || 0) >= 0 ? "pos" : "neg") : "muted"}">${b ? (b.lastProfit != null ? signMoney(b.lastProfit) + "/д" : "открытие") : "ты здесь"}</b></div>`;
+          <b class="${b ? ((branchNetDay(b) || 0) >= 0 ? "pos" : "neg") : "muted"}">${b ? (b.lastProfit != null ? signMoney(branchNetDay(b)) + "/д" : "открытие") : "ты здесь"}</b></div>`;
       }).join("")}
       ${nextBlock ? `<p class="muted">${nextBlock}</p>` : `<p class="muted">Все районы заняты 🎉</p>`}
       ${branchList().length && branchGoalsLeft() ? `<p class="muted">🎯 Целей филиалов впереди: ${branchGoalsLeft()}</p>` : ""}
@@ -121,7 +121,7 @@ function districtCard(id) {
   if (isMain) return `<div class="panel dcard">${head}<p class="note">☕ Здесь твоя главная точка.</p></div>`;
   if (b) {
     return `<div class="panel dcard">${head}
-      <div class="kv"><span>${specOf(b)?.icon || ""} ${esc(specOf(b)?.name || "")} · управляющий ${esc(b.mgr?.n || "—")}</span><b class="${(b.lastProfit || 0) >= 0 ? "pos" : "neg"}">${b.lastProfit != null ? signMoney(b.lastProfit) + "/д" : "—"}</b></div>
+      <div class="kv"><span>${specOf(b)?.icon || ""} ${esc(specOf(b)?.name || "")} · управляющий ${esc(b.mgr?.n || "—")}</span><b class="${(branchNetDay(b) || 0) >= 0 ? "pos" : "neg"}">${b.lastProfit != null ? signMoney(branchNetDay(b)) + "/д" : "—"}</b></div>
       <div class="row wrap"><button class="btn small primary" data-action="br-open" data-id="${b.id}">⚙️ Управлять</button><button class="btn small ghost" data-action="set-at" data-id="${b.id}" data-go="hub">▶ Играть здесь</button></div></div>`;
   }
   if (blk) return `<div class="panel dcard">${head}<p class="note bad">🔒 ${esc(blk)}</p></div>`;
@@ -137,7 +137,7 @@ function districtCard(id) {
     <h3>Управляющий <span class="muted">— один из трёх кандидатов</span></h3>
     <div class="mgrs">${cands.map((m, i) => mgrCardHtml(m, sel.spec, sel.mi === i, "open-mgr", i)).join("")}</div>
     <div class="kv"><span>Открытие (${branchList().length + 1}-й филиал)</span><b class="${ok ? "gold" : "neg"}">${money(cost)}</b></div>
-    <div class="kv"><span class="muted">Расходы в месяц: аренда + команда + управляющий</span><b>${money(L.monthly + BRANCH.staffMonthly + mgrPay(cands[sel.mi], sel.spec))}</b></div>
+    <div class="kv"><span class="muted">Расходы в месяц: аренда, команда, управляющий, взносы, коммуналка</span><b>${money(branchFixed({ locId: sel.d, spec: sel.spec, mgr: cands[sel.mi] }).total)}</b></div>
     <p class="muted">Выходит на полную мощность постепенно — за ~${BRANCH.rampDays} дней.</p>
     ${risk.risky && ok ? `<p class="note bad">⚠️ После открытия останется ${money(risk.after)} — меньше 1,5 месяцев платежей (нужно ≈ ${money(risk.need)}${risk.taxSoon ? `, и ещё налог ${money(risk.taxSoon)} через ${daysWord(risk.dt)}` : ""}). Копи ещё или потом налог придётся платить в долг.</p>` : ""}
     ${risk.risky && ok && state.openOk !== id
@@ -163,6 +163,24 @@ function netGoalsPanel() {
       const [cur, max] = x.progress(g), ok = done.has(x.id);
       return `<div class="goal ${ok ? "done" : ""}"><div class="kv"><span>${x.icon} ${x.name}</span><b class="${ok ? "pos" : "muted"}">${ok ? "✓" : `${cur}/${max}`}${!ok && x.reward ? ` · +${fmt(x.reward / 1000)}k` : ""}</b></div>${ok ? "" : `<span class="meter"><i style="width:${clamp(cur / max * 100, 0, 100)}%"></i></span>`}</div>`;
     }).join("")}</div>`;
+}
+
+// Месяц филиала по тем же статьям, что у главной (по вчерашнему дню × 30)
+function branchPnlPanel(b) {
+  const m = CONFIG.monthDays, has = b.lastRevenue > 0;
+  const p = branchPnl(b, (b.lastRevenue || 0) * m, (b.lastCogs || 0) * m);
+  const rows = [
+    ["Себестоимость и списания", p.cogs + p.waste], ["Аренда", p.rent], ["Бариста (со сменными) и управляющий", p.staff + p.mgr], ["Взносы с зарплат", p.payroll],
+    ["Коммуналка, интернет, касса", p.utilities], ["Техника и эквайринг", p.maint + p.fees], ["Налог с выручки", p.tax], ["НДС", p.vat],
+  ].filter((x) => x[1] >= 1);
+  const pct = (v) => (has ? ` <i>${Math.round(v / p.rev * 100)}%</i>` : "");
+  return `<div class="panel">
+    <h3>Месяц точки ${has ? "(по вчерашнему дню)" : "— расходы"}</h3>
+    ${has ? `<div class="kv"><span>Выручка</span><b>${money(p.rev)}</b></div>` : ""}
+    ${rows.map(([n, v]) => `<div class="kv"><span>${n}</span><b>${money(v)}${pct(v)}</b></div>`).join("")}
+    ${has ? `<div class="kv total"><span>Чистыми</span><b class="${p.net >= 0 ? "pos" : "neg"}">${signMoney(p.net)}${pct(p.net)}</b></div>` : ""}
+    <p class="muted">Хорошая точка оставляет 8–15% выручки. Первые месяцы, пока копятся гости, она в минусе — это нормально.</p>
+  </div>`;
 }
 
 const netScreens = {
@@ -205,7 +223,7 @@ const netScreens = {
         <div class="hud">
           <div><small>Оценка</small><b>${b.rating ? "★ " + b.rating.toFixed(1) : "—"}</b></div>
           <div><small>Гостей вчера</small><b>${b.lastGuests ?? "—"}</b></div>
-          <div><small>Прибыль/день</small><b class="${(b.lastProfit || 0) >= 0 ? "pos" : "neg"}">${b.lastProfit != null ? fmt(b.lastProfit / 1000) + "k" : "—"}</b></div>
+          <div><small>Чистыми/день</small><b class="${(branchNetDay(b) || 0) >= 0 ? "pos" : "neg"}">${b.lastProfit != null ? fmt(branchNetDay(b) / 1000) + "k" : "—"}</b></div>
         </div>
         <div class="panel">
           <div class="kv"><span>🙂 Постоянный поток</span><b>~${Math.round(b.pop)} из ${Math.round(cap)}</b></div>
@@ -244,13 +262,7 @@ const netScreens = {
 
         ${branchTrainPanel(b)}
 
-        <div class="panel">
-          <h3>Расходы в месяц</h3>
-          <div class="kv"><span>Аренда</span><b>${money(costs.rent)}</b></div>
-          <div class="kv"><span>Два бариста</span><b>${money(costs.staff)}</b></div>
-          <div class="kv"><span>Управляющий</span><b>${money(costs.mgr)}</b></div>
-          <div class="kv total"><span>Итого</span><b>${money(costs.total)}</b></div>
-        </div>
+        ${branchPnlPanel(b)}
         ${branchClosePanel(b)}
       </section>
       ${bar(`<button class="btn ghost" data-action="open-network">← К карте</button>`)}`;

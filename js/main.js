@@ -304,6 +304,7 @@ const actions = {
     keepScroll({ cash: state.cash - sum, loans: state.loans.filter((x) => x.id !== l.id), toast: `✅ ${l.icon} ${l.title}: долг закрыт` });
   },
   "go-bankrupt": () => go({ screen: "bankrupt" }),
+  "real-news-ok": () => { haptic(); keepScroll({ realNews: null }); },
   "open-settings": () => { window.scrollTo(0, 0); go({ screen: "settings", toast: "", exportShown: false, confirmReset: false }); },
   "toggle-hints": () => keepScroll({ hintsOff: !state.hintsOff }),
   "export-save": () => keepScroll({ exportShown: true }),
@@ -318,7 +319,7 @@ const actions = {
     const box = document.getElementById("importBox");
     try {
       state = importCode(box.value);
-      migrateEcon(); migrateOps(); migrateXp(); migrateNet(); migrateQuests(); migrateFr(); migrateLate(); migrateSoc(); migratePass(); migrateContent();
+      migrateEcon(); migrateOps(); migrateReal(); migrateXp(); migrateNet(); migrateQuests(); migrateFr(); migrateLate(); migrateSoc(); migratePass(); migrateContent();
       save(); notify("success"); Sound.good();
       window.scrollTo(0, 0);
       go({ toast: `✅ Прогресс загружен: день ${state.dayNum}, ${money(state.cash)}.` });
@@ -426,6 +427,7 @@ function boot() {
   Sound.on = state.sound !== false;
   migrateEcon();
   migrateOps();
+  migrateReal();
   migrateXp();
   migrateNet();
   migrateQuests();

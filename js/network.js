@@ -73,7 +73,7 @@ function ptExtraPct(b, d, quality) {
   const dist = distById(b.locId);
   if (!dist) return 0;
   let p = dist.fit?.[b.spec] || 0;
-  p -= rivalDistPct(b, quality);
+  p -= rivalDistPct(b, quality) * (diff().rival || 1);
   p -= Math.max(0, pointCount() - 2) * BRANCH.cannibal * 100;
   p += dist.season?.[seasonKey(d)] || 0;
   return p;
@@ -84,12 +84,29 @@ const mgrPay = (m, spec) => m ? Math.round((MGR.base + MGR.perSkill * m.sk) * (1
 function branchCosts(b) {
   const econ = (1 - bonus("economy") / 100) * (1 - frFx("billsPct") / 100);
   const sal = 1 + (specOf(b)?.fx.salaryPct || 0) / 100;
-  const rent = (distLoc(b.locId)?.monthly || 0) * (distById(b.locId)?.premium?.monthly || 1) * (1 + (b.rentPct || 0) / 100) * econ; // premium — наценка «дорогих» районов (центр, ТРЦ)
-  const staff = BRANCH.staffMonthly * sal * econ;
+  const rent = (distLoc(b.locId)?.monthly || 0) * (distById(b.locId)?.premium?.monthly || 1) * (1 + (b.rentPct || 0) / 100) * econ * (diff().rent || 1); // premium — наценка «дорогих» районов (центр, ТРЦ)
+  // загруженной точке нужны сменные бариста: часть выручки сверх порога уходит им (b.revDay — сглаженная выручка в день)
+  const busy = Math.max(0, (b.revDay || 0) * CONFIG.monthDays - BRANCH.busyFrom) * BRANCH.busyShare;
+  const staff = (BRANCH.staffMonthly * sal + busy) * econ;
   const mgr = mgrPay(b.mgr, b.spec) * econ;
   return { rent, staff, mgr, total: rent + staff + mgr };
 }
 const branchBills = () => branchList().reduce((s, b) => s + branchCosts(b).total, 0);
+// Все расходы филиала за месяц, кроме тех, что зависят от выручки: аренда, команда, управляющий, взносы, коммуналка, техника
+function branchFixed(b, day = state.dayNum + 1) {
+  const c = branchCosts(b);
+  const payroll = (c.staff + c.mgr) * COSTS.payrollTax;
+  const utilities = COSTS.branchUtilities * (1 - bonus("economy") / 100) * (1 - frFx("billsPct") / 100) * utilityMul(day).mul;
+  const maint = COSTS.wear.branchMonthly;
+  return { ...c, payroll, utilities, maint, total: c.rent + c.staff + c.mgr + payroll + utilities + maint };
+}
+// Прибыль филиала за месяц по тем же статьям, что и у главной. rev, cogs — за месяц
+function branchPnl(b, rev, cogs, vat = !!state.vatDay && !diff().noVat) {
+  const f = branchFixed({ ...b, revDay: rev / CONFIG.monthDays });
+  const waste = cogs * COSTS.stock.autoWaste, fees = rev * feeRate(), tax = rev * CONFIG.taxRate;
+  const vatSum = vat ? COSTS.vat.rate / (1 + COSTS.vat.rate) * Math.max(0, rev - cogs) : 0;
+  return { ...f, rev, cogs, waste, fees, tax, vat: vatSum, net: rev - cogs - f.total - waste - fees - tax - vatSum };
+}
 
 // Стоимость открытия точки в районе (растёт с каждой новой точкой)
 function openCost(distId, idx = branchList().length) {
@@ -166,7 +183,8 @@ function autoDay(id, d, weather) {
 function noteBranchDay(b, r) {
   const ratings = [...(b.ratings || []), r.rating].slice(-14);
   const rate = b.rate ? b.rate * 0.8 + r.profit * 0.2 : r.profit;
-  return { ...b, pop: r.pop, ratings, rating: ratings.reduce((a, x) => a + x, 0) / ratings.length, rate, lastGuests: r.guests, lastRevenue: r.revenue, lastCogs: r.cogs, lastProfit: r.profit };
+  const revDay = b.revDay ? b.revDay * 0.8 + r.revenue * 0.2 : r.revenue;
+  return { ...b, revDay, pop: r.pop, ratings, rating: ratings.reduce((a, x) => a + x, 0) / ratings.length, rate, lastGuests: r.guests, lastRevenue: r.revenue, lastCogs: r.cogs, lastProfit: r.profit };
 }
 const netMonthRevenue = () => Math.max(state.ledger.revenue + (state.ledger.branchRevenue || 0), ...(state.reports || []).map((r) => r.revenue + (r.branchRevenue || 0)), 0);
 
@@ -234,7 +252,10 @@ function hireManager(b, idx) {
 }
 
 // ---------- Офлайн-выручка ----------
-const offlineRate = (b) => (b.rate || 0) * (1 + branchFx("offlinePct", b) / 100); // прибыль в игровой день
+// Чистая прибыль филиала в день по вчерашним выручке и себестоимости — её показываем игроку
+const branchNetDay = (b) => (b.lastProfit == null ? null : branchPnl(b, (b.lastRevenue || 0) * CONFIG.monthDays, (b.lastCogs || 0) * CONFIG.monthDays).net / CONFIG.monthDays);
+// b.rate — валовая прибыль в день; из неё вычитаем дневную долю постоянных расходов точки и сборы, чтобы сундук не был подарком
+const offlineRate = (b) => Math.max(0, (b.rate || 0) * 0.9 - branchFixed(b).total / CONFIG.monthDays) * (1 + branchFx("offlinePct", b) / 100);
 function chestParts(hours) {
   return branchList().map((b) => ({ id: b.id, amount: Math.round((offlineRate(b) * BRANCH.offline.dayPerHour * hours) / 1000) * 1000 })).filter((x) => x.amount > 0);
 }

@@ -47,6 +47,9 @@ const freshOps = () => ({
 
 const freshState = () => ({
   opsVer: 0,          // 1 — расходы этапа 16 включены
+  realVer: 0,         // 1 — баланс «как в жизни» (этап 17)
+  graceUntil: 0,      // до этого дня: половина аренды и без поломок
+  realNews: null,     // событие «Новые цены и Налоговый кодекс 2026» для старого сохранения: { comp, before, after }
   ...freshOps(),
   econVer: 0,         // 1 — цены меню в ценах 2026 года (этап 15)
   cupSel: "",         // открытый «разбор чашки» в меню
@@ -220,7 +223,7 @@ function cloudLoad() {
         const remote = JSON.parse(Array.from({ length: parts }, (_, i) => vals[`s${i}`] || "").join(""));
         if ((remote.savedAt || 0) > (state.savedAt || 0) + 1000) {
           state = { ...freshState(), ...remote };
-          migrateEcon(); migrateOps(); migrateXp(); migrateNet(); migrateQuests(); migrateFr(); migrateLate(); migrateSoc(); migratePass(); migrateContent(); logMigrate();
+          migrateEcon(); migrateOps(); migrateReal(); migrateXp(); migrateNet(); migrateQuests(); migrateFr(); migrateLate(); migrateSoc(); migratePass(); migrateContent(); logMigrate();
           if (state.screen === "day" && !state.day) state.screen = "hub";
           try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (_) {}
           Sound.on = state.sound !== false;
@@ -250,9 +253,23 @@ function migrateEcon() {
   }));
   if (!(state.dayNum > 0)) return;
   if (typeof syncCity === "function") syncCity();
-  const comp = Math.round(monthlyBills().total * ECON.compShare / 10_000) * 10_000;
+} // компенсацию и сообщение даёт migrateReal (этап 17)
+
+// Этап 17: старые сохранения получают событие о новых ценах, разовую компенсацию, месяц арендных каникул и отсрочку НДС. Идёт после migrateOps.
+function migrateReal() {
+  if (state.realVer === 1 || !PLAYING.includes(state.screen)) return;
+  state.realVer = 1;
+  if (!(state.dayNum > 0)) return;
+  if (typeof syncCity === "function") syncCity();
+  const U = COSTS.update;
+  const before = state.cash;
+  state.graceUntil = state.dayNum + U.graceDays;
+  const bills = monthlyBills(state.graceUntil + 1).total; // полные платежи, без каникул
+  const comp = Math.ceil(Math.max(bills * U.compMonths, bills * U.cushion - state.cash) / 10_000) * 10_000;
   state.cash += comp;
-  state.toast = ECON.updateNote + money(comp);
+  flow("eventIncome", comp);
+  if (!diff().noVat && state.vatDay) state.vatDay = Math.max(state.vatDay, state.dayNum + 1 + U.vatDelay);
+  state.realNews = { comp, before: Math.round(before), bills: Math.round(bills), day: state.dayNum };
 }
 
 // ---------- Утилиты ----------
@@ -375,6 +392,7 @@ function bankChance() {
 }
 function loanChance(L) {
   if (L.id === "brother") return L.chances[state.brotherUses] ?? 0;
+  if (L.id === "supplier") return 100;
   if (L.id === "bank") return bankChance();
   return 100;
 }
@@ -382,6 +400,8 @@ function loanBlocked(L) {
   if (L.id === "brother" && state.brotherUses >= L.chances.length) return "Брат больше не берёт трубку";
   if (L.id === "brother" && hasLoan("brother")) return "Сначала верни брату прошлый долг";
   if (L.id === "bank" && hasLoan("bank")) return "Уже есть кредит в банке";
+  if (L.id === "supplier" && state.dayNum < L.minDay) return `Поставщик даёт отсрочку после ${L.minDay} дней работы`;
+  if (L.id === "supplier" && hasLoan("supplier")) return "Сначала расплатись за прошлую отсрочку";
   if (L.id === "bank" && state.bankTriedDay === state.dayNum) return "Банк уже отказал сегодня";
   if (L.id === "micro" && hasLoan("micro")) return "Уже есть микрозайм";
   return "";
@@ -437,18 +457,19 @@ function monthlyBills(day = state.dayNum + 1) {
   const loc = chosen("location"), staff = chosen("staff");
   let rent = loc ? costMonth(loc) * (1 + (state.rentPct || 0) / 100) : 0;
   const br = branchList().map(branchCosts);
+  const inGrace = day <= (state.graceUntil || 0); // арендные каникулы: первый месяц новичка и месяц после обновления
   const branchRent = br.reduce((s, c) => s + c.rent, 0);
   let salaries = staff ? costMonth(staff) : 0;
   for (const u of UPGRADES) {
     const m = (u.monthly || 0) * upLevel(u.id);
     if (u.id === "terrace") rent += m; else salaries += m;
   }
-  rent *= econ; salaries *= econ * payMul();
+  rent *= econ * (diff().rent || 1) * (inGrace ? 1 - COSTS.grace.rentOff : 1); salaries *= econ * payMul();
   const utilities = CONFIG.utilities * econ * utilityMul(day).mul;
   const loans = loanMonthly();
   const decorMonthly = DECOR.reduce((s, d) => s + (state.decor?.[d.id] ? d.monthly || 0 : 0), 0);
   const branches = branchBills();
-  const other = utilities + decorMonthly;
+  const other = utilities + decorMonthly + branchList().reduce((s, b) => s + branchFixed(b, day).utilities, 0);
   const payroll = (salaries + branches - branchRent) * COSTS.payrollTax;
   const branchMaint = br.length * COSTS.wear.branchMonthly;
   return { rent, salaries, utilities: other, loans, branches, branchRent, payroll, branchMaint, total: rent + salaries + other + loans + branches + payroll + branchMaint };
@@ -537,7 +558,8 @@ function isRecordDay(d) {
 }
 
 // Общий множитель закупочных цен: персонаж, улучшения, сложность, город
-const cupEcon = () => (1 - bonus("economy") / 100) * (1 + (pFx("cupCostPct") + regFx("cupCostPct") + netFx("cupCostPct")) / 100) * diff().costs * (curCity().cost || 1);
+const inflation = () => 1 + Math.min(diff().inflationCap || 0, Math.floor(state.dayNum / CONFIG.monthDays) * (diff().inflation || 0)); // сложная: закупки дорожают каждый месяц
+const cupEcon = () => inflation() * (1 - bonus("economy") / 100) * (1 + (pFx("cupCostPct") + regFx("cupCostPct") + netFx("cupCostPct")) / 100) * diff().costs * (curCity().cost || 1);
 // Себестоимость одной чашки по статьям (рецептура напитка × цены выбранных поставщиков)
 function itemParts(it) {
   const econ = cupEcon();
@@ -598,7 +620,7 @@ function rivalNow(d = state.dayNum + 1) {
 function rivalPct(s = shopStats(), d = state.dayNum + 1) {
   if (!rivalActive()) return 0;
   const rv = rivalNow(d);
-  let pct = clamp(8 + rv.pull + (s.priceGap - rv.gap) * 25 + (rv.quality - s.quality) / 3, 0, 35);
+  let pct = clamp(8 + rv.pull + (s.priceGap - rv.gap) * 25 + (rv.quality - s.quality) / 3, 0, 35) * (diff().rival || 1);
   if (d <= (state.rival.counterUntil || 0)) pct *= 0.4;
   return Math.round(pct);
 }

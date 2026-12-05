@@ -183,7 +183,7 @@ function checkBranchGoals() {
   state.branches = branchList().map((b0) => {
     let b = b0;
     if (b.lastProfit != null && b.plusDay !== state.dayNum) {
-      const plus = b.lastProfit - branchCosts(b).total / CONFIG.monthDays > 0;
+      const plus = branchNetDay(b) > 0;
       b = { ...b, plusDay: state.dayNum, plusRun: plus ? (b.plusRun || 0) + 1 : 0 };
     }
     const done = new Set(b.goals || []);
@@ -253,7 +253,7 @@ function buyRoast(id) {
 // ---------- Налоговая стена: предупреждение при открытии точки ----------
 function openRisk(distId, cost = openCost(distId)) {
   const L = distLoc(distId);
-  const add = (L?.monthly || 0) * (distById(distId)?.premium?.monthly || 1) + BRANCH.staffMonthly + mgrPay({ sk: 3 }, null);
+  const add = branchFixed({ locId: distId, mgr: { sk: 3 } }).total;
   const need = Math.round((monthlyBills().total + add) * 1.5 / 50_000) * 50_000;
   const after = state.cash - cost;
   const dt = CONFIG.taxPeriod - (state.dayNum % CONFIG.taxPeriod);

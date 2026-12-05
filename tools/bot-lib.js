@@ -16,7 +16,7 @@ function makeGame(seed, difficulty, o = {}) {
   const store = {};
   const ctx = {
     console, Math: Object.create(Math), Date, JSON, Intl, setTimeout: noop, clearTimeout: noop, setInterval: noop, clearInterval: noop,
-    performance: { now: () => ctx.__t }, __t: 0, __tap: tap, __buf: o.buf,
+    performance: { now: () => ctx.__t }, __t: 0, __tap: tap, __buf: o.buf, __weak: o.weak,
     requestAnimationFrame: noop, cancelAnimationFrame: noop,
     localStorage: { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } },
     location: { search: "?test", href: "http://localhost/?test" },
@@ -58,11 +58,12 @@ const TAPMS = globalThis.__tap || 1500;
   const out = {};
   // Покупки улучшений главной точки, по порядку важности
   const UP_ORDER = ["hire_barista", "smm", "machine_up", "owner_skill", "loyalty", "seasonal", "pastry_up", "grinder_up", "helper", "train_staff"];
-  const BUF = globalThis.__buf || 1.0;                           // сколько месяцев платежей оставляем после открытия точки (игра предупреждает при <1,5; --buf 1.5 — бот слушается предупреждения)
+  const WEAK = !!globalThis.__weak;                             // «слабый игрок»: оставляет полмесяца платежей, не слушает предупреждения, не копит на налог и НДС, техника без мастера
+  const BUF = WEAK ? 1.0 : globalThis.__buf || 1.0;                           // сколько месяцев платежей оставляем после открытия точки (игра предупреждает при <1,5; --buf 1.5 — бот слушается предупреждения)
   const toPay = () => CONFIG.monthDays - (state.dayNum % CONFIG.monthDays);   // дней до месячных платежей
   const vatDue = () => (typeof vatEstimate === "function" ? vatEstimate() : 0); // НДС спишется вместе с платежами (этап 16)
-  const buffer = () => monthlyBills().total * (toPay() <= 4 ? Math.max(BUF, 1.5) : BUF) + vatDue() + 300000; // перед днём платежей бот слушается предупреждения игры (≥1,5 месяца)   // «налоговая стена» (этап 11): после покупки остаётся ≥1,5 месяца платежей
-  const safe = () => monthlyBills().total * 1.0 + vatDue() + 300000;      // запас для обычных покупок (для точки нужен buffer — 1,5 месяца)
+  const buffer = () => (WEAK ? monthlyBills().total * BUF : monthlyBills().total * (toPay() <= 4 ? Math.max(BUF, 1.5) : BUF) + vatDue() + 300000); // перед днём платежей бот слушается предупреждения игры (≥1,5 месяца)   // «налоговая стена» (этап 11): после покупки остаётся ≥1,5 месяца платежей
+  const safe = () => (WEAK ? monthlyBills().total * BUF : monthlyBills().total * 1.0 + vatDue() + 300000);      // запас для обычных покупок (для точки нужен buffer — 1,5 месяца)
   out.ev = [];                                                  // дни, когда у бота «случилось что-то новое»: покупка, точка, цель
   const note = (k) => out.ev.push({ day: state.dayNum, k });
   const goalCount = () => (state.goalsDone || []).length + (state.mp.goals || []).length + branchList().reduce((s, b) => s + (b.goals || []).length, 0);
@@ -153,20 +154,21 @@ const TAPMS = globalThis.__tap || 1500;
     const fake = { id: "probe", locId: distId, spec, mgr: mgrCandidates("probe")[1], ups: {}, ratings: [], rating: 0, rate: 0, hires: 0, pop: 30, opened: 1 };
     const saveB = state.branches, saveAt = state.at;
     state.branches = [...branchList(), fake];
-    let revSum = 0, profit = 0, n = 0, pop = 30, curPopSeries = [];
+    let revSum = 0, cogsSum = 0, profit = 0, n = 0, pop = 30, curPopSeries = [];
     const w = { traffic: 0 };
     for (let d = 1; d <= 480; d++) { // 120 дней разгона + полный год (360 дней), чтобы сезоны усреднились
       const r = autoDay("probe", state.dayNum + d, w);
       fake.pop = r.pop; // поток растёт сам
-      if (d > 120) { profit += r.profit; revSum += r.revenue; n++; }
+      if (d > 120) { profit += r.profit; revSum += r.revenue; cogsSum += r.cogs || 0; n++; }
       curPopSeries.push(r.guests);
     }
-    const bills = branchCosts(fake).total / CONFIG.monthDays;
+    // этап 17: те же статьи, что у главной (зарплаты со взносами, коммуналка, техника, списания, эквайринг, налог), без НДС
+    const pnl = branchPnl(fake, revSum / n * CONFIG.monthDays, cogsSum / n * CONFIG.monthDays, false);
     state.branches = saveB; state.at = saveAt;
-    const daily = profit / n - bills;
+    const daily = pnl.net / CONFIG.monthDays;
     // средний рост: ~ половина рампы (45 дней) без прибыли + потом daily
     const ramp = BRANCH.rampDays * 0.5;
-    return { cost, daily, rev: Math.round(revSum / n), days: daily > 0 ? Math.round(cost / daily + ramp) : 9999, guests: Math.round(curPopSeries[curPopSeries.length - 1]) };
+    return { cost, daily, netPct: pnl.rev ? Math.round(pnl.net / pnl.rev * 1000) / 10 : 0, rev: Math.round(revSum / n), days: daily > 0 ? Math.round(cost / daily + ramp) : 9999, guests: Math.round(curPopSeries[curPopSeries.length - 1]) };
   }
   out.paybackOf = paybackOf;
   out.opened = [];
@@ -175,6 +177,7 @@ const TAPMS = globalThis.__tap || 1500;
   out.rescues = 0;
 
   const pickChoice = (choices, cashOf) => {
+    if (WEAK) return Math.floor(Math.random() * choices.length); // не раздумывая
     let bi = 0, bs = -1e12;
     choices.forEach((c, i) => {
       const cost = (c.cost || 0) + (c.rentDeposit ? monthlyBills().rent * c.rentDeposit : 0);
@@ -232,7 +235,7 @@ const TAPMS = globalThis.__tap || 1500;
     finishDayXp();
     const g0 = goalCount();
     // аккуратный игрок откладывает налог каждый день (копилка в «Финансах»)
-    { const need = Math.max(0, state.taxOwed - state.taxReserve), put = Math.min(need, Math.max(0, state.cash)); if (typeof moveReserve === "function") moveReserve(put); else { state.cash -= put; state.taxReserve += put; } }
+    if (!WEAK) { const need = Math.max(0, state.taxOwed - state.taxReserve), put = Math.min(need, Math.max(0, state.cash)); if (typeof moveReserve === "function") moveReserve(put); else { state.cash -= put; state.taxReserve += put; } }
     state.screen = "results";
     state.queue = afterDayQueue();
     proceed();
@@ -245,7 +248,7 @@ const TAPMS = globalThis.__tap || 1500;
       if (s === "rescue") {
         out.rescues++;
         let ok = false;
-        for (const id of ["brother", "bank", "micro"]) {
+        for (const id of ["brother", "bank", "supplier", "micro"]) {
           const L = LOANS.find((x) => x.id === id);
           if (loanBlocked(L)) continue;
           const need = -state.cash;

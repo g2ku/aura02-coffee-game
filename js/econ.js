@@ -24,6 +24,35 @@ function cupCard(it, price) {
     </div>`;
 }
 
+// ---------- Этап 17: кассовый разрыв, цена долга, мягкий первый месяц, «Новые цены 2026» ----------
+function loanPriceText(L, amount) {
+  const over = Math.round(amount * L.rate * L.months / 12);
+  return `Берёшь ${money(amount)} → вернёшь ${money(amount + over)} за ${L.months} мес. (по ${money((amount + over) / L.months)}), переплата ${over ? money(over) : "0 ₸"}.`;
+}
+function gapCard(need, dm) {
+  if (state.dayNum < GAP.fromDay || state.cash >= need) return "";
+  return `<div class="panel"><h3>⚠️ ${GAP.title}</h3>
+    <p class="note bad">${GAP.text.replace("{need}", money(need)).replace("{short}", money(need - state.cash)).replace("{days}", daysWord(dm))}</p>
+    <p class="muted">${GAP.hint}</p>
+    <button class="btn small ghost" data-action="open-loans">🏦 Посмотреть кредит и отсрочку у поставщика</button></div>`;
+}
+function softCard() {
+  if (state.hintsOff || state.dayNum >= COSTS.grace.days || state.dayNum < 1 || state.dayNum > state.graceUntil || state.realNews) return "";
+  const tip = SOFT_TIPS[Math.min(SOFT_TIPS.length - 1, Math.floor(state.dayNum / 7))];
+  return `<div class="panel accountant"><b>${ACCOUNTANT.icon} ${ACCOUNTANT.name}</b><p>«${tip}»</p>
+    <p class="muted">Первый месяц мягкий: аренда за полцены и техника не ломается. С дня ${state.graceUntil + 1} — как в жизни.</p></div>`;
+}
+function realNewsCard() {
+  const n = state.realNews;
+  if (!n) return "";
+  return `<div class="panel"><h3>${UPDATE_NEWS.title}</h3>
+    <p>${UPDATE_NEWS.text}</p>
+    <div class="kv"><span>Разовая компенсация</span><b class="pos">+${money(n.comp)}</b></div>
+    <div class="kv"><span>Платежи в месяц теперь</span><b>${money(n.bills)}</b></div>
+    <div class="kv"><span>Аренда за полцены ещё</span><b>${daysWord(Math.max(0, state.graceUntil - state.dayNum))}</b></div>
+    <button class="btn small primary" data-action="real-news-ok">Понятно</button></div>`;
+}
+
 // ---------- Отчёт месяца по статьям ----------
 // Все суммы округлены до тенге; итоги складываются из округлённых строк, поэтому отчёт сходится на глаз.
 function statement(r) {

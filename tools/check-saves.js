@@ -3,7 +3,7 @@
 //  Автопроверка музея сохранений: каждое tools/saves/*.json грузится ТЕКУЩИМ кодом игры так же, как при запуске
 //  (state = {...freshState(), ...сохранение}; миграции; netCheck; checkDaily; questSync), рисуются экраны главного меню,
 //  затем проходит несколько дней ботом. Ошибка = исключение, NaN в деньгах, банкротство без спасения, «бесконечный минус».
-//  Запуск:  node tools/check-saves.js [--days 12] [--long 120]
+//  Запуск:  node tools/check-saves.js [--days 30] [--long 120]
 //  --long — сколько дней играть сохранениям с филиалами (проверка, что аренда центра/ТРЦ ×2,3 не уводит в вечный минус).
 // ============================================================
 const fs = require("fs");
@@ -12,7 +12,7 @@ const { makeGame, BOT } = require("./bot-lib");
 
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf("--" + n); return i < 0 ? d : args[i + 1]; };
-const DAYS = +opt("days", 12), LONG = +opt("long", 120);
+const DAYS = +opt("days", 30), LONG = +opt("long", 120);
 const dir = path.join(__dirname, "saves");
 const files = fs.readdirSync(dir).filter((f) => f.endsWith(".json")).sort();
 let bad = 0;
@@ -50,7 +50,7 @@ for (const f of files) {
   try {
     // как при запуске игры: core.js делает state = {...freshState(), ...load()}, потом boot()
     run(`localStorage.setItem(SAVE_KEY, ${JSON.stringify(text)}); state = { ...freshState(), ...load() };
-         migrateEcon(); migrateOps(); migrateXp(); migrateNet(); migrateQuests(); migrateFr(); migrateLate(); migrateSoc(); migratePass(); if (typeof migrateContent === "function") migrateContent(); logMigrate(); netCheck(); checkDaily(); questSync();`, "boot");
+         migrateEcon(); migrateOps(); migrateReal(); migrateXp(); migrateNet(); migrateQuests(); migrateFr(); migrateLate(); migrateSoc(); migratePass(); if (typeof migrateContent === "function") migrateContent(); logMigrate(); netCheck(); checkDaily(); questSync();`, "boot");
     // экраны, доступные с главного меню: шаблоны не должны падать
     const keys = run("Object.keys(screens)");
     const skip = new Set(["intro", "story", "name", "choose", "setup", "summary", "day", "results", "report", "taxpaid", "event", "rescue", "bankrupt", "victory", "loan", "loans"]);

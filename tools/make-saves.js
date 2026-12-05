@@ -39,6 +39,8 @@ const MUSEUM = [
     after: `state.cupSel = "cappuccino";` },
   { id: "stage16-ops", commit: "WORKTREE", days: 75, branches: ["sleep"], note: "этап 16: склад и свой заказ молока, акция Kaspi QR, изношенная кофемашина, прибавка бариста, копилка по дням",
     after: `state.order = { ...state.order, milk: 20 }; state.kaspi = true; state.autoTo = false; state.wear = { machine: 82, grinder: 40 }; state.taxAuto = 0.5; if (state.team[0]) state.team = state.team.map((m, i) => i ? m : { ...m, pay: 10 }); state.nextRaise = state.dayNum + 3; state.nextIndex = state.dayNum + 5;` },
+  { id: "stage17-real", commit: "WORKTREE", days: 100, branches: ["station"], note: "этап 17: баланс «как в жизни», филиал, кассовый разрыв и отсрочка у поставщика",
+    after: `takeLoan("supplier", 1000000);` },
   { id: "stage11-growth", commit: "WORKTREE", days: 70, branches: ["sleep", "station"], note: "этап 11: два филиала с целями, флагман/реклама/благотворительность/район, налог в рассрочку",
     after: `state.cash = Math.max(state.cash, 40000000); buyFlag(); buyFlag(); buyAds("social"); buyCharity(); buyHood("main"); { const b = branchList()[0]; buyHood(b.id); buyTrain(b); }
             state.taxLater = { amt: 800000, day: state.dayNum + 12 };` },
