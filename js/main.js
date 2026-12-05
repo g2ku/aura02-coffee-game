@@ -77,7 +77,7 @@ function setupScene() {
     plants: furn === "design" ? 2 : furn === "cozy" ? 1 : 0 + (upLevel("terrace") ? 1 : 0),
     lights: furn === "design" || upLevel("terrace") > 0, price: Math.min(...Object.values(menuOf()).filter((m) => m.on).map((m) => m.price)), weather: weatherId || "cloud",
     dim: state.screen === "hub",
-    theme: ptTheme(), decor: atMain() ? { ...(state.decor || {}), ...cosmDecor(), ...flagDecor() } : {},
+    theme: ptTheme(), decor: atMain() ? { ...(state.decor || {}), ...cosmDecor(), ...flagDecor(), ...projDecor() } : {},
     event: activeEvent()?.deco || "",
     level: curLevel(), hour: sceneHour(),
     interactive: state.screen === "day", upsell: RUSH.upsellChance, upsellIcon: upsellItem(s).icon,

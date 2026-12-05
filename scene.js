@@ -385,6 +385,7 @@ class CafeScene {
     }
 
     this.drawFlag();
+    this.drawProjects();
 
     // кофемашины (вторая появляется на 14-м уровне) и пар над чашками
     const machines = Math.min(3, Math.max(cfg.machines, lv >= 14 ? 2 : 1));
@@ -626,6 +627,41 @@ class CafeScene {
         const k = (t / 700 + i * 0.37) % 1, x = 24 + i * 34 + Math.sin(i * 3 + t / 900) * 4;
         c.fillStyle = `rgba(255,240,190,${Math.sin(k * Math.PI) * 0.9})`; c.fillRect(x, 20 + k * 40, 1.6, 1.6);
       }
+    }
+  }
+
+  // ---------- Проекты главной точки (этап 11.5) ----------
+  drawProjects() {
+    const c = this.ctx, d = this.cfg.decor;
+    if (d.pj_awning) { // полосатый навес над окном
+      for (let i = 0; i < 10; i++) {
+        c.fillStyle = i % 2 ? "#f6ece2" : "#c4523f";
+        c.fillRect(160 + i * 12.2, 24, 12.2, 11); c.beginPath(); c.arc(166.1 + i * 12.2, 35, 6.1, 0, Math.PI); c.fill();
+      }
+    }
+    if (d.pj_flowers) { // кашпо с цветами под окном
+      c.fillStyle = "#8a5a3a"; c.fillRect(168, 128, 106, 8);
+      for (let i = 0; i < 13; i++) {
+        const x = 173 + i * 8;
+        c.fillStyle = "#3d8a4a"; c.beginPath(); c.arc(x, 127, 4, 0, 7); c.fill();
+        c.fillStyle = ["#ff8fb0", "#f0c766", "#f6ece2"][i % 3]; c.beginPath(); c.arc(x, 123 + (i % 2) * 2, 2.4, 0, 7); c.fill();
+      }
+    }
+    if (d.pj_sofa) { // диванчик под окном
+      c.fillStyle = "#2f5d62"; this.round(178, 137, 84, 14, 5); c.fill();
+      c.fillStyle = "#3f7a80"; this.round(174, 146, 92, 10, 4); c.fill();
+      c.fillStyle = "#f0c766"; this.round(186, 139, 14, 10, 3); c.fill();
+    }
+    if (d.pj_cups) { // стопки фирменных стаканов на стойке
+      for (const [x, k] of [[10, 3], [19, 2]]) for (let i = 0; i < k; i++) {
+        c.fillStyle = "#f6ece2"; c.fillRect(x, 107 - i * 6, 7, 6);
+        c.fillStyle = "#c4523f"; c.fillRect(x, 109 - i * 6, 7, 2);
+      }
+    }
+    if (d.pj_sign) { // штендер у двери
+      c.strokeStyle = "#8a5a3a"; c.lineWidth = 3; c.beginPath(); c.moveTo(288, 178); c.lineTo(294, 152); c.moveTo(312, 178); c.lineTo(306, 152); c.stroke();
+      c.fillStyle = "#1d1d1d"; c.fillRect(290, 150, 20, 22); c.strokeRect(290, 150, 20, 22);
+      c.fillStyle = "#f6ece2"; c.font = "bold 6px Manrope, sans-serif"; c.fillText("КОФЕ", 291.5, 159); c.fillText("☕", 297, 168);
     }
   }
 

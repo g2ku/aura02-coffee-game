@@ -117,6 +117,9 @@ const freshState = () => ({
   // --- этап 11: траты позднего этапа, налог частями, закрытие точки (js/growth.js) ---
   late: { flag: 0, adsUntil: 0, adsPct: 0, adsName: "", roast: "", ch: 0, hood: {}, spent: 0 }, // flag — ступень флагмана, ch — уровень благотворительности, hood — { main: 1 }
   lateVer: 0,
+  // --- этап 11.5: цели и проекты главной точки ---
+  mp: { goals: [], proj: 0, served: 0, plusRun: 0, day: 0 }, // proj — сколько проектов куплено, served — чашек за круг, day — последний учтённый день
+  mpVer: 0,
   taxLater: null,     // { amt, day } — часть налога, перенесённая на потом (рассрочка)
   openOk: "",         // район, где игрок подтвердил открытие несмотря на предупреждение о деньгах
   brClose: false,     // показать подтверждение закрытия точки
@@ -188,7 +191,7 @@ function cloudLoad() {
         const remote = JSON.parse(Array.from({ length: parts }, (_, i) => vals[`s${i}`] || "").join(""));
         if ((remote.savedAt || 0) > (state.savedAt || 0) + 1000) {
           state = { ...freshState(), ...remote };
-          migrateXp(); migrateNet(); migrateQuests(); migrateFr(); logMigrate();
+          migrateXp(); migrateNet(); migrateQuests(); migrateFr(); migrateLate(); logMigrate();
           if (state.screen === "day" && !state.day) state.screen = "hub";
           try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (_) {}
           Sound.on = state.sound !== false;
@@ -363,6 +366,7 @@ function checkGoals() {
     if (goal.final && !state.won) won = true;
   }
   state.goalsDone = [...done];
+  if (typeof checkMainGoals === "function") msgs.push(...checkMainGoals()); // цели главной точки (этап 11.5)
   if (typeof checkBranchGoals === "function") msgs.push(...checkBranchGoals()); // цели филиалов (этап 11)
   if (msgs.length) notify("success");
   return { msgs, won };

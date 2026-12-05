@@ -618,3 +618,6 @@ details[open].panel summary::after { content: " ▴"; }
 .dev-log li { color: var(--muted, #b9a999); overflow-wrap: anywhere; }
 .dev-funnel .kv b.no { color: var(--muted, #b9a999); font-weight: 600; }
 textarea.code.dev-rep { min-height: 220px; font-size: 12px; }
+
+/* Кнопка-цена в строке: не растягивается на высоту и ширину (этап 11.5) */
+.kv > .btn { flex: 0 0 auto; width: auto; align-self: center; }

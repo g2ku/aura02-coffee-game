@@ -39,6 +39,7 @@ const charityPrice = () => { const c = LATE.charity[state.late?.ch || 0]; return
 function migrateLate() {
   const d = freshState().late, o = state.late || {};
   state.late = { ...d, ...o, hood: { ...(o.hood || {}) } };
+  migrateMain();
   if (!PLAYING.includes(state.screen) || state.lateVer === 1) return;
   state.lateVer = 1;
   state.branches = branchList().map((b, i) => ({
@@ -46,6 +47,113 @@ function migrateLate() {
     // старым филиалам (старше 45 дней) цели засчитываем молча, без наград — они уже давно играют
     ...(b.goals ? {} : (state.dayNum - (b.opened || 0) > 45 ? { goals: BRANCH_GOALS.map((g) => g.id) } : {})),
   }));
+}
+
+// ---------- Цели и проекты главной точки (этап 11.5) ----------
+const mpState = () => state.mp || freshState().mp;
+const projDone = () => mpState().proj || 0;
+function projFx(key) { return MAIN_PROJECTS.slice(0, projDone()).reduce((s, p) => s + (p.fx[key] || 0), 0); }
+const projDecor = () => Object.fromEntries(MAIN_PROJECTS.slice(0, projDone()).map((p) => [p.id, true]));
+const projPrice = (p) => r50(p.cost * lateK());
+const nextProj = () => MAIN_PROJECTS[projDone()] || null;
+function buyProj() {
+  const p = nextProj();
+  if (!p || curLevel() < p.level || projPrice(p) > state.cash) return false;
+  const price = projPrice(p);
+  state.cash -= price;
+  state.ledger = { ...state.ledger, upgrades: state.ledger.upgrades + price };
+  state.mp = { ...mpState(), proj: projDone() + 1 };
+  addXp(10, { nosave: true });
+  return true;
+}
+function mgProgress(g) {
+  const m = mpState();
+  const cur = g.kind === "cups" ? m.served : g.kind === "proj" ? m.proj : m.plusRun;
+  return [Math.min(g.n, cur || 0), g.n];
+}
+const mainGoalsLeft = () => MAIN_GOALS.filter((g) => !(mpState().goals || []).includes(g.id));
+function checkMainGoals() {
+  let m = { ...freshState().mp, ...mpState() };
+  const last = (state.history || [])[state.history.length - 1];
+  if (last && last.day > m.day) m = { ...m, day: last.day, served: m.served + (last.served || 0), plusRun: last.profit > 0 ? m.plusRun + 1 : 0 };
+  state.mp = m;
+  const done = new Set(m.goals), msgs = [];
+  for (const g of MAIN_GOALS) {
+    const [c, n] = mgProgress(g);
+    if (done.has(g.id) || c < n) continue;
+    done.add(g.id);
+    state.cash += g.cash;
+    state.ledger = { ...state.ledger, eventIncome: (state.ledger.eventIncome || 0) + g.cash };
+    addXp(g.xp, { nosave: true });
+    addBeans(g.beans);
+    msgs.push(`🎯 «${g.name}» · +${money(g.cash)} · +${g.xp} XP · +${g.beans} ✨`);
+  }
+  state.mp = { ...state.mp, goals: [...done] };
+  return msgs;
+}
+// Старые сохранения: чашки восстанавливаем по отчётам; уже пройденные пороги засчитываем молча, без наград
+function migrateMain() {
+  state.mp = { ...freshState().mp, ...(state.mp || {}) };
+  if (!PLAYING.includes(state.screen) || state.mpVer === 1) return;
+  state.mpVer = 1;
+  const counted = (state.reports || []).reduce((s, r) => s + (r.served || 0), 0) + (state.ledger?.served || 0);
+  const last = (state.history || [])[state.history.length - 1];
+  const m = { ...state.mp, served: Math.max(state.mp.served, counted), day: last?.day || 0 };
+  const old = (state.branches || []).length > 0 && state.dayNum > 60; // давно играют сетью — стартовые цели им не нужны
+  m.goals = MAIN_GOALS.filter((g) => m.goals.includes(g.id) || old || (g.kind === "cups" && m.served >= g.n)).map((g) => g.id);
+  state.mp = m;
+}
+
+// «На что копим»: вторая точка (цена самого дешёвого свободного района + запас на 1,5 месяца платежей)
+function savingTarget() {
+  const free = DISTRICTS.filter((d) => d.id !== mainDistId()).sort((a, b) => openCost(a.id) - openCost(b.id))[0];
+  const cost = openCost(free.id);
+  return { d: free, cost, total: cost + openRisk(free.id, cost).need };
+}
+function savingPanel() {
+  if (pointCount() > 1 || state.dayNum < 8) return "";
+  const t = savingTarget(), lv = BRANCH.levels[0];
+  const pct = clamp(Math.round(state.cash / t.total * 100), 0, 100);
+  return `<div class="panel">
+    <div class="kv"><h3>🏦 Копим на вторую точку</h3><b class="gold">${pct}%</b></div>
+    <span class="meter"><i style="width:${pct}%"></i></span>
+    <p class="muted">${money(Math.max(0, state.cash))} из ${money(t.total)}: открытие «${esc(t.d.short)}» ${money(t.cost)} и запас на платежи.${curLevel() < lv ? ` И нужен ${lv}-й уровень (сейчас ${curLevel()}).` : pct >= 100 ? " Пора на карту!" : ""}</p>
+  </div>`;
+}
+function mainGoalsPanel() {
+  if (!atMain() || state.dayNum < 5) return "";
+  const left = mainGoalsLeft(), p = nextProj();
+  if (!left.length && !p) return "";
+  return `<div class="panel">
+    <div class="kv"><h3>🎯 Цели кофейни</h3><span class="muted">выполнено ${MAIN_GOALS.length - left.length}</span></div>
+    ${left.slice(0, 3).map((g) => {
+      const [c, n] = mgProgress(g);
+      return `<div class="goal"><div class="kv"><span>${g.icon} ${g.name}</span><b class="muted">${fmt(c)}/${fmt(n)}</b></div>
+        <span class="muted">${g.desc} Награда: ${money(g.cash)} · ${g.xp} XP · ${g.beans} ✨</span><span class="meter"><i style="width:${clamp(c / n * 100, 0, 100)}%"></i></span></div>`;
+    }).join("")}
+    ${p ? `<div class="kv"><span>${p.icon} ${p.name} <span class="muted">${projDone() + 1}/${MAIN_PROJECTS.length}</span><br/><small class="muted">${p.desc}</small></span>
+      ${curLevel() < p.level ? `<b class="muted">🔒 ур. ${p.level}</b>` : buyBtn(projPrice(p), "mp-proj", null)}</div>` : ""}
+  </div>`;
+}
+
+// Подсказки «куда тратить» в первые дни после открытия второй точки
+function spendHints() {
+  const br = branchList();
+  if (br.length !== 1 || state.hintsOff) return "";
+  const b = br[0];
+  if (state.dayNum - b.opened > SPEND_HINT_DAYS) return "";
+  const list = [];
+  const up = BRANCH_UPS.filter((u) => u.levels[b.ups?.[u.id] || 0] != null).sort((x, y) => x.levels[b.ups?.[x.id] || 0] - y.levels[b.ups?.[y.id] || 0])[0];
+  if (up) list.push({ icon: up.icon, text: `«${up.name}» на новой точке — цель с наградой`, price: up.levels[b.ups?.[up.id] || 0], action: "br-open", id: b.id });
+  if (lateOpen() && !b.train) list.push({ icon: "🎓", text: "Курс для управляющего: качество и гости", price: trainPrice(b), action: "br-open", id: b.id });
+  if (lateOpen() && !b.hood) list.push({ icon: "🌳", text: "Вклад в район новой точки", price: hoodPrice(), action: "open-invest" });
+  if (lateOpen() && LATE.flag[flagStage()] && curLevel() >= LATE.flag[flagStage()].level) list.push({ icon: "👑", text: "Флагман: перестроить главную", price: flagPrice(LATE.flag[flagStage()]), action: "open-invest" });
+  if (!list.length) return "";
+  return `<div class="panel">
+    <h3>💡 Куда вложить деньги</h3>
+    <p class="muted">Вторая точка открыта. Пока она разгоняется:</p>
+    ${list.slice(0, 3).map((h) => `<div class="kv net-row" data-action="${h.action}" ${h.id ? `data-id="${h.id}"` : ""}><span>${h.icon} ${h.text}</span><b class="${h.price <= state.cash ? "gold" : "muted"}">${money(h.price)} ›</b></div>`).join("")}
+  </div>`;
 }
 
 // ---------- Цели филиала ----------
@@ -301,5 +409,6 @@ const growthActions = {
     Sound.click(); notify("warning"); window.scrollTo(0, 0);
     go({ screen: "network", toast: "🚪 Точка закрыта. Район свободен — открой там что-то новое." });
   },
+  "mp-proj": () => { const p = nextProj(); if (!p || !buyProj()) return; Sound.good(); notify("success"); questEvent("upgrade", 1, { nosave: true }); keepScroll({ toast: `${p.icon} ${p.name} — загляни на сцену!` }); },
   "open-pt-ok": () => { Sound.click(); keepScroll({ openOk: state.netSel }); },
 };

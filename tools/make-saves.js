@@ -25,6 +25,8 @@ const MUSEUM = [
   { id: "stage7-astana", commit: "d6cb4d1", days: 60, branches: ["center", "mall", "station"], circle: "astana", days2: 25, note: "этап 7: сеть продана, второй круг в Астане со звёздами и перками" },
   { id: "stage8-balance", commit: "HEAD", days: 60, branches: ["center"], note: "этап 8: баланс, филиал в центре" },
   // WORKTREE — текущая рабочая папка (ещё не закоммичено): сохранение этапа 11 с целями филиалов, тратами позднего этапа и налогом в рассрочку
+  { id: "stage11_5-main", commit: "WORKTREE", days: 24, note: "этап 11.5: до второй точки — цели и проекты главной точки",
+    after: `state.cash = Math.max(state.cash, 3000000); state.level = Math.max(state.level, 10); state.lvlSeen = state.level; buyProj(); buyProj(); checkGoals();` },
   { id: "stage11-growth", commit: "WORKTREE", days: 70, branches: ["sleep", "station"], note: "этап 11: два филиала с целями, флагман/реклама/благотворительность/район, налог в рассрочку",
     after: `state.cash = Math.max(state.cash, 40000000); buyFlag(); buyFlag(); buyAds("social"); buyCharity(); buyHood("main"); { const b = branchList()[0]; buyHood(b.id); buyTrain(b); }
             state.taxLater = { amt: 800000, day: state.dayNum + 12 };` },

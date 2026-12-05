@@ -61,7 +61,7 @@ function branchFx(key, b = curBranch()) {
   if (b.hood) s += LATE.hood.fx[key] || 0;         // вклад в район
   return s;
 }
-const pFx = (key) => (atMain() ? upFx(key) + flagFx(key) + (state.late?.hood?.main ? LATE.hood.fx[key] || 0 : 0) : branchFx(key));
+const pFx = (key) => (atMain() ? upFx(key) + flagFx(key) + projFx(key) + (state.late?.hood?.main ? LATE.hood.fx[key] || 0 : 0) : branchFx(key));
 const netFx = (key) => NET_BONUSES.reduce((s, n) => s + (pointCount() >= n.n ? n.fx[key] || 0 : 0), 0) + lateNetFx(key);
 
 // Конкурент района, соседи и сезон: % к потоку гостей филиала (отрицательный — забирают)

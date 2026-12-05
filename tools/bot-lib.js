@@ -64,7 +64,7 @@ const TAPMS = globalThis.__tap || 1500;
   const safe = () => monthlyBills().total * 1.0 + 300000;      // запас для обычных покупок (для точки нужен buffer — 1,5 месяца)
   out.ev = [];                                                  // дни, когда у бота «случилось что-то новое»: покупка, точка, цель
   const note = (k) => out.ev.push({ day: state.dayNum, k });
-  const goalCount = () => (state.goalsDone || []).length + branchList().reduce((s, b) => s + (b.goals || []).length, 0);
+  const goalCount = () => (state.goalsDone || []).length + (state.mp.goals || []).length + branchList().reduce((s, b) => s + (b.goals || []).length, 0);
   const spend = () => {
     let bought = true, guard = 0;
     while (bought && guard++ < 40) {
@@ -77,6 +77,8 @@ const TAPMS = globalThis.__tap || 1500;
           if (openPoint()) { out.opened.push({ day: state.dayNum, d, lvl: curLevel(), cost }); note("open"); bought = true; continue; }
         }
       }
+      // проекты главной точки (этап 11.5): это цели, берём сразу, как только по карману
+      if (nextProj() && state.cash - projPrice(nextProj()) >= safe() && buyProj()) { note("proj"); bought = true; continue; }
       // копим на точку, если по уровню её уже можно открыть: улучшения главной берём только из «излишков»
       const saveFor = !openBlock(bestDist()) ? openCost(bestDist()) : 0;
       for (const id of UP_ORDER) {

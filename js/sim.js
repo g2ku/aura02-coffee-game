@@ -538,6 +538,7 @@ function openDoors() {
     screen: "hub", cash: budget().left, dayNum: 0, pop: 0, effects: [], ratings: [], history: [],
     upgrades: {}, taxOwed: 0, taxReserve: 0, ledger: emptyLedger(1), reports: [], queue: [], menu: startMenu(), rival: null, rivalDay: randInt(RIVAL.appearDay[0], RIVAL.appearDay[1]),
     lastLogin: "", streak: 0, dailyPending: null,
+    mp: freshState().mp, mpVer: 1,
     xpVer: 1, ...startLevelPatch(), xpWelcome: false, heroTaps: 0, sixAt: 0,
     fr: { ...state.fr, carry: 0, last: null }, frAsk: false, frSel: "",
     regLast: 0, albumSel: "", // дружба с гостями и награды альбома остаются между кругами

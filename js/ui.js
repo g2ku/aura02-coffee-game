@@ -427,6 +427,9 @@ const screens = {
           ${reserveWarn ? `<p class="note bad">⚠️ Денег может не хватить на ежемесячные платежи.</p>` : ""}
         </div>
 
+        ${savingPanel()}
+        ${mainGoalsPanel()}
+        ${spendHints()}
         ${networkPanel()}
         ${rivalPanel()}
         ${goalsPanel()}
