@@ -11,7 +11,8 @@ function pickWeather(d) {
   return pickWeighted(WEATHER, (w) => wts[w.id] || 0);
 }
 
-function simulateDay(d, weather) {
+// opts: stock — что есть на складе главной (Infinity — не считаем), capMul — поломка от износа
+function simulateDay(d, weather, opts = {}) {
   const s = shopStats();
   const plan = DAY_PLANS.find((p) => p.id === state.dayPlan) || DAY_PLANS[0];
   const price = s.price * (1 + (plan.priceMod || 0) / 100) * s.checkMul;
@@ -35,7 +36,11 @@ function simulateDay(d, weather) {
   const perHour = HOUR_WEIGHTS.map(() => 0);
   for (let g = 0; g < target; g++) perHour[pickWeighted(hourIdx, (i) => HOUR_WEIGHTS[i])]++;
 
-  const capacity = Math.max(5, Math.floor(s.capacity * (1 + effectSum("capacity") / 100)));
+  const capacity = Math.max(1, Math.floor(Math.max(5, s.capacity * (1 + effectSum("capacity") / 100)) * (opts.capMul ?? 1)));
+  const stock = opts.stock || { milk: Infinity, pastry: Infinity };
+  const mlCup = milkPerCup(s), mShare = milkShare(s);
+  const use = { milkNeed: 0, milkUsed: 0, pastryNeed: 0, pastryUsed: 0, out: {} };
+  let milkLeft = stock.milk, pastryLeft = stock.pastry;
   const cupCost = s.cupCost * (1 + effectSum("cupCost") / 100);
   const breakdown = s.breakdown + effectSum("breakdown");
 
@@ -86,10 +91,22 @@ function simulateDay(d, weather) {
     }
 
     if (plan.closeEarly && i >= HOUR_WEIGHTS.length - plan.closeEarly) { cap = 0; guests = 0; if (i === HOUR_WEIGHTS.length - plan.closeEarly) events.push("🧽 Закрылись на генеральную уборку."); }
-    const served = Math.min(guests, cap);
+    let served = Math.min(guests, cap);
+    if (guests - served >= 3) events.push(`😤 Очередь! ${guests - served} гостей ушли.`);
+    // молоко: кончилось — часть гостей с молочными напитками уходит
+    const milkNeed = served * mlCup;
+    use.milkNeed += milkNeed;
+    if (milkNeed > milkLeft) {
+      const leave = Math.round(served * mShare * (1 - milkLeft / milkNeed) * COSTS.stock.leaveShare);
+      served -= leave;
+      use.milkUsed += milkLeft; milkLeft = 0;
+      if (!use.out.milk && leave > 0) { use.out.milk = true; events.push(STOCK_TEXT.out.milk); }
+    } else { use.milkUsed += milkNeed; milkLeft -= milkNeed; }
     const lost = guests - served;
-    if (lost >= 3) events.push(`😤 Очередь! ${lost} гостей ушли.`);
-    const pastrySold = Math.round(served * s.pastry.rate);
+    const pastryWant = Math.round(served * s.pastry.rate);
+    const pastrySold = Math.min(pastryWant, Math.floor(pastryLeft));
+    use.pastryNeed += pastryWant; use.pastryUsed += pastrySold; pastryLeft -= pastrySold;
+    if (pastrySold < pastryWant && !use.out.pastry) { use.out.pastry = true; events.push(STOCK_TEXT.out.pastry); }
     const revenue = served * price + pastrySold * s.pastry.price;
     const cogs = served * cupCost + pastrySold * s.pastry.cost * (1 - bonus("economy") / 100);
 
@@ -113,14 +130,18 @@ function simulateDay(d, weather) {
     dayNum: d, weather, hours, totals: t, top, unexpected, unexpectedList, tips, tax, profit, rating, plan: plan.id,
     weekday: weekdayIdx(d), weekendPct, decision: null, decisionLines: [],
     demand, quality: s.quality, capacity, effectsToday: state.effects.map((e) => ({ ...e })),
-    cashBefore: state.cash, cashAfter: state.cash + profit, at: state.at,
+    cashBefore: state.cash, cashAfter: state.cash + profit, at: state.at, use,
   };
 }
 
 function startDay() {
   const dayNum = state.dayNum + 1;
   const weather = state.nextWeather || pickWeather(dayNum);
-  const day = simulateDay(dayNum, weather);
+  // этап 16: поставка на склад и поломки от износа — только когда играем на главной
+  const mainPlayed = atMain();
+  const broke = mainPlayed ? wearMorning() : { cap: 1, cost: 0, events: [] };
+  const day = simulateDay(dayNum, weather, mainPlayed ? { stock: stockMorning(dayNum), capMul: broke.cap } : {});
+  if (broke.events.length) day.hours[0].events.unshift(...broke.events);
   day.reg = rollRegularVisit(dayNum, weather); // постоянный гость дня (js/guests.js)
   const s = shopStats();
   const brn = curBranch();
@@ -158,6 +179,15 @@ function startDay() {
     day.cashAfter += day.branchProfit;
     day.tax += brRev * CONFIG.taxRate;
   }
+  // этап 16: списания, комиссия банка, ТО и поломки — уходят из кассы в тот же день
+  const waste = (mainPlayed ? stockEvening(dayNum, day.use) : 0) + brCogs * COSTS.stock.autoWaste;
+  const worn = wearEvening(mainPlayed ? day.totals.served : mainAuto?.served || 0);
+  if (worn.events.length) day.hours[day.hours.length - 1].events.push(...worn.events);
+  const maint = broke.cost + worn.cost;
+  const fees = (day.totals.revenue + brRev) * feeRate();
+  day.ops = [["🏦 Комиссия банка за карты и QR", fees], ["🗑️ Списания: пропавшие молоко и выпечка", waste], ["🛠️ Обслуживание и ремонт техники", maint]].filter(([, v]) => v >= 1);
+  day.profit -= fees + waste + maint;
+  day.cashAfter -= fees + waste + maint;
   day.atName = pointById(played).name;
 
   // Конкурент: если ты лучше — его дела хуже
@@ -187,6 +217,7 @@ function startDay() {
   const t = day.totals;
   L.days++; L.guests += t.guests; L.served += t.served; L.lost += t.lost; L.pastry += t.pastry;
   L.revenue += t.revenue; L.tips += day.tips; L.cogs += t.cogs; L.unexpected += day.unexpected; L.taxAccrued += day.tax;
+  L.waste = (L.waste || 0) + waste; L.acq = (L.acq || 0) + fees; L.maint = (L.maint || 0) + maint;
   L.branchRevenue = (L.branchRevenue || 0) + brRev; L.branchCogs = (L.branchCogs || 0) + brCogs;
   L.ratingSum += day.rating;
   if (!L.best || day.profit > L.best.profit) L.best = { day: dayNum, profit: day.profit, served: t.served };
@@ -204,6 +235,7 @@ function startDay() {
     ratings: [...state.ratings, mainRating],
     history: [...state.history, { day: dayNum, served: t.served, profit: day.profit, rating: day.rating }],
   });
+  if (state.taxAuto) { autoReserve(day.tax); save(); }
 }
 // ---------- После дня: отчёт, налог, событие ----------
 function afterDayQueue() {
@@ -226,22 +258,25 @@ function coverFromReserve() {
 
 function closeMonth() {
   let L = state.ledger;
-  const bills = monthlyBills();
-  const opProfit = L.revenue + L.tips + L.eventIncome + (L.branchRevenue || 0) - L.cogs - (L.branchCogs || 0) - L.unexpected - L.events - (L.team || 0) - (L.style || 0);
-  const beforeInvestor = opProfit - bills.total - L.taxAccrued - L.upgrades;
+  const bills = monthlyBills(state.dayNum);
+  const vat = vatFor(L);
+  const opProfit = L.revenue + L.tips + L.eventIncome + (L.branchRevenue || 0) - L.cogs - (L.branchCogs || 0) - L.unexpected - L.events - (L.team || 0) - (L.style || 0) - (L.waste || 0) - (L.acq || 0) - (L.maint || 0);
+  const beforeInvestor = opProfit - bills.total - L.taxAccrued - L.upgrades - vat;
   const investorCut = state.investor?.success && beforeInvestor > 0 ? beforeInvestor * INVESTOR_OFFER.share / 100 : 0;
-  state.cash -= bills.total + investorCut;
+  state.cash -= bills.total + investorCut + vat;
   state.loans = (state.loans || []).map((l) => ({ ...l, monthsLeft: l.monthsLeft - 1 })).filter((l) => l.monthsLeft > 0);
   if (beforeInvestor > 0) state.plusMonths = (state.plusMonths || 0) + 1;
   const note = coverFromReserve();
   L = state.ledger;
   const report = {
-    month: state.reports.length + 1, from: L.startDay, to: state.dayNum, ...L, bills, investorCut,
+    month: state.reports.length + 1, from: L.startDay, to: state.dayNum, ...L, bills, vat, investorCut,
     net: beforeInvestor - investorCut, cashEnd: state.cash, reserveEnd: state.taxReserve, note,
     avgRating: L.days ? L.ratingSum / L.days : 0,
   };
   state.reports = [...state.reports, report];
   state.ledger = emptyLedger(state.dayNum + 1, state.cash);
+  const warn = vatCheck();
+  if (warn) report.note = [report.note, warn].filter(Boolean).join(" ");
   return report;
 }
 
@@ -255,7 +290,7 @@ function payTax() {
   state.taxReserve -= fromReserve;
   if (rest > 0) {
     // «Налоговая стена» (этап 11): если после налога не хватит на платежи месяца — платим не меньше половины, остальное через месяц без пени
-    const keep = monthlyBills().total;
+    const keep = monthlyBills().total + vatEstimate();
     if (state.cash - rest >= keep || second || state.taxLater) {
       if (state.cash >= rest) state.cash -= rest;
       else { penalty = Math.round(rest * 0.2); state.cash -= rest + penalty; }
@@ -291,12 +326,15 @@ function proceed() {
   const { msgs, won } = checkGoals();
   window.scrollTo(0, 0);
   if (won) return go({ queue: [], screen: "victory", won: true, nextWeather: pickWeather(state.dayNum + 1), toast: msgs.join("<br/>") });
-  go({ queue: [], screen: "hub", nextWeather: pickWeather(state.dayNum + 1), toast: [note, ...msgs].filter(Boolean).join("<br/>") });
+  const tw = daysToTax() === COSTS.taxWarn ? taxWarnText() : "";
+  go({ queue: [], screen: "hub", nextWeather: pickWeather(state.dayNum + 1), toast: [note, tw, ...msgs].filter(Boolean).join("<br/>") });
 }
 
 // ---------- События между днями ----------
 function nextEvent() {
   if (state.dayNum === 1) return EVENTS.find((e) => e.id === "bad_review");
+  const due = opsEvent(); // этап 16: индексация аренды и просьба о прибавке
+  if (due) return due;
   if ((state.team || []).some((m) => m.mood < TEAM.quitBelow) && state.dayNum - (state.lastQuitDay ?? -99) >= TEAM.quitCooldown && roll(45)) {
     state.lastQuitDay = state.dayNum;
     return EVENTS.find((e) => e.id === "quit");
@@ -372,6 +410,8 @@ const choiceCost = (c) => (c.cost || 0) + (c.rentDeposit ? monthlyBills().rent *
 
 function eventView(e) {
   const r = state.rival;
+  const own = opsEventView(e);
+  if (own) return own;
   if (e.id === "rival_open") return { ...e, title: `Рядом открылся «${r.name}»`, text: `Через два дома открылась кофейня «${r.name}». Новая вывеска, очередь на открытии. Часть твоих гостей пойдёт посмотреть.` };
   if (e.id === "rival_move" && r?.strategy) return { ...e, icon: r.strategy.icon, title: `«${r.name}»: новый ход`, text: `Конкурент ${r.strategy.text}.${r.strategy.days ? ` Это на ${daysWord(r.strategy.days)}.` : ""}` };
   if (e.id === "rival_closed") return { ...e, text: `«${r.name}» не выдержал конкуренции и закрылся. Их постоянные гости ищут, где теперь пить кофе.` };
@@ -428,6 +468,10 @@ function applyChoice(e, idx) {
       lines.push(`👋 ${low.name} ушёл(ла). Новенькая(ий) — ${name}.`);
     } else if (low) lines.push(`${low.name} остаётся ${moodFace(c.staffMood)}`);
   }
+  if (c.raise || c.rent) {
+    const r = opsChoice(c);
+    team = r.team; rentPct = r.rentPct; lines.push(...r.lines);
+  }
   if (c.repayBrother) {
     loans = repayLoan(loans, "brother", c.repayBrother);
     lines.push("📞 Брат доволен. Долг стал меньше.");
@@ -444,7 +488,7 @@ function applyChoice(e, idx) {
       lines.push(`${effectText(ef.kind, ef.value)} на ${daysWord(ef.days)}`);
     }
   }
-  if (!effects.length && !totalCost && !c.next) lines.push("Обошлось без последствий.");
+  if (!effects.length && !totalCost && !c.next && !lines.length) lines.push("Обошлось без последствий.");
   // Цепочка: запоминаем решение и назначаем следующий шаг
   let chain = state.chain, chainsDone = state.chainsDone || [], chainDays = state.chainDays || {};
   // Выбор сразу даёт улучшение
@@ -549,7 +593,7 @@ function openDoors() {
   notify("success");
   window.scrollTo(0, 0);
   go({
-    screen: "hub", cash: budget().left, econVer: 1, dayNum: 0, pop: 0, effects: [], ratings: [], history: [],
+    screen: "hub", cash: budget().left, econVer: 1, ...freshOps(), opsVer: 1, dayNum: 0, pop: 0, effects: [], ratings: [], history: [],
     upgrades: {}, taxOwed: 0, taxReserve: 0, ledger: emptyLedger(1, budget().left), reports: [], queue: [], menu: startMenu(), rival: null, rivalDay: randInt(RIVAL.appearDay[0], RIVAL.appearDay[1]),
     lastLogin: "", streak: 0, dailyPending: null,
     mp: freshState().mp, mpVer: 1,

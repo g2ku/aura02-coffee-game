@@ -135,9 +135,10 @@ function heroAction(kind, n) {
   const h = d.hero || { saved: 0, upsold: 0, profit: 0 };
   d.hero = { saved: h.saved + (kind === "save" ? n : 0), upsold: h.upsold + (kind === "upsell" ? n : 0), profit: h.profit + profit };
   t.revenue += rev; t.cogs += cogs;
-  d.profit += profit; d.cashAfter += profit; d.tax += tax;
   L.revenue += rev; L.cogs += cogs; L.taxAccrued += tax;
   state.cash += profit; state.taxOwed += tax;
+  const fee = payFee(rev); // комиссия банка (этап 16)
+  d.profit += profit - fee; d.cashAfter += profit - fee; d.tax += tax;
   const last = state.history[state.history.length - 1];
   if (last) { last.served = t.served; last.profit = d.profit; }
   state.bestCups = Math.max(state.bestCups || 0, t.served);
@@ -317,7 +318,7 @@ const actions = {
     const box = document.getElementById("importBox");
     try {
       state = importCode(box.value);
-      migrateEcon(); migrateXp(); migrateNet(); migrateQuests(); migrateFr(); migrateLate(); migrateSoc(); migratePass(); migrateContent();
+      migrateEcon(); migrateOps(); migrateXp(); migrateNet(); migrateQuests(); migrateFr(); migrateLate(); migrateSoc(); migratePass(); migrateContent();
       save(); notify("success"); Sound.good();
       window.scrollTo(0, 0);
       go({ toast: `✅ Прогресс загружен: день ${state.dayNum}, ${money(state.cash)}.` });
@@ -418,12 +419,13 @@ app.addEventListener("click", (e) => {
   actions[name](el);
 });
 
-Object.assign(screens, netScreens, questScreens, frScreens, growthScreens, devScreens, socScreens, passScreens, contentScreens);
-Object.assign(actions, netActions, questActions, frActions, growthActions, devActions, socActions, passActions, contentActions);
+Object.assign(screens, opsScreens, netScreens, questScreens, frScreens, growthScreens, devScreens, socScreens, passScreens, contentScreens);
+Object.assign(actions, opsActions, netActions, questActions, frActions, growthActions, devActions, socActions, passActions, contentActions);
 
 function boot() {
   Sound.on = state.sound !== false;
   migrateEcon();
+  migrateOps();
   migrateXp();
   migrateNet();
   migrateQuests();

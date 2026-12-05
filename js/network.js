@@ -84,7 +84,7 @@ const mgrPay = (m, spec) => m ? Math.round((MGR.base + MGR.perSkill * m.sk) * (1
 function branchCosts(b) {
   const econ = (1 - bonus("economy") / 100) * (1 - frFx("billsPct") / 100);
   const sal = 1 + (specOf(b)?.fx.salaryPct || 0) / 100;
-  const rent = (distLoc(b.locId)?.monthly || 0) * (distById(b.locId)?.premium?.monthly || 1) * econ; // premium — наценка «дорогих» районов (центр, ТРЦ)
+  const rent = (distLoc(b.locId)?.monthly || 0) * (distById(b.locId)?.premium?.monthly || 1) * (1 + (b.rentPct || 0) / 100) * econ; // premium — наценка «дорогих» районов (центр, ТРЦ)
   const staff = BRANCH.staffMonthly * sal * econ;
   const mgr = mgrPay(b.mgr, b.spec) * econ;
   return { rent, staff, mgr, total: rent + staff + mgr };

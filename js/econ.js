@@ -33,13 +33,18 @@ function statement(r) {
   const cogs = R((r.cogs || 0) + (r.branchCogs || 0));
   const gross = revenue - cogs;
   const rows = [
+    { id: "waste", name: "🗑️ Списания", v: R(r.waste) },
     { id: "rent", name: "🏠 Аренда", v: R(b.rent) + R(b.branchRent) },
     { id: "salaries", name: "👥 Зарплаты", v: R(b.salaries) + R((b.branches || 0) - (b.branchRent || 0)) },
+    { id: "payroll", name: "📑 Налоги и взносы с зарплат", v: R(b.payroll) },
     { id: "utilities", name: "💡 Коммуналка, интернет, касса", v: R(b.utilities) },
+    { id: "acquiring", name: "💳 Эквайринг", v: R(r.acq) },
+    { id: "maintenance", name: "🛠️ Обслуживание и ремонт техники", v: R((r.maint || 0) + (b.branchMaint || 0)) },
     { id: "loans", name: "🏦 Платежи по долгам", v: R(b.loans) },
     { id: "unexpected", name: "💸 Непредвиденное, планы дня, события", v: R((r.unexpected || 0) + (r.events || 0)) },
     { id: "team", name: "🎁 Премии и забота о команде", v: R(r.team) },
     { id: "style", name: "🎨 Стиль, декор, дегустации", v: R(r.style) },
+    { id: "vat", name: "🧾 НДС", v: R(r.vat) },
     { id: "tax", name: "🧾 Налог и пеня", v: R((r.taxAccrued || 0) + (r.penalty || 0)) },
     { id: "investor", name: "💼 Доля инвестора", v: R(r.investorCut) },
   ];
@@ -78,12 +83,12 @@ function accountantLine(st) {
   return fill(ACCOUNTANT.fine, { p: shareOf(st.net, st) });
 }
 
-const PIE_COLORS = ["#d4a373", "#ef8a7a", "#7fb7e0", "#b69be0", "#f0c766", "#e58fc0", "#9a8c80", "#8fd18a"];
+const PIE_COLORS = ["#d4a373", "#c98f5a", "#ef8a7a", "#7fb7e0", "#b69be0", "#6fd0c4", "#f0c766", "#e58fc0", "#9a8c80", "#8fd18a"];
 function moneyPie(st) {
   const row = (id) => st.rows.find((x) => x.id === id).v;
   const list = [
-    ["Себестоимость", st.cogs], ["Аренда", row("rent")], ["Зарплаты", row("salaries")], ["Коммуналка", row("utilities")],
-    ["Налог", row("tax")], ["Долги", row("loans")], ["Прочее", row("unexpected") + row("team") + row("style") + row("investor")], ["Чистая прибыль", Math.max(0, st.net)],
+    ["Себестоимость", st.cogs], ["Списания", row("waste")], ["Аренда", row("rent")], ["Зарплаты и взносы", row("salaries") + row("payroll")], ["Коммуналка", row("utilities")],
+    ["Банк и техника", row("acquiring") + row("maintenance")], ["Налоги", row("tax") + row("vat")], ["Долги", row("loans")], ["Прочее", row("unexpected") + row("team") + row("style") + row("investor")], ["Чистая прибыль", Math.max(0, st.net)],
   ].map((x, i) => ({ name: x[0], v: x[1], color: PIE_COLORS[i] })).filter((x) => x.v > 0);
   const total = list.reduce((s, x) => s + x.v, 0);
   if (!total) return "";

@@ -4,7 +4,7 @@ const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
 const ROOT = path.join(__dirname, "..");
-const FILES = ["data.js", "js/core.js", "js/log.js", "js/level.js", "js/peak.js", "js/guests.js", "js/network.js", "js/quests.js", "js/sim.js", "js/ui.js", "js/econ.js", "js/netui.js", "js/questui.js", "js/season.js", "js/franchise.js", "js/growth.js", "js/content.js", "js/dev.js", "js/social.js"];
+const FILES = ["data.js", "js/core.js", "js/log.js", "js/level.js", "js/peak.js", "js/guests.js", "js/network.js", "js/quests.js", "js/sim.js", "js/ui.js", "js/econ.js", "js/ops.js", "js/netui.js", "js/questui.js", "js/season.js", "js/franchise.js", "js/growth.js", "js/content.js", "js/dev.js", "js/social.js"];
 
 function mulberry(a) { return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
@@ -60,8 +60,9 @@ const TAPMS = globalThis.__tap || 1500;
   const UP_ORDER = ["hire_barista", "smm", "machine_up", "owner_skill", "loyalty", "seasonal", "pastry_up", "grinder_up", "helper", "train_staff"];
   const BUF = globalThis.__buf || 1.0;                           // сколько месяцев платежей оставляем после открытия точки (игра предупреждает при <1,5; --buf 1.5 — бот слушается предупреждения)
   const toPay = () => CONFIG.monthDays - (state.dayNum % CONFIG.monthDays);   // дней до месячных платежей
-  const buffer = () => monthlyBills().total * (toPay() <= 4 ? Math.max(BUF, 1.5) : BUF) + 300000; // перед днём платежей бот слушается предупреждения игры (≥1,5 месяца)   // «налоговая стена» (этап 11): после покупки остаётся ≥1,5 месяца платежей
-  const safe = () => monthlyBills().total * 1.0 + 300000;      // запас для обычных покупок (для точки нужен buffer — 1,5 месяца)
+  const vatDue = () => (typeof vatEstimate === "function" ? vatEstimate() : 0); // НДС спишется вместе с платежами (этап 16)
+  const buffer = () => monthlyBills().total * (toPay() <= 4 ? Math.max(BUF, 1.5) : BUF) + vatDue() + 300000; // перед днём платежей бот слушается предупреждения игры (≥1,5 месяца)   // «налоговая стена» (этап 11): после покупки остаётся ≥1,5 месяца платежей
+  const safe = () => monthlyBills().total * 1.0 + vatDue() + 300000;      // запас для обычных покупок (для точки нужен buffer — 1,5 месяца)
   out.ev = [];                                                  // дни, когда у бота «случилось что-то новое»: покупка, точка, цель
   const note = (k) => out.ev.push({ day: state.dayNum, k });
   const goalCount = () => (state.goalsDone || []).length + (state.mp.goals || []).length + branchList().reduce((s, b) => s + (b.goals || []).length, 0);

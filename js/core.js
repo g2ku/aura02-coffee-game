@@ -27,11 +27,27 @@ const emptyLedger = (startDay = 1, cashStart = null) => ({
   // движение денег мимо отчёта о прибыли (для сверки с кассой): долги, копилка на налог, продажа улучшений, уплаченный налог и пеня
   loanIn: 0, loanOut: 0, reserve: 0, sold: 0, taxPaid: 0, penalty: 0, days: 0, guests: 0, served: 0, lost: 0, cups: 0, pastry: 0,
   revenue: 0, tips: 0, cogs: 0, unexpected: 0, events: 0, eventIncome: 0, upgrades: 0, taxAccrued: 0, team: 0,
-  branchRevenue: 0, branchCogs: 0, style: 0,
+  branchRevenue: 0, branchCogs: 0, style: 0, waste: 0, acq: 0, maint: 0,
   ratingSum: 0, best: null, worst: null,
 });
 
+// Поля этапа 16 (js/ops.js): склад, износ, прибавки, индексация, НДС
+const freshOps = () => ({
+  order: { milk: null, pastry: null },   // null — «как обычно» (по продажам прошлой недели), число — свой заказ
+  stock: { milk: [], pastry: [], use: { milk: [], pastry: [] }, milkDay: 0, last: null }, // партии: { q, exp } — exp: последний день годности
+  wear: { machine: 0, grinder: 0 },      // износ, 0…100
+  autoTo: true,                          // мастер приходит по графику сам
+  kaspi: false,                          // акция «скидка за Kaspi QR»
+  taxAuto: 0,                            // какую долю налога откладывать каждый день (0 / 0.5 / 1)
+  nextRaise: COSTS.raise.every, raiseWho: "",
+  nextIndex: COSTS.index.every, rentOffer: 0,
+  vatDay: 0,                             // с какого дня сеть платит НДС (0 — не платит)
+  moveSel: "",
+});
+
 const freshState = () => ({
+  opsVer: 0,          // 1 — расходы этапа 16 включены
+  ...freshOps(),
   econVer: 0,         // 1 — цены меню в ценах 2026 года (этап 15)
   cupSel: "",         // открытый «разбор чашки» в меню
   screen: "intro",
@@ -204,7 +220,7 @@ function cloudLoad() {
         const remote = JSON.parse(Array.from({ length: parts }, (_, i) => vals[`s${i}`] || "").join(""));
         if ((remote.savedAt || 0) > (state.savedAt || 0) + 1000) {
           state = { ...freshState(), ...remote };
-          migrateEcon(); migrateXp(); migrateNet(); migrateQuests(); migrateFr(); migrateLate(); migrateSoc(); migratePass(); migrateContent(); logMigrate();
+          migrateEcon(); migrateOps(); migrateXp(); migrateNet(); migrateQuests(); migrateFr(); migrateLate(); migrateSoc(); migratePass(); migrateContent(); logMigrate();
           if (state.screen === "day" && !state.day) state.screen = "hub";
           try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (_) {}
           Sound.on = state.sound !== false;
@@ -295,7 +311,7 @@ function upgradeBlocked(u) {
 
 // ---------- Ежедневный бонус (реальные дни) ----------
 const localDate = (d) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
-const PLAYING = ["hub", "day", "results", "report", "taxpaid", "event", "upgrades", "finance", "price", "reports", "team", "style", "network", "rescue", "victory", "settings", "levels", "album", "branch", "quests", "beans", "franchise", "invest", "frperks", "frsell", "frrecords", "frcities", "dev", "friends", "pass", "mydrink", "ach"];
+const PLAYING = ["hub", "day", "results", "report", "taxpaid", "event", "upgrades", "finance", "price", "reports", "team", "style", "network", "rescue", "victory", "settings", "levels", "album", "branch", "quests", "beans", "franchise", "invest", "frperks", "frsell", "frrecords", "frcities", "dev", "friends", "pass", "mydrink", "ach", "supply"];
 function checkDaily() {
   if (!PLAYING.includes(state.screen)) return;
   const now = qNow(); // в тестовом режиме дату можно подменить: ?test&date=2026-12-20
@@ -415,7 +431,8 @@ const stars = (r) => "★".repeat(Math.round(r)) + "☆".repeat(5 - Math.round(r
 
 // ---------- Экономика ----------
 // Ежемесячные платежи с разбивкой
-function monthlyBills() {
+// day — день месяца, за который платим (от него зависит сезонная коммуналка)
+function monthlyBills(day = state.dayNum + 1) {
   const econ = (1 - bonus("economy") / 100) * (1 - frFx("billsPct") / 100);
   const loc = chosen("location"), staff = chosen("staff");
   let rent = loc ? costMonth(loc) * (1 + (state.rentPct || 0) / 100) : 0;
@@ -426,13 +443,15 @@ function monthlyBills() {
     const m = (u.monthly || 0) * upLevel(u.id);
     if (u.id === "terrace") rent += m; else salaries += m;
   }
-  rent *= econ; salaries *= econ;
-  const utilities = CONFIG.utilities * econ;
+  rent *= econ; salaries *= econ * payMul();
+  const utilities = CONFIG.utilities * econ * utilityMul(day).mul;
   const loans = loanMonthly();
   const decorMonthly = DECOR.reduce((s, d) => s + (state.decor?.[d.id] ? d.monthly || 0 : 0), 0);
   const branches = branchBills();
   const other = utilities + decorMonthly;
-  return { rent, salaries, utilities: other, loans, branches, branchRent, total: rent + salaries + other + loans + branches };
+  const payroll = (salaries + branches - branchRent) * COSTS.payrollTax;
+  const branchMaint = br.length * COSTS.wear.branchMonthly;
+  return { rent, salaries, utilities: other, loans, branches, branchRent, payroll, branchMaint, total: rent + salaries + other + loans + branches + payroll + branchMaint };
 }
 
 // Бюджет на этапе подготовки
@@ -460,12 +479,12 @@ function shopStats() {
   // Оборудование, зерно и рецепты — общие для сети; улучшения и люди — свои у каждой точки (pFx)
   const qualityRaw = 50 + fx("quality") + pFx("quality") + levelFx("quality") + regFx("quality") + netFx("quality") + effectSum("quality") + moodQ + (staff.staffSkill || 0)
     + (main && staff.ownerWorks ? bonus("skill") * 0.6 + upFx("ownerQuality") : 0)
-    + (main && hasHired() ? upFx("staffQuality") : 0)
+    + (main && hasHired() ? upFx("staffQuality") + expSteps() * COSTS.raise.quality : 0)
     + (main ? 0 : BRANCH.standard * (upFx("quality") + upFx("staffQuality") + upFx("ownerQuality"))); // филиалы перенимают стандарты главной
   const quality = clamp(Math.round(qualityRaw), 0, 100);
   const baristas = main ? (staff.baristas || 1) + upFx("baristas") : BRANCH.baristas + pFx("baristas");
   const machineCap = (chosen("machine")?.fx.capacity || 0) + pFx("machineCap");
-  const capacity = Math.round(Math.min(machineCap, baristas * BARISTA_CAPACITY) * (1 + (pFx("capacityPct") + regFx("capacityPct")) / 100));
+  const capacity = Math.round(Math.min(machineCap, baristas * BARISTA_CAPACITY) * (1 + (pFx("capacityPct") + regFx("capacityPct") + (main ? expSteps() * COSTS.raise.capacityPct : 0)) / 100));
   const m = menuStats();
   // филиал подстраивает цены под район: богатый район — чек выше, спальный — ниже (спрос от этого не меняется)
   const tolR = main ? 1 : clamp(Math.sqrt((locFx().tolerance || 1) / (chosen("location")?.fx.tolerance || 1)), 0.8, 1.25);
@@ -480,8 +499,8 @@ function shopStats() {
     traffic: L.traffic || 0,
     maxDaily: L.maxDaily || 150,
     attract: fx("atmosphere") + pFx("atmosphere") + (main ? styleAtmosphere() - (upLevel("terrace") && !terraceOpen(state.dayNum + 1) ? 10 : 0) : 0) + bonus("charisma"),
-    trafficPct: pFx("trafficPct") + levelFx("trafficPct") + regFx("trafficPct") + netFx("trafficPct") + evFx("trafficPct"),
-    checkMul: 1 + (pFx("check") + netFx("check")) / 100,
+    trafficPct: pFx("trafficPct") + levelFx("trafficPct") + regFx("trafficPct") + netFx("trafficPct") + evFx("trafficPct") + kaspiTraffic(),
+    checkMul: (1 + (pFx("check") + netFx("check")) / 100) * kaspiPrice(),
     ratingAdd: pFx("ratingAdd") + netFx("ratingAdd"),
     promo: fx("promo"),
     breakdown: chosen("machine")?.fx.breakdown || 0,
@@ -517,9 +536,11 @@ function isRecordDay(d) {
   return d.dayNum > 2 && prev.length > 0 && d.totals.served > Math.max(...prev.map((h) => h.served));
 }
 
+// Общий множитель закупочных цен: персонаж, улучшения, сложность, город
+const cupEcon = () => (1 - bonus("economy") / 100) * (1 + (pFx("cupCostPct") + regFx("cupCostPct") + netFx("cupCostPct")) / 100) * diff().costs * (curCity().cost || 1);
 // Себестоимость одной чашки по статьям (рецептура напитка × цены выбранных поставщиков)
 function itemParts(it) {
-  const econ = (1 - bonus("economy") / 100) * (1 + (pFx("cupCostPct") + regFx("cupCostPct") + netFx("cupCostPct")) / 100) * diff().costs * (curCity().cost || 1);
+  const econ = cupEcon();
   const bean = costCup(chosen("beans") || {}), milk = costCup(chosen("milk") || {}), cups = costCup(chosen("cups") || {});
   return [
     { id: "bean", name: `Зерно, ${it.g} г`, v: bean * it.g / ECON.beanDose },

@@ -259,9 +259,10 @@ function peakFinish() {
   const xp = r.correct * PEAK.xpOrder + (total >= PEAK.minGuests ? PEAK.xpBonus * q : 0);
 
   const tax = Math.max(0, revBonus) * CONFIG.taxRate;
+  const fee = Math.max(0, revBonus) * feeRate(); // комиссия банка с добавки к выручке
   const L = { ...state.ledger };
-  L.tips += r.tips; L.revenue += revBonus; L.taxAccrued += tax;
-  d.tips += r.tips; d.totals.revenue += revBonus; d.profit += money_; d.cashAfter += money_; d.tax += tax;
+  L.tips += r.tips; L.revenue += revBonus; L.taxAccrued += tax; L.acq = (L.acq || 0) + fee;
+  d.tips += r.tips; d.totals.revenue += revBonus; d.profit += money_ - fee; d.cashAfter += money_ - fee; d.tax += tax;
   d.rating = Math.round(clamp(d.rating + rating, 1, 5) * 10) / 10;
   const ratings = [...state.ratings]; ratings[ratings.length - 1] = d.rating;
   const history = [...state.history];
@@ -280,7 +281,7 @@ function peakFinish() {
 
   Sound.good(); notify("success");
   go({
-    cash: state.cash + money_, taxOwed: state.taxOwed + tax, ledger: L, ratings, history,
+    cash: state.cash + money_ - fee, taxOwed: state.taxOwed + tax, ledger: L, ratings, history,
     bestCombo: Math.max(state.bestCombo || 0, r.best), peakPlayed: (state.peakPlayed || 0) + 1,
   });
   addXp(xp, { float: true });

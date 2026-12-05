@@ -365,7 +365,8 @@ const screens = {
     const last = state.history[state.history.length - 1];
     const taxShort = Math.max(0, state.taxOwed - state.taxReserve);
     const dm = daysToMonthEnd(), dt = daysToTax();
-    const reserveWarn = state.cash < bills.total && dm <= 7;
+    const vatDue = vatEstimate();
+    const reserveWarn = state.cash < bills.total + vatDue && dm <= 7;
     return `
       <section class="screen">
         <div class="hub-top">
@@ -420,12 +421,14 @@ const screens = {
         <div class="panel">
           <div class="kv"><span>🏠 Ежемесячные платежи</span><b>через ${daysWord(dm)}</b></div>
           <div class="kv"><span class="muted">Сумма к оплате</span><b class="${reserveWarn ? "neg" : ""}">${money(bills.total)}</b></div>
+          ${vatDue ? `<div class="kv"><span class="muted">+ НДС в конце месяца ≈</span><b>${money(vatDue)}</b></div>` : ""}
           <div class="kv"><span>🧾 Налог начислен</span><b>${money(state.taxOwed)}</b></div>
           <div class="kv"><span class="muted">Отложено · до оплаты</span><b>${money(state.taxReserve)} · ${daysWord(dt)}</b></div>
           ${state.loans?.length ? `<div class="kv"><span>🏦 Долги · ${state.loans.length}</span><b class="neg">${money(debtTotal())}</b></div>` : ""}
           ${state.taxLater ? `<div class="kv"><span>🗓️ Налог в рассрочке</span><b>${money(state.taxLater.amt)} · день ${state.taxLater.day}</b></div>` : ""}
           ${taxShort > 0 ? `<p class="muted">Не отложено ${money(taxShort)}. Решай сам: отложить или пустить в развитие.</p>` : ""}
           ${reserveWarn ? `<p class="note bad">⚠️ Денег может не хватить на ежемесячные платежи.</p>` : ""}
+          ${taxWarnText() ? `<p class="note bad">${taxWarnText()}</p>` : ""}
         </div>
 
         ${savingPanel()}
@@ -450,6 +453,9 @@ const screens = {
           <button class="menu-btn" data-action="open-network"><span>🗺️</span>Карта</button>
           <button class="menu-btn" data-action="set-at" data-id="main"><span>☕</span>Главная</button>
         </div>`}
+        <button class="menu-btn wide" data-action="open-supply">
+          <span>📦</span><div><b>Склад и оборудование</b><small>${wearItems().some(([id]) => state.wear[id] >= COSTS.wear.risk) ? "⚠️ техника изношена — пора на ТО" : state.stock.last?.out?.milk ? "⚠️ вчера кончилось молоко" : "молоко, выпечка, ТО, Kaspi QR"}</small></div>
+        </button>
         ${franchiseButton()}
         ${contentButtons()}
         ${socButton()}
@@ -584,6 +590,11 @@ const screens = {
             ${steps.map((v) => `<button class="btn small ghost" data-action="reserve" data-v="${v}" ${state.cash < v ? "disabled" : ""}>Отложить ${money(v)}</button>`).join("")}
             <button class="btn small primary" data-action="reserve" data-v="${Math.ceil(short)}" ${!short || state.cash < short ? "disabled" : ""}>Отложить недостающее</button>
           </div>
+          <p class="muted">Откладывать каждый день автоматически:</p>
+          <div class="row wrap">
+            ${[[0, "Нет"], [0.5, "Половину"], [1, "Весь налог"]].map(([v, n]) => `<button class="btn small ${state.taxAuto === v ? "primary" : "ghost"}" data-action="tax-auto" data-v="${v}">${n}</button>`).join("")}
+          </div>
+          ${taxWarnText() ? `<p class="note bad">${taxWarnText()}</p>` : ""}
           <div class="row wrap">
             <button class="btn small ghost" data-action="withdraw" data-v="50000" ${state.taxReserve < 50_000 ? "disabled" : ""}>Вернуть 50 000 ₸</button>
             <button class="btn small ghost" data-action="withdraw" data-v="${state.taxReserve}" ${!state.taxReserve ? "disabled" : ""}>Вернуть всё на развитие</button>
@@ -595,6 +606,8 @@ const screens = {
           <div class="kv"><span>Аренда</span><b>${money(bills.rent)}</b></div>
           <div class="kv"><span>Зарплаты</span><b>${money(bills.salaries)}</b></div>
           <div class="kv"><span>Коммуналка, интернет, касса</span><b>${money(bills.utilities)}</b></div>
+          <div class="kv"><span>Налоги и взносы с зарплат</span><b>${money(bills.payroll)}</b></div>
+          ${bills.branchMaint ? `<div class="kv"><span>Обслуживание техники филиалов</span><b>${money(bills.branchMaint)}</b></div>` : ""}
           ${bills.loans ? `<div class="kv"><span>Платежи по долгам</span><b>${money(bills.loans)}</b></div>` : ""}
           ${bills.branches ? `<div class="kv"><span>Филиалы: аренда и команды</span><b>${money(bills.branches)}</b></div>` : ""}
           <div class="kv total"><span>Итого · через ${daysWord(daysToMonthEnd())}</span><b>${money(bills.total)}</b></div>
@@ -612,10 +625,13 @@ const screens = {
           <button class="btn small ghost" data-action="open-loans">Взять в долг</button>
         </div>
 
+        ${opsFinancePanels()}
+
         <div class="panel">
           <h3>📅 Этот месяц (с дня ${state.ledger.startDay})</h3>
           <div class="kv"><span>Выручка</span><b class="pos">+${money(state.ledger.revenue)}</b></div>
           <div class="kv"><span>Закупки (кофе, молоко, стаканы, еда)</span><b class="neg">−${money(state.ledger.cogs)}</b></div>
+          <div class="kv"><span>Списания, эквайринг, ТО</span><b class="neg">−${money((state.ledger.waste || 0) + (state.ledger.acq || 0) + (state.ledger.maint || 0))}</b></div>
           <div class="kv"><span>Непредвиденные расходы</span><b class="neg">−${money(state.ledger.unexpected + state.ledger.events)}</b></div>
           <div class="kv"><span>Вложения в развитие</span><b class="neg">−${money(state.ledger.upgrades)}</b></div>
         </div>
@@ -723,6 +739,7 @@ const screens = {
           <div class="kv"><span>Выручка</span><b class="pos">+${money(t.revenue)}</b></div>
           ${d.tips ? `<div class="kv"><span>Чаевые</span><b class="pos">+${money(d.tips)}</b></div>` : ""}
           <div class="kv"><span>Закупки: кофе, молоко, стаканы, еда</span><b class="neg">−${money(t.cogs)}</b></div>
+          ${(d.ops || []).map(([txt, v]) => `<div class="kv"><span>${txt}</span><b class="neg">−${money(v)}</b></div>`).join("")}
           ${d.unexpectedList.map(([txt, v]) => `<div class="kv"><span>${txt}</span><b class="${v > 0 ? "neg" : "pos"}">${signMoney(-v)}</b></div>`).join("")}
           ${d.net?.length ? `<div class="kv"><span>🏙️ Остальные точки (после закупок)</span><b class="${d.branchProfit >= 0 ? "pos" : "neg"}">${signMoney(d.branchProfit)}</b></div>` : ""}
           <div class="kv total"><span>Заработано за день</span><b class="${d.profit + (d.branchProfit || 0) >= 0 ? "pos" : "neg"}">${signMoney(d.profit + (d.branchProfit || 0))}</b></div>
@@ -809,7 +826,7 @@ const screens = {
             ${e.choices.map((c, i) => `
               <button class="opt choice" data-action="event-choice" data-idx="${i}" ${choiceCost(c) > state.cash ? "disabled" : ""}>
                 <span class="opt-body"><b>${c.label}</b>
-                  <span class="muted">${c.roll ? `🎲 Шанс успеха ${rollChance(c.roll)}%` : choiceCost(c) ? `Стоит ${money(choiceCost(c))}` : ""}</span>
+                  <span class="muted">${c.hint || (c.roll ? `🎲 Шанс успеха ${rollChance(c.roll)}%` : choiceCost(c) ? `Стоит ${money(choiceCost(c))}` : "")}</span>
                 </span>
               </button>`).join("")}
           </div>`}
@@ -947,7 +964,7 @@ const screens = {
           </div>
           ${team.map((m, i) => `
             <div class="up">
-              <div class="kv"><span><b>${moodFace(m.mood)} ${m.name}</b></span><b class="${m.mood < 35 ? "neg" : ""}">${m.mood}/100</b></div>
+              <div class="kv"><span><b>${moodFace(m.mood)} ${m.name}</b>${m.pay ? ` · опытный, +${m.pay}% к окладу` : ""}</span><b class="${m.mood < 35 ? "neg" : ""}">${m.mood}/100</b></div>
               <span class="meter ${m.mood < 35 ? "low" : ""}"><i style="width:${m.mood}%"></i></span>
               <button class="btn small ghost" data-action="staff-bonus" data-idx="${i}" ${state.cash < TEAM.bonusCost || m.mood >= 100 ? "disabled" : ""}>🎁 Премия ${money(TEAM.bonusCost)} · +${TEAM.bonusMood}</button>
             </div>`).join("")}

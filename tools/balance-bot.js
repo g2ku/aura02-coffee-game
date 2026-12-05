@@ -48,8 +48,8 @@ function runOne(seed, difficulty, cityId = "almaty", days = DAYS, smart = SMART)
 // Юнит-экономика (этап 15): доля себестоимости и структура расходов месяца (медиана по прогонам) + сверка отчётов с кассой
 function econLines(rs) {
   const med = (a) => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)];
-  const all = rs.map((r) => r.run(`state.reports.map((x) => { const s = statement(x); return { m: x.month, rest: s.rest, check: s.delta != null, p: [s.cogs, ...["rent", "salaries", "utilities", "loans", "unexpected", "team", "style", "tax", "investor"].map((id) => s.rows.find((y) => y.id === id).v), s.net].map((v) => (s.revenue ? v / s.revenue * 100 : 0)) }; })`));
-  const names = ["себест.", "аренда", "зарплаты", "коммун.", "долги", "неожид.", "команда", "стиль", "налог", "инвестор", "чистые"];
+  const all = rs.map((r) => r.run(`state.reports.map((x) => { const s = statement(x); return { m: x.month, rest: s.rest, check: s.delta != null, p: [s.cogs, ...["waste", "rent", "salaries", "payroll", "utilities", "acquiring", "maintenance", "loans", "unexpected", "team", "style", "vat", "tax", "investor"].map((id) => s.rows.find((y) => y.id === id).v), s.net].map((v) => (s.revenue ? v / s.revenue * 100 : 0)) }; })`));
+  const names = ["себест.", "списания", "аренда", "зарплаты", "взносы", "коммун.", "эквайр.", "техника", "долги", "неожид.", "команда", "стиль", "НДС", "налог", "инвестор", "чистые"];
   const out = ["структура расходов, % выручки (медиана по прогонам):", "мес | " + names.join(" | ")];
   for (const m of [1, 2, 3, 6]) {
     const ms = all.map((a) => a.find((x) => x.m === m)).filter(Boolean);
