@@ -621,3 +621,11 @@ textarea.code.dev-rep { min-height: 220px; font-size: 12px; }
 
 /* Кнопка-цена в строке: не растягивается на высоту и ширину (этап 11.5) */
 .kv > .btn { flex: 0 0 auto; width: auto; align-self: center; }
+
+/* Друзья и картинка «Мой день» (этап 12) */
+.kv.me { background: rgba(240,199,102,.12); border-radius: 8px; padding: 4px 6px; margin: 0 -6px; }
+.day-card img { width: 100%; max-height: 56vh; object-fit: contain; border-radius: 12px; flex: none; }
+.day-card .btn { flex: none; }
+a.btn { display: block; text-align: center; text-decoration: none; }
+.soc-tabs { display: flex; gap: 6px; }
+.soc-tabs .btn { flex: 1; min-width: 0; padding: 11px 4px; }

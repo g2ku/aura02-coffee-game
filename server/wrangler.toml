@@ -1,0 +1,20 @@
+# Cloudflare Worker игры Aura02 Coffee: рекорды друзей, напоминания, рефералы. Инструкция — README.md рядом.
+# Секреты (BOT_TOKEN, WEBHOOK_SECRET) сюда НЕ писать: только `npx wrangler secret put ...`.
+name = "aura02-coffee"
+main = "src/index.js"
+compatibility_date = "2025-06-01"
+
+[vars]
+# Прямая ссылка на Mini App (из /newapp в BotFather), например https://t.me/aura02_coffee_bot/play
+APP_LINK = ""
+# Адрес самой игры — для кнопки «Играть» под сообщением бота
+GAME_URL = "https://g2ku.github.io/aura02-coffee-game/"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "aura02"
+database_id = "00000000-0000-0000-0000-000000000000" # заменить на id из `wrangler d1 create aura02`
+migrations_dir = "migrations"
+
+[triggers]
+crons = ["*/15 * * * *"] # проверка напоминаний; каждому игроку — не чаще раза в сутки

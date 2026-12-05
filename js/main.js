@@ -14,7 +14,7 @@ function render() {
   lastScreen = state.screen;
   logScreen();
   if (state.screen === "day") preparePeak();
-  if (state.screen === "hub") questTick();
+  if (state.screen === "hub") { questTick(); socClaim(); }
   app.innerHTML = (screens[state.screen] || screens.intro)();
   if (state.screen === "name") {
     document.getElementById("nameInput").addEventListener("keydown", (e) => e.key === "Enter" && actions["confirm-name"]());
@@ -312,7 +312,7 @@ const actions = {
     const box = document.getElementById("importBox");
     try {
       state = importCode(box.value);
-      migrateXp(); migrateNet(); migrateQuests(); migrateFr(); migrateLate();
+      migrateXp(); migrateNet(); migrateQuests(); migrateFr(); migrateLate(); migrateSoc();
       save(); notify("success"); Sound.good();
       window.scrollTo(0, 0);
       go({ toast: `✅ Прогресс загружен: день ${state.dayNum}, ${money(state.cash)}.` });
@@ -398,7 +398,7 @@ const actions = {
   "album-keep": () => {},
   "album-claim": (el) => albumClaim(+el.dataset.n),
   "open-levels": () => { window.scrollTo(0, 0); go({ screen: "levels", toast: "" }); document.querySelector(".lvl-row.next")?.scrollIntoView({ block: "center" }); },
-  "after-day": () => { state.queue = afterDayQueue(); proceed(); },
+  "after-day": () => { socPoke(); state.queue = afterDayQueue(); proceed(); },
   "event-choice": (el) => applyChoice(currentEvent(), +el.dataset.idx),
   proceed: () => proceed(),
   reset: () => resetGame(),
@@ -413,8 +413,8 @@ app.addEventListener("click", (e) => {
   actions[name](el);
 });
 
-Object.assign(screens, netScreens, questScreens, frScreens, growthScreens, devScreens);
-Object.assign(actions, netActions, questActions, frActions, growthActions, devActions);
+Object.assign(screens, netScreens, questScreens, frScreens, growthScreens, devScreens, socScreens);
+Object.assign(actions, netActions, questActions, frActions, growthActions, devActions, socActions);
 
 function boot() {
   Sound.on = state.sound !== false;
@@ -423,12 +423,14 @@ function boot() {
   migrateQuests();
   migrateFr();
   migrateLate();
+  migrateSoc();
   logInit();
   netCheck(); // офлайн-выручка филиалов (до checkDaily: он сохраняет и сдвигает время последнего входа)
   checkDaily();
   questSync(); // задания дня, неделя и сезонное событие (по реальной дате)
   render();
   cloudLoad();
+  setTimeout(socSync, CLOUD ? 3000 : 300); // после облака, чтобы награда за друга не перебила более свежее сохранение
   // Вернулся в игру из фона — филиалы могли накопить выручку
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) { if (state.screen === "hub") save(); return; }

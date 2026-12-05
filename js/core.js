@@ -138,6 +138,8 @@ const freshState = () => ({
   log: [],            // журнал событий (js/log.js): кольцевой буфер
   an: {},             // итоги журнала: воронка, время по экранам
   dev: false,         // открыт режим разработчика (7 тапов по версии)
+  // --- этап 12: друзья и возвращение (js/social.js) ---
+  soc: { share: null, got: [] }, // share — участие в таблице друзей (null — ещё не решал), got — уже начисленные награды за приглашения
 });
 let state = { ...freshState(), ...(load() || {}) };
 
@@ -191,7 +193,7 @@ function cloudLoad() {
         const remote = JSON.parse(Array.from({ length: parts }, (_, i) => vals[`s${i}`] || "").join(""));
         if ((remote.savedAt || 0) > (state.savedAt || 0) + 1000) {
           state = { ...freshState(), ...remote };
-          migrateXp(); migrateNet(); migrateQuests(); migrateFr(); migrateLate(); logMigrate();
+          migrateXp(); migrateNet(); migrateQuests(); migrateFr(); migrateLate(); migrateSoc(); logMigrate();
           if (state.screen === "day" && !state.day) state.screen = "hub";
           try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (_) {}
           Sound.on = state.sound !== false;
@@ -260,7 +262,7 @@ function upgradeBlocked(u) {
 
 // ---------- Ежедневный бонус (реальные дни) ----------
 const localDate = (d) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
-const PLAYING = ["hub", "day", "results", "report", "taxpaid", "event", "upgrades", "finance", "price", "reports", "team", "style", "network", "rescue", "victory", "settings", "levels", "album", "branch", "quests", "beans", "franchise", "invest", "frperks", "frsell", "frrecords", "frcities", "dev"];
+const PLAYING = ["hub", "day", "results", "report", "taxpaid", "event", "upgrades", "finance", "price", "reports", "team", "style", "network", "rescue", "victory", "settings", "levels", "album", "branch", "quests", "beans", "franchise", "invest", "frperks", "frsell", "frrecords", "frcities", "dev", "friends"];
 function checkDaily() {
   if (!PLAYING.includes(state.screen)) return;
   const now = qNow(); // в тестовом режиме дату можно подменить: ?test&date=2026-12-20

@@ -61,6 +61,7 @@ function levelProgress() {
 function levelUpOne() {
   state.level = curLevel() + 1;
   logLevel(state.level);
+  if (typeof socPoke === "function") socPoke();
   const L = LEVELS[state.level - 1];
   if (L.cash) {
     state.cash += L.cash;

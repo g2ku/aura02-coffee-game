@@ -450,6 +450,7 @@ const screens = {
           <button class="menu-btn" data-action="set-at" data-id="main"><span>☕</span>Главная</button>
         </div>`}
         ${franchiseButton()}
+        ${socButton()}
         <button class="menu-btn wide ${albumOpen() ? "" : "locked"}" data-action="open-album">
           <span>${albumOpen() ? "📖" : "🔒"}</span><div><b>Альбом гостей</b><small>${albumOpen() ? `друзей ${regFriends().length} / ${regMain().length} · знакомых ${regMet().length}` : lockText("feature", "album")}</small></div>
         </button>
@@ -729,6 +730,7 @@ const screens = {
         ${xpPanel(d)}
         ${tips.length ? `<div class="panel"><h3>💡 Советы</h3>${tips.map((x) => `<p class="muted">• ${x}</p>`).join("")}</div>` : ""}
         <button class="btn ghost small" data-action="share-day">📤 Поделиться днём</button>
+        <button class="btn ghost small" data-action="day-card">🖼️ Картинка «Мой день»</button>
       </section>
       ${bar(`<button class="btn primary" data-action="after-day">${monthSoon ? "📊 Итоги месяца" : "Дальше →"}</button>`)}`;
   },
@@ -937,6 +939,7 @@ const screens = {
           <div class="kv"><span>💡 Подсказки для новичка</span><button class="switch ${state.hintsOff ? "" : "on"}" data-action="toggle-hints" aria-label="Подсказки"><i></i></button></div>
           <div class="kv"><span>Сложность</span><b>${d.icon} ${d.name}</b></div>
           <div class="kv"><span>Сохранение</span><b class="muted">${CLOUD ? "в телефоне и облаке Telegram" : "в этом браузере"}</b></div>
+          ${socSettingsRow()}
           <div class="kv ver-row" data-action="ver-tap"><span>Версия</span><b class="muted">v${GAME_VERSION}</b></div>
         </div>
         ${devOn() ? `<div class="panel"><h3>🛠️ Для разработчика</h3><p class="muted">Воронка, время на экранах и отчёт, который можно отправить владельцу игры.</p><button class="btn small ghost" data-action="open-dev">Открыть отчёт</button></div>` : ""}

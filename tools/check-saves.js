@@ -28,7 +28,7 @@ for (const f of files) {
   try {
     // как при запуске игры: core.js делает state = {...freshState(), ...load()}, потом boot()
     run(`localStorage.setItem(SAVE_KEY, ${JSON.stringify(text)}); state = { ...freshState(), ...load() };
-         migrateXp(); migrateNet(); migrateQuests(); migrateFr(); migrateLate(); logMigrate(); netCheck(); checkDaily(); questSync();`, "boot");
+         migrateXp(); migrateNet(); migrateQuests(); migrateFr(); migrateLate(); migrateSoc(); logMigrate(); netCheck(); checkDaily(); questSync();`, "boot");
     // экраны, доступные с главного меню: шаблоны не должны падать
     const keys = run("Object.keys(screens)");
     const skip = new Set(["intro", "story", "name", "choose", "setup", "summary", "day", "results", "report", "taxpaid", "event", "rescue", "bankrupt", "victory", "loan", "loans"]);
