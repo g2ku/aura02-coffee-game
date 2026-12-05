@@ -53,6 +53,7 @@ function regCondOk(r, ctx) {
       case "pass": if (passTheme() !== v || passStepNow() < PASS.guestStep) return false; break; // гость сезона (этап 13)
       case "loc": case "dist": if (curDistId() !== v) return false; break; // живёт в районе: приходит только на точку этого района
       case "points": if (pointCount() < v) return false; break;
+      case "day": if (ctx.dayNum < v) return false; break; // приходит, когда кофейня в этом круге уже обжилась (этап 14)
       case "city": if (curCity().id !== v) return false; break; // гость своего города (этап 7)
       default: return false; // условие из будущих этапов (район, событие) — пока закрыто
     }

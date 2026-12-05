@@ -31,6 +31,10 @@ const MUSEUM = [
     after: `state.soc = { share: true, got: ["inviter:1001"] };` },
   { id: "stage13-season", commit: "WORKTREE", days: 20, note: "этап 13: сезон в разгаре, ступени, рамка в рекордах",
     after: `state.level = Math.max(state.level, 8); state.lvlSeen = state.level; questSync(); for (let i = 0; i < 40; i++) passAdd("quest", 3); state.cosm = { ...state.cosm, sf_winter: true }; state.recFrame = "winter";` },
+  { id: "stage14-content", commit: "WORKTREE", days: 28, note: "этап 14: свои напитки в меню, достижения, виденные истории",
+    after: `state.level = Math.max(state.level, 8); state.lvlSeen = state.level; migrateContent();
+            for (const r of [{ base: "esp", milk: "oat", syrup: "salt", top: "nuts", name: "Ночной Алматы" }, { base: "tea", milk: "none", syrup: "apricot", top: "halva", name: "Апорт" }]) { state.mixSel = r; state.mixDay = -1; mixTaste(); }
+            checkAchievements(); state.seenChains = { ...state.seenChains, critic: true };` },
   { id: "stage11-growth", commit: "WORKTREE", days: 70, branches: ["sleep", "station"], note: "этап 11: два филиала с целями, флагман/реклама/благотворительность/район, налог в рассрочку",
     after: `state.cash = Math.max(state.cash, 40000000); buyFlag(); buyFlag(); buyAds("social"); buyCharity(); buyHood("main"); { const b = branchList()[0]; buyHood(b.id); buyTrain(b); }
             state.taxLater = { amt: 800000, day: state.dayNum + 12 };` },

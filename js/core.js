@@ -142,6 +142,10 @@ const freshState = () => ({
   dev: false,         // открыт режим разработчика (7 тапов по версии)
   // --- этап 12: друзья и возвращение (js/social.js) ---
   soc: { share: null, got: [] }, // share — участие в таблице друзей (null — ещё не решал), got — уже начисленные награды за приглашения
+  // --- этап 14: свой напиток, достижения, виденные истории (js/content.js) ---
+  myDrinks: [], mixSeq: 0, mixBest: 0, mixDay: -1, mixSel: null, mixRes: null,
+  ach: {}, achVer: 0, // id достижения -> игровой день получения
+  seenChains: {},     // id истории -> true (во всех кругах)
 });
 let state = { ...freshState(), ...(load() || {}) };
 
@@ -195,7 +199,7 @@ function cloudLoad() {
         const remote = JSON.parse(Array.from({ length: parts }, (_, i) => vals[`s${i}`] || "").join(""));
         if ((remote.savedAt || 0) > (state.savedAt || 0) + 1000) {
           state = { ...freshState(), ...remote };
-          migrateXp(); migrateNet(); migrateQuests(); migrateFr(); migrateLate(); migrateSoc(); migratePass(); logMigrate();
+          migrateXp(); migrateNet(); migrateQuests(); migrateFr(); migrateLate(); migrateSoc(); migratePass(); migrateContent(); logMigrate();
           if (state.screen === "day" && !state.day) state.screen = "hub";
           try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (_) {}
           Sound.on = state.sound !== false;
@@ -264,7 +268,7 @@ function upgradeBlocked(u) {
 
 // ---------- Ежедневный бонус (реальные дни) ----------
 const localDate = (d) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
-const PLAYING = ["hub", "day", "results", "report", "taxpaid", "event", "upgrades", "finance", "price", "reports", "team", "style", "network", "rescue", "victory", "settings", "levels", "album", "branch", "quests", "beans", "franchise", "invest", "frperks", "frsell", "frrecords", "frcities", "dev", "friends", "pass"];
+const PLAYING = ["hub", "day", "results", "report", "taxpaid", "event", "upgrades", "finance", "price", "reports", "team", "style", "network", "rescue", "victory", "settings", "levels", "album", "branch", "quests", "beans", "franchise", "invest", "frperks", "frsell", "frrecords", "frcities", "dev", "friends", "pass", "mydrink", "ach"];
 function checkDaily() {
   if (!PLAYING.includes(state.screen)) return;
   const now = qNow(); // в тестовом режиме дату можно подменить: ?test&date=2026-12-20
@@ -372,6 +376,7 @@ function checkGoals() {
   state.goalsDone = [...done];
   if (typeof checkMainGoals === "function") msgs.push(...checkMainGoals()); // цели главной точки (этап 11.5)
   if (typeof checkBranchGoals === "function") msgs.push(...checkBranchGoals()); // цели филиалов (этап 11)
+  if (typeof checkAchievements === "function") msgs.push(...checkAchievements()); // достижения (этап 14)
   if (msgs.length) notify("success");
   return { msgs, won };
 }
@@ -502,8 +507,8 @@ function menuStats(d = state.dayNum + 1) {
   for (const it of MENU_ITEMS) {
     if (drinkOff(it)) continue; // сезонный напиток — только пока идёт его событие или сезон, в «разнообразие» не входит
     const w = it.pop * (it.season?.[sk] ?? 1);
-    wAll += w;
     const m = menu[it.id];
+    if (!it.my || m?.on) wAll += w; // выключенный свой напиток разнообразие не портит
     if (!m?.on) continue;
     wOn += w;
     const exp = itemExpected(it);

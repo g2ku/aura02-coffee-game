@@ -28,7 +28,7 @@ for (const f of files) {
   try {
     // как при запуске игры: core.js делает state = {...freshState(), ...load()}, потом boot()
     run(`localStorage.setItem(SAVE_KEY, ${JSON.stringify(text)}); state = { ...freshState(), ...load() };
-         migrateXp(); migrateNet(); migrateQuests(); migrateFr(); migrateLate(); migrateSoc(); migratePass(); logMigrate(); netCheck(); checkDaily(); questSync();`, "boot");
+         migrateXp(); migrateNet(); migrateQuests(); migrateFr(); migrateLate(); migrateSoc(); migratePass(); if (typeof migrateContent === "function") migrateContent(); logMigrate(); netCheck(); checkDaily(); questSync();`, "boot");
     // экраны, доступные с главного меню: шаблоны не должны падать
     const keys = run("Object.keys(screens)");
     const skip = new Set(["intro", "story", "name", "choose", "setup", "summary", "day", "results", "report", "taxpaid", "event", "rescue", "bankrupt", "victory", "loan", "loans"]);
@@ -40,6 +40,13 @@ for (const f of files) {
     }
     run(`state.screen = "hub"`, "hub");
     notes.push(`экранов ${shown}`);
+    // этап 14: свой напиток и достижения
+    if (run("typeof contentScreens") === "object") {
+      const html = run("contentScreens.mydrink() + contentScreens.ach() + contentButtons()", "content");
+      if (/NaN|undefined|\[object/.test(html)) problems.push("в экранах этапа 14 NaN/undefined");
+      if (run("(state.myDrinks || []).some((d) => !MENU_ITEMS.some((i) => i.id === d.id) || !state.menu[d.id])")) problems.push("свой напиток пропал из меню");
+      notes.push(`напитков ${run("state.myDrinks.length")}, достижений ${run("Object.keys(state.ach).length")}`);
+    } else problems.push("нет js/content.js");
     // сезон (этап 13): старое сохранение получает его при первом questSync, экран и рамка рисуются без NaN
     const season = run(`isUnlocked("feature", "quests") ? passScreens.pass() + passMini() + passFramePick() : ""`, "season");
     if (/NaN|undefined|\[object/.test(season)) problems.push("в экране сезона NaN/undefined");

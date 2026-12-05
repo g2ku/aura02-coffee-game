@@ -451,6 +451,7 @@ const screens = {
           <button class="menu-btn" data-action="set-at" data-id="main"><span>☕</span>Главная</button>
         </div>`}
         ${franchiseButton()}
+        ${contentButtons()}
         ${socButton()}
         <button class="menu-btn wide ${albumOpen() ? "" : "locked"}" data-action="open-album">
           <span>${albumOpen() ? "📖" : "🔒"}</span><div><b>Альбом гостей</b><small>${albumOpen() ? `друзей ${regFriends().length} / ${regMain().length} · знакомых ${regMet().length}` : lockText("feature", "album")}</small></div>
@@ -533,7 +534,7 @@ const screens = {
           const sm = it.season?.[sk] ?? 1;
           const popW = it.pop * sm / maxPop * 100;
           const ratio = mi.price / exp;
-          const tag = it.event || it.pass ? `<span class="tag good">${it.event ? "событие" : "лимит сезона"}</span>` : sm >= 1.3 ? `<span class="tag good">сезон</span>` : sm <= 0.6 ? `<span class="tag bad">не сезон</span>` : "";
+          const tag = it.my ? `<span class="tag good">свой</span>` : it.event || it.pass ? `<span class="tag good">${it.event ? "событие" : "лимит сезона"}</span>` : sm >= 1.3 ? `<span class="tag good">сезон</span>` : sm <= 0.6 ? `<span class="tag bad">не сезон</span>` : "";
           return `
             <div class="drink ${mi.on ? "" : "off"}">
               <div class="drink-top">
@@ -711,7 +712,7 @@ const screens = {
           <div class="kv"><span>Пришло гостей</span><b>${t.guests}</b></div>
           <div class="kv"><span>Ушли из-за очереди</span><b class="${t.lost ? "neg" : ""}">${t.lost}</b></div>
           <div class="kv"><span>Продано выпечки</span><b>${t.pastry}</b></div>
-          ${d.top?.length ? `<div class="kv"><span>Хиты дня</span><b class="wrap">${d.top.slice(0, 3).filter((x) => x.n).map((x) => { const it = MENU_ITEMS.find((i) => i.id === x.id); return `${it.icon} ${it.name} ${x.n}`; }).join(" · ")}</b></div>` : ""}
+          ${d.top?.length ? `<div class="kv"><span>Хиты дня</span><b class="wrap">${d.top.filter((x) => x.n && MENU_ITEMS.some((i) => i.id === x.id)).slice(0, 3).map((x) => { const it = MENU_ITEMS.find((i) => i.id === x.id); return `${it.icon} ${it.name} ${x.n}`; }).join(" · ")}</b></div>` : ""}
           <div class="kv"><span>Оценка гостей за день</span><b class="gold">${stars(d.rating)} ${d.rating}</b></div>
           ${(d.peaks || []).map((x) => `<div class="kv"><span>🔥 Час пик ${x.hour}:00 · верно ${x.correct}/${x.total} · серия ${x.best}</span><b class="${x.revBonus + x.tips >= 0 ? "pos" : "neg"}">${signMoney(x.revBonus + x.tips)}</b></div>`).join("")}
           ${regDayLine(d)}

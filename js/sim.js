@@ -314,19 +314,28 @@ function nextEvent() {
   }
   // Сюжетные цепочки
   if (state.chain && state.dayNum >= state.chain.nextDay) return chainEvent();
-  if (!state.chain && state.dayNum >= CHAIN_MIN_DAY && state.dayNum - (state.lastEventDay ?? -99) > EVENT_COOLDOWN && roll(CHAIN_START_CHANCE)) {
+  if (!state.chain && state.dayNum >= CHAIN_MIN_DAY && state.dayNum - (state.lastEventDay ?? -99) > EVENT_COOLDOWN && roll(CHAIN_START_CHANCE + (state.fr?.circles ? CHAIN_CIRCLE_BONUS : 0))) {
     const days = state.chainDays || {};
     const pool = CHAINS.filter((c) => {
       if (state.dayNum < c.minDay) return false;
       if (c.char && c.char !== state.characterId) return false;
+      if (c.city && c.city !== curCity().id) return false; // истории своего города (этап 14)
+      if (c.points && pointCount() < c.points) return false; // события сети
+      if ((state.fr?.circles || 0) < (c.circle || 0)) return false; // только после стольких продаж сети
       if (c.season && seasonKey(state.dayNum + 1) !== c.season) return false;
       if (days[c.id] === undefined) return true;
       return c.repeatable !== false && state.dayNum - days[c.id] >= (c.repeatAfter || CHAIN_REPEAT_AFTER);
     });
     if (pool.length) {
       const mine = pool.filter((c) => c.char);
-      const from = mine.length && roll(60) ? mine : pool;
+      // сначала то, чего игрок ещё не видел ни в одном круге; истории своего города — охотнее
+      const unseen = pool.filter((x) => !state.seenChains?.[x.id]);
+      const rest = unseen.length ? unseen : pool;
+      const local = rest.filter((x) => x.city);
+      const mineNew = rest.filter((x) => x.char);
+      const from = mineNew.length && mine.length && roll(60) ? mineNew : local.length && roll(60) ? local : rest;
       const c = from[randInt(0, from.length - 1)];
+      state.seenChains = { ...(state.seenChains || {}), [c.id]: true };
       state.chain = { id: c.id, step: "start", flags: {}, startIdx: state.ratings.length, nextDay: state.dayNum };
       return chainEvent();
     }

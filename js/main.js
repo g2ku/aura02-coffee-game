@@ -10,6 +10,7 @@ let lastDecisionScrolled = -1;
 function render() {
   clearTimeout(dayTimer);
   syncCity();
+  syncMyDrinks();
   app.classList.toggle("no-anim", state.screen === lastScreen && state.screen !== "story");
   lastScreen = state.screen;
   logScreen();
@@ -312,7 +313,7 @@ const actions = {
     const box = document.getElementById("importBox");
     try {
       state = importCode(box.value);
-      migrateXp(); migrateNet(); migrateQuests(); migrateFr(); migrateLate(); migrateSoc(); migratePass();
+      migrateXp(); migrateNet(); migrateQuests(); migrateFr(); migrateLate(); migrateSoc(); migratePass(); migrateContent();
       save(); notify("success"); Sound.good();
       window.scrollTo(0, 0);
       go({ toast: `✅ Прогресс загружен: день ${state.dayNum}, ${money(state.cash)}.` });
@@ -413,8 +414,8 @@ app.addEventListener("click", (e) => {
   actions[name](el);
 });
 
-Object.assign(screens, netScreens, questScreens, frScreens, growthScreens, devScreens, socScreens, passScreens);
-Object.assign(actions, netActions, questActions, frActions, growthActions, devActions, socActions, passActions);
+Object.assign(screens, netScreens, questScreens, frScreens, growthScreens, devScreens, socScreens, passScreens, contentScreens);
+Object.assign(actions, netActions, questActions, frActions, growthActions, devActions, socActions, passActions, contentActions);
 
 function boot() {
   Sound.on = state.sound !== false;
@@ -425,6 +426,7 @@ function boot() {
   migrateLate();
   migrateSoc();
   migratePass();
+  migrateContent();
   logInit();
   netCheck(); // офлайн-выручка филиалов (до checkDaily: он сохраняет и сдвигает время последнего входа)
   checkDaily();

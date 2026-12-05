@@ -72,6 +72,7 @@ function startLevelPatch() {
 function startMenu() {
   const m = defaultMenu(), lvl = startLevelPatch().level;
   for (const L of LEVELS.slice(0, lvl)) for (const u of L.unlock || []) if (u.type === "drink" && m[u.id] && !drinkEvent(u.id)) m[u.id].on = true;
+  for (const it of MENU_ITEMS) if (it.my) m[it.id].on = true; // свои напитки переезжают в новый город
   return m;
 }
 
@@ -98,7 +99,7 @@ const frDestinations = () => CITIES.filter((c) => frUnlocked().includes(c.id) ||
 const frDefaultDest = () => { const n = frNextCity(); return n && !frUnlocked().includes(n.id) ? n.id : curCity().id; };
 
 // Новый круг: сбрасываем состояние игры, сохраняем то, что копится между кругами. Продажа сети — через franchiseSell
-const KEEP_KEYS = ["characterId", "customBonuses", "difficulty", "name", "sound", "hintsOff", "regs", "albumClaimed", "frame", "beans", "beansTotal", "cosm", "quests", "qVer", "lastLogin", "streak", "dailyPending", "regGuaranteed", "savedAt", "log", "an", "dev", "soc", "pass", "recFrame"];
+const KEEP_KEYS = ["characterId", "customBonuses", "difficulty", "name", "sound", "hintsOff", "regs", "albumClaimed", "frame", "beans", "beansTotal", "cosm", "quests", "qVer", "lastLogin", "streak", "dailyPending", "regGuaranteed", "savedAt", "log", "an", "dev", "soc", "pass", "recFrame", "myDrinks", "mixSeq", "mixBest", "ach", "achVer", "seenChains"];
 function newCircle(fr) {
   const keep = {};
   for (const k of KEEP_KEYS) if (state[k] !== undefined) keep[k] = state[k];
