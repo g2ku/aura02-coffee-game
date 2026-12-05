@@ -590,3 +590,8 @@ details[open].panel summary::after { content: " ▴"; }
 .pips { display: flex; gap: 4px; margin-top: 4px; } .pips i { width: 14px; height: 6px; border-radius: 3px; background: var(--line); } .pips i.on { background: var(--gold); }
 .fr-citycard.current { border-color: var(--gold); } .fr-citycard.locked { opacity: .6; }
 .fr-rec span { min-width: 0; } .fr-rec small { display: block; }
+
+/* Этап 8: быстрый старт и «Рекомендуемый набор» */
+.screen.intro .btn + .btn { margin-top: 10px; }
+.btn.rec { margin: 4px 0 6px; }
+.rec-note { font-size: 12.5px; margin: 0 0 10px; }

@@ -516,3 +516,21 @@ function applyDecision(idx) {
   go({ day, cash: state.cash + cashDelta, pop: state.pop + popDelta, effects, ratings, history, ledger: L });
 }
 
+
+// ---------- Открыть двери (конец подготовки) ----------
+// Вынесено из main.js, чтобы бот-прогон (tools/balance-bot.js) открывал кофейню тем же кодом, что и игрок.
+function openDoors() {
+  notify("success");
+  window.scrollTo(0, 0);
+  go({
+    screen: "hub", cash: budget().left, dayNum: 0, pop: 0, effects: [], ratings: [], history: [],
+    upgrades: {}, taxOwed: 0, taxReserve: 0, ledger: emptyLedger(1), reports: [], queue: [], menu: startMenu(), rival: null, rivalDay: randInt(RIVAL.appearDay[0], RIVAL.appearDay[1]),
+    lastLogin: "", streak: 0, dailyPending: null,
+    xpVer: 1, ...startLevelPatch(), xpWelcome: false, heroTaps: 0, sixAt: 0,
+    fr: { ...state.fr, carry: 0, last: null }, frAsk: false, frSel: "",
+    regLast: 0, albumSel: "", // дружба с гостями и награды альбома остаются между кругами
+    at: "main", netVer: 1, netWelcome: false, netSel: "", openSel: null, brSel: "", brHire: false, chest: null, branches: [],
+    nextWeather: pickWeather(1), toast: "🎉 Двери открыты! Жми «Начать день».",
+  });
+  checkDaily(); render();
+}

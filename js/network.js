@@ -23,7 +23,12 @@ const distById = (id) => DISTRICTS.find((d) => d.id === id);
 const distLoc = (id) => { const d = distById(id); return (d?.base ? locOption(d.base) : d) || locOption(id); }; // upfront, monthly, fx
 const mainDistId = () => state.choices?.location;
 const curDistId = () => curBranch()?.locId || mainDistId();
-const locFx = () => (curBranch() ? distLoc(curBranch().locId)?.fx : chosen("location")?.fx) || {};
+function locFx() {
+  const b = curBranch();
+  if (!b) return chosen("location")?.fx || {};
+  const fx = distLoc(b.locId)?.fx || {}, t = distById(b.locId)?.premium?.traffic;
+  return t ? { ...fx, traffic: Math.round(fx.traffic * t), maxDaily: Math.round(fx.maxDaily * t) } : fx; // premium.traffic — «потолок» дорогих районов у филиала (этап 8)
+}
 const curPop = () => (curBranch() ? curBranch().pop : state.pop);
 const specOf = (b) => SPECS.find((x) => x.id === b?.spec) || null;
 const traitOf = (m) => MGR_TRAITS.find((x) => x.id === m?.t) || null;
@@ -77,7 +82,7 @@ const mgrPay = (m, spec) => m ? Math.round((MGR.base + MGR.perSkill * m.sk) * (1
 function branchCosts(b) {
   const econ = (1 - bonus("economy") / 100) * (1 - frFx("billsPct") / 100);
   const sal = 1 + (specOf(b)?.fx.salaryPct || 0) / 100;
-  const rent = (distLoc(b.locId)?.monthly || 0) * econ;
+  const rent = (distLoc(b.locId)?.monthly || 0) * (distById(b.locId)?.premium?.monthly || 1) * econ; // premium — наценка «дорогих» районов (центр, ТРЦ)
   const staff = BRANCH.staffMonthly * sal * econ;
   const mgr = mgrPay(b.mgr, b.spec) * econ;
   return { rent, staff, mgr, total: rent + staff + mgr };
@@ -87,7 +92,7 @@ const branchBills = () => branchList().reduce((s, b) => s + branchCosts(b).total
 // Стоимость открытия точки в районе (растёт с каждой новой точкой)
 function openCost(distId, idx = branchList().length) {
   const L = distLoc(distId);
-  return Math.round((((L?.upfront || 0) + BRANCH.fitout * (curCity().rent || 1)) * (BRANCH.costMul[idx] ?? BRANCH.costMul[BRANCH.costMul.length - 1]) * (1 - frFx("openPct") / 100)) / 50_000) * 50_000;
+  return Math.round((((L?.upfront || 0) * (distById(distId)?.premium?.upfront || 1) + BRANCH.fitout * (curCity().rent || 1)) * (BRANCH.costMul[idx] ?? BRANCH.costMul[BRANCH.costMul.length - 1]) * (1 - frFx("openPct") / 100)) / 50_000) * 50_000;
 }
 // Почему нельзя открыть точку в этом районе (пустая строка — можно)
 function openBlock(distId) {

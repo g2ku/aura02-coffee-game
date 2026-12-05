@@ -221,7 +221,8 @@ const screens = {
         <div class="cup">☕</div>
         <h1 class="logo">Aura02<br/><small>coffee</small></h1>
         <p class="lead">Открой свою кофейню.<br/>Начни с накоплений и мечты.</p>
-        <button class="btn primary" data-action="start">Новая игра</button>
+        <button class="btn primary" data-action="quick-start">⚡ Быстрый старт</button>
+        <button class="btn ghost" data-action="start">Новая игра — выбрать всё самому</button>
       </section>`;
   },
 
@@ -273,7 +274,7 @@ const screens = {
 
   story() {
     const c = character();
-    const slides = [...c.story, ...STORY_FINALE.map((t) => t.replace("{money}", `<b class="gold">${money(startMoney())}</b>`))];
+    const slides = [c.story[0], STORY_FINALE[0].replace("{money}", `<b class="gold">${money(startMoney())}</b>`)]; // коротко: одна фраза о герое и деньги на счету
     const i = Math.min(state.storyStep, slides.length - 1);
     const last = i === slides.length - 1;
     return `
@@ -301,6 +302,9 @@ const screens = {
         ${state.setupStep === 0 ? citySetupBanner() : ""}
         <p class="muted">${step.desc}</p>
         ${budgetBar()}
+        ${state.setupStep === 0
+          ? `<button class="btn primary rec" data-action="rec-all">⚡ Рекомендуемый набор — всё сразу</button><p class="muted rec-note">${RECOMMENDED.note} Ниже можно выбрать вручную.</p>`
+          : `<button class="btn ghost rec" data-action="rec-step">⚡ Рекомендуемое</button>`}
         ${step.groups.map((g) => {
           const sel = chosen(g.key);
           const canBargain = !g.noBargain && sel && !state.bargained[g.key] && (sel.upfront || sel.monthly || sel.perCup);

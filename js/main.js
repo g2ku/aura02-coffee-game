@@ -208,20 +208,19 @@ const actions = {
     state.setupStep < SETUP_STEPS.length - 1 ? go({ setupStep: state.setupStep + 1 }) : go({ screen: "summary" });
   },
   "summary-back": () => go({ screen: "setup", setupStep: SETUP_STEPS.length - 1 }),
-  "open-doors": () => {
-    notify("success");
-    window.scrollTo(0, 0);
-    go({
-      screen: "hub", cash: budget().left, dayNum: 0, pop: 0, effects: [], ratings: [], history: [],
-      upgrades: {}, taxOwed: 0, taxReserve: 0, ledger: emptyLedger(1), reports: [], queue: [], menu: startMenu(), rival: null, rivalDay: randInt(RIVAL.appearDay[0], RIVAL.appearDay[1]),
-      lastLogin: "", streak: 0, dailyPending: null,
-      xpVer: 1, ...startLevelPatch(), xpWelcome: false, heroTaps: 0, sixAt: 0,
-      fr: { ...state.fr, carry: 0, last: null }, frAsk: false, frSel: "",
-      regLast: 0, albumSel: "", // дружба с гостями и награды альбома остаются между кругами
-      at: "main", netVer: 1, netWelcome: false, netSel: "", openSel: null, brSel: "", brHire: false, chest: null, branches: [],
-      nextWeather: pickWeather(1), toast: "🎉 Кофейня готова к открытию! Загляни в «Финансы», чтобы понять, как работают налог и платежи.",
-    });
-    checkDaily(); render();
+  "open-doors": () => { openDoors(); },
+  // Быстрый старт и «Рекомендуемый набор» (этап 8)
+  "quick-start": () => {
+    haptic("medium");
+    state = { ...freshState(), characterId: "barista", name: tgName() || "Бариста", difficulty: "normal", screen: "setup" };
+    state.choices = recommendedChoices();
+    openDoors();
+  },
+  "rec-all": () => { haptic("medium"); window.scrollTo(0, 0); go({ choices: recommendedChoices(), screen: "summary" }); },
+  "rec-step": () => {
+    haptic();
+    const rec = recommendedChoices(), keys = SETUP_STEPS[state.setupStep].groups.map((g) => g.key);
+    keepScroll({ choices: { ...state.choices, ...Object.fromEntries(keys.map((k) => [k, rec[k]])) } });
   },
 
   // --- главный экран ---

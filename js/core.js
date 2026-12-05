@@ -391,6 +391,14 @@ function budget() {
   return { total, spent, left: total - spent, monthly: monthlyBills().total, invest };
 }
 
+// «Рекомендуемый набор» (этап 8): варианты из RECOMMENDED; если не хватает денег — удешевляем по списку downgrade
+function recommendedChoices() {
+  const ch = { ...RECOMMENDED.choices };
+  const left = (c) => { const keep = state.choices; state.choices = c; const l = budget().left; state.choices = keep; return l; };
+  for (const [g, o] of RECOMMENDED.downgrade) { if (left(ch) >= 0) break; ch[g] = o; }
+  return ch;
+}
+
 function shopStats() {
   const fx = (k) => allGroups().reduce((sum, g) => sum + (chosen(g.key)?.fx[k] || 0), 0);
   const staff = chosen("staff")?.fx || {};
