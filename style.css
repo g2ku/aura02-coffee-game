@@ -538,7 +538,7 @@ details[open].panel summary::after { content: " ▴"; }
 .alb-ico .ai, .alb-big .ai { display: block; line-height: 0; }
 .alb-ico .ai-img { width: 1.8em; height: 1.8em; object-fit: cover; border-radius: 14px; vertical-align: top; }
 .alb-big .ai-img { width: 1.5em; height: 1.5em; object-fit: cover; border-radius: 16px; vertical-align: top; }
-.chest-ico .ai { display: block; line-height: 0; }
+.chest-ico .ai { display: block; line-height: 1.1; } /* было line-height: 0 — блок с эмодзи схлопывался и мешок налезал на заголовок */
 .chest-ico .ai-img { width: 1.5em; height: 1.5em; vertical-align: top; }
 .drink-name .ai-img { width: 1.5em; height: 1.5em; vertical-align: -0.4em; }
 .menu-btn .ai-img { width: 1.4em; height: 1.4em; }
@@ -595,3 +595,19 @@ details[open].panel summary::after { content: " ▴"; }
 .screen.intro .btn + .btn { margin-top: 10px; }
 .btn.rec { margin: 4px 0 6px; }
 .rec-note { font-size: 12.5px; margin: 0 0 10px; }
+
+/* Этап 9: всё нажимается пальцем — цель нажатия не меньше 44×44 px (видимый размер остаётся прежним там, где это важно) */
+.btn { min-height: 44px; }
+.icon-btn { width: 44px; height: 44px; }
+.stepper { grid-template-columns: 44px 48px 44px; gap: 2px; }
+.pm, .stepper .pm { width: 44px; height: 44px; }
+.hint-x, .switch { position: relative; }
+.hint-x { position: absolute; }
+.hint-x::after, .switch::after { content: ""; position: absolute; inset: -10px; }
+.switch::after { inset: -10px -6px; }
+.icon-btn { flex: none; }
+.net-row { min-height: 44px; align-items: center; }
+.next-unlock { min-height: 44px; display: flex; align-items: center; }
+.peak-btn { min-height: 56px; justify-content: center; }
+.xp-top b { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.25; }
+.xp-top { align-items: flex-start; }

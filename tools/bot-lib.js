@@ -1,0 +1,232 @@
+// Общие части бота: загрузка настоящей игры (data.js + js/*.js) в Node без браузера и сам игрок-бот.
+// Используется tools/balance-bot.js, tools/make-saves.js и tools/check-saves.js.
+const fs = require("fs");
+const path = require("path");
+const vm = require("vm");
+const ROOT = path.join(__dirname, "..");
+const FILES = ["data.js", "js/core.js", "js/level.js", "js/peak.js", "js/guests.js", "js/network.js", "js/quests.js", "js/sim.js", "js/ui.js", "js/netui.js", "js/questui.js", "js/franchise.js"];
+
+function mulberry(a) { return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+
+// ---------- Окружение без браузера ----------
+function makeGame(seed, difficulty, o = {}) {
+  const root = o.root || ROOT, files = o.files || FILES, tap = o.tap || 1500;
+  const noop = () => {};
+  const stub = () => new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => "" : k === "style" || k === "classList" || k === "dataset" ? stub() : stub()), apply: () => stub(), set: () => true });
+  const store = {};
+  const ctx = {
+    console, Math: Object.create(Math), Date, JSON, Intl, setTimeout: noop, clearTimeout: noop, setInterval: noop, clearInterval: noop,
+    performance: { now: () => ctx.__t }, __t: 0, __tap: tap,
+    requestAnimationFrame: noop, cancelAnimationFrame: noop,
+    localStorage: { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } },
+    location: { search: "?test", href: "http://localhost/?test" },
+    navigator: { clipboard: null, language: "ru" },
+    document: { getElementById: () => stub(), addEventListener: noop, querySelector: () => null, querySelectorAll: () => [], createElement: () => stub(), body: stub(), hidden: false },
+    Image: function () {}, btoa: (s) => Buffer.from(s, "binary").toString("base64"), atob: (s) => Buffer.from(s, "base64").toString("binary"),
+    escape, unescape, Audio: function () {},
+  };
+  ctx.window = ctx; ctx.self = ctx; ctx.window.scrollTo = noop; ctx.window.scrollY = 0;
+  const R = mulberry(seed * 7919 + 13);
+  ctx.Math.random = R;
+  vm.createContext(ctx);
+  const run = (code, name) => vm.runInContext(code, ctx, { filename: name });
+  // заглушки того, что живёт в main.js / sound.js / scene.js
+  run(`
+    const Sound = new Proxy({}, { get: () => () => {} });
+    const scene = new Proxy({}, { get: () => () => {} });
+    let render = () => {};
+    const aimg = (key, fallback = "") => fallback;           // js/assets.js в Node не грузим (там DOM и localStorage)
+    const drinkIco = (it) => it.icon;
+    const regIco = (r) => r.icon;
+    const distIco = (d) => (d ? d.icon : "");
+    const beanIco = () => "✨";
+    const keepScroll = (p) => go(p);
+  `, "prelude");
+  for (const f of files) {
+    if (fs.existsSync(path.join(root, f))) run(fs.readFileSync(path.join(root, f), "utf8"), f);
+  }
+  return { run, ctx };
+}
+
+// ---------- Игрок-бот ----------
+const BOT = `
+const TAPMS = globalThis.__tap || 1500;
+(function () {
+  const out = {};
+  // Покупки улучшений главной точки, по порядку важности
+  const UP_ORDER = ["hire_barista", "smm", "machine_up", "owner_skill", "loyalty", "seasonal", "pastry_up", "grinder_up", "helper", "train_staff"];
+  const buffer = () => monthlyBills().total * 1.0 + 300000;
+  const spend = () => {
+    let bought = true, guard = 0;
+    while (bought && guard++ < 40) {
+      bought = false;
+      // филиалы: открываем при первой возможности
+      if (!openBlock(bestDist())) {
+        const d = bestDist(), cost = openCost(d);
+        if (d && state.cash - cost >= buffer()) {
+          state.openSel = { d, spec: defaultSpecFor(d), mi: 1 };
+          if (openPoint()) { out.opened.push({ day: state.dayNum, d, lvl: curLevel(), cost }); bought = true; continue; }
+        }
+      }
+      // копим на точку, если по уровню её уже можно открыть: улучшения главной берём только из «излишков»
+      const saveFor = !openBlock(bestDist()) ? openCost(bestDist()) : 0;
+      for (const id of UP_ORDER) {
+        const u = UPGRADES.find((x) => x.id === id);
+        const lvl = upLevel(id);
+        if (!u || lvl >= u.levels.length || upgradeBlocked(u) || !isUnlocked("upgrade", id)) continue;
+        const price = u.levels[lvl];
+        if (state.cash - price < buffer() + saveFor) continue;
+        state.cash -= price; state.upgrades = { ...state.upgrades, [id]: lvl + 1 };
+        state.ledger = { ...state.ledger, upgrades: state.ledger.upgrades + price };
+        bought = true; break;
+      }
+      if (bought) continue;
+      for (const b of branchList()) {
+        for (const u of BRANCH_UPS) {
+          const lvl = b.ups?.[u.id] || 0, price = u.levels[lvl];
+          if (price == null || state.cash - price < buffer() + price + saveFor) continue;
+          if (buyBranchUp(b, u.id)) { bought = true; break; }
+        }
+        if (bought) break;
+      }
+    }
+  };
+  // Район для новой точки: самый выгодный по сроку окупаемости из тех, что по карману
+  const bestDist = () => {
+    let best = null, bp = 1e9;
+    for (const d of DISTRICTS) {
+      if (openBlock(d.id)) continue;
+      const p = paybackOf(d.id).days;
+      if (openCost(d.id) + buffer() > state.cash) continue;
+      if (p < bp) { bp = p; best = d.id; }
+    }
+    if (!best) { // чтобы знать район даже если денег пока нет — самый окупаемый
+      for (const d of DISTRICTS) { if (openBlock(d.id)) continue; const p = paybackOf(d.id).days; if (p < bp) { bp = p; best = d.id; } }
+    }
+    return best;
+  };
+  // Окупаемость района: открыть точку в «выжатом» состоянии (поток вышел на потолок) и прогнать автодни
+  const pbCache = {};
+  function paybackOf(distId, opts = {}) {
+    const key = distId + "|" + (opts.idx ?? branchList().length) + "|" + Math.floor(state.dayNum / 25);
+    if (!opts.fresh && pbCache[key]) return pbCache[key];
+    const r = paybackRaw(distId, opts);
+    return opts.fresh ? r : (pbCache[key] = r);
+  }
+  function paybackRaw(distId, opts = {}) {
+    const spec = defaultSpecFor(distId);
+    const cost = openCost(distId, opts.idx ?? branchList().length);
+    const fake = { id: "probe", locId: distId, spec, mgr: mgrCandidates("probe")[1], ups: {}, ratings: [], rating: 0, rate: 0, hires: 0, pop: 30, opened: 1 };
+    const saveB = state.branches, saveAt = state.at;
+    state.branches = [...branchList(), fake];
+    let revSum = 0, profit = 0, n = 0, pop = 30, curPopSeries = [];
+    const w = { traffic: 0 };
+    for (let d = 1; d <= 480; d++) { // 120 дней разгона + полный год (360 дней), чтобы сезоны усреднились
+      const r = autoDay("probe", state.dayNum + d, w);
+      fake.pop = r.pop; // поток растёт сам
+      if (d > 120) { profit += r.profit; revSum += r.revenue; n++; }
+      curPopSeries.push(r.guests);
+    }
+    const bills = branchCosts(fake).total / CONFIG.monthDays;
+    state.branches = saveB; state.at = saveAt;
+    const daily = profit / n - bills;
+    // средний рост: ~ половина рампы (45 дней) без прибыли + потом daily
+    const ramp = BRANCH.rampDays * 0.5;
+    return { cost, daily, rev: Math.round(revSum / n), days: daily > 0 ? Math.round(cost / daily + ramp) : 9999, guests: Math.round(curPopSeries[curPopSeries.length - 1]) };
+  }
+  out.paybackOf = paybackOf;
+  out.opened = [];
+  out.rows = [];
+  out.rescues = 0;
+
+  const pickChoice = (choices, cashOf) => {
+    let bi = 0, bs = -1e12;
+    choices.forEach((c, i) => {
+      const cost = (c.cost || 0) + (c.rentDeposit ? monthlyBills().rent * c.rentDeposit : 0);
+      if (cost > state.cash * 0.5) return;
+      const s = (c.cash || 0) - cost + (c.effects || []).reduce((a, e) => a + (e.kind === "cash" ? e.value : e.kind === "traffic" ? e.value * e.days * 3000 : e.kind === "pop" ? e.value * 40000 : 0), 0);
+      if (s > bs) { bs = s; bi = i; }
+    });
+    return bi;
+  };
+
+  // «Умный» режим: бот встаёт за стойку в часы пик. Время подменено (performance.now), тап раз в --tap мс (1,5 с) по самому нетерпеливому гостю,
+  // acc — шанс, что тап верный (иначе пропуск). Цель: доля довольных в часе пик около 70%.
+  out.peakQ = [];
+  function playPeaks(acc) {
+    for (const def of PEAK.hours) {
+      const d = state.day;
+      if (!d || !isUnlocked("feature", def.unlock)) continue;
+      state.dayShown = def.h;
+      preparePeak();
+      if (!state.day.peak || state.day.peak.stage !== "ask") continue;
+      peakStart();
+      if (!Peak.run) continue;
+      let since = 0, guard = 0;
+      while (Peak.run && guard++ < 2000) {
+        globalThis.__t += 100; peakTick(); since += 100;
+        if (!Peak.run) break;
+        if (since >= TAPMS) {
+          since = 0;
+          const gs = Peak.run.guests;
+          if (gs.length && Math.random() < acc) peakOrder(gs.slice().sort((a, b) => a.left - b.left)[0].order);
+        }
+      }
+      const res = state.day.peak?.res;
+      if (res) out.peakQ.push(res.q);
+      peakContinue();
+    }
+    state.dayShown = 0;
+  }
+  out.smart = false; out.acc = 0.7;
+  out.playDay = function () {
+    if (state.screen === "hub" || state.screen === "victory") { if (state.screen === "victory") state.screen = "hub"; }
+    spend();
+    startDay();
+    if (out.smart) playPeaks(out.acc);
+    // ситуация во время дня
+    const d = state.day;
+    if (d.decision && !d.decision.result) applyDecision(pickChoice(DAY_DECISIONS.find((x) => x.id === d.decision.id).choices));
+    finishDayXp();
+    // аккуратный игрок откладывает налог каждый день (копилка в «Финансах»)
+    { const need = Math.max(0, state.taxOwed - state.taxReserve), put = Math.min(need, Math.max(0, state.cash)); state.cash -= put; state.taxReserve += put; }
+    state.screen = "results";
+    state.queue = afterDayQueue();
+    proceed();
+    let guard = 0;
+    while (guard++ < 12) {
+      const s = state.screen;
+      if (s === "hub") break;
+      if (s === "victory") { out.victoryDay = out.victoryDay || state.dayNum; state.screen = "hub"; state.won = true; break; }
+      if (s === "event") { const e = currentEvent(); applyChoice(e, pickChoice(e.choices)); proceed(); continue; }
+      if (s === "rescue") {
+        out.rescues++;
+        let ok = false;
+        for (const id of ["brother", "bank", "micro"]) {
+          const L = LOANS.find((x) => x.id === id);
+          if (loanBlocked(L)) continue;
+          const need = -state.cash;
+          const amt = loanAmounts(L, need)[0];
+          takeLoan(id, Math.min(amt, L.max));
+          if (state.cash >= 0) { ok = true; break; }
+        }
+        if (!ok && state.cash < 0) { out.bankrupt = state.dayNum; return false; }
+        proceed(); continue;
+      }
+      if (s === "report" || s === "taxpaid") { proceed(); continue; }
+      proceed();
+    }
+    if (state.screen === "bankrupt") { out.bankrupt = state.dayNum; return false; }
+    return true;
+  };
+
+  out.snap = function () {
+    const net = netMonthRevenue();
+    out.rows.push({ day: state.dayNum, cash: Math.round(state.cash), lvl: curLevel(), pts: pointCount(), rating: +(state.ratings[state.ratings.length - 1] || 0), pop: Math.round(state.pop), net: Math.round(net) });
+  };
+  return out;
+})()
+`;
+
+
+module.exports = { makeGame, BOT, mulberry, ROOT, FILES };

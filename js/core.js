@@ -12,7 +12,8 @@ const SAVE_KEY = "aura02_save_v4" + (TEST_MODE ? "_test" : "");
 if (tg) {
   tg.ready();
   tg.expand();
-  try { tg.setHeaderColor("#17100b"); tg.setBackgroundColor("#17100b"); } catch (_) {}
+  // Игра всегда тёмная (свой стиль), поэтому цвета Telegram подгоняем под неё, а не наоборот: шапка, фон и (с 7.10) нижняя панель — на светлой теме не торчат белые полосы
+  try { tg.setHeaderColor("#17100b"); tg.setBackgroundColor("#17100b"); if (tg.isVersionAtLeast?.("7.10")) tg.setBottomBarColor("#17100b"); } catch (_) {}
   // Не закрывать игру случайным свайпом вниз, пока листаешь экран
   try { if (tg.isVersionAtLeast?.("7.7")) tg.disableVerticalSwipes(); } catch (_) {}
 }

@@ -77,10 +77,21 @@ Telegram Mini App (веб-игра внутри Telegram). Чистый HTML/CSS
 
 Новая награда на уровне: добавь объект в `unlock` нужной строки `LEVEL_ROWS` (`{ type, id }`), опиши карточку в `unlockCard()` (`js/level.js`) и закрой место проверкой `isUnlocked(type, id)` + `lockText(type, id)`. Новый источник опыта — `addXp(XP.что_то, { float: true })`.
 
+## QA и проверки (этап 9)
+Чек-лист, результаты, цифры производительности и инструкция «что проверить владельцу в живом Telegram» — `QA.md`.
+```bash
+node tools/check-saves.js                     # музей сохранений tools/saves/*.json (по одному на конец каждого этапа 0–8 + сценарии): грузятся, дни проходят
+node tools/make-saves.js [stage4 ...]         # пересобрать музей из git-коммитов (нужен git); при новом этапе добавь строку в MUSEUM
+node tools/balance-bot.js --char all --smart  # все характеры бота; --smart — «умный» режим (играет час пик, доля довольных ≈ 73%)
+```
+В браузере: `fetch("/tools/qa-audit.js").then(r=>r.text()).then(eval)` → `qa.sweep()`, `qa.audit()`, `qa.walk(2)`, `qa.load("stage8-balance")` (кнопки ≥ 44 px, скролл, обрезка текста на 375/320). `tools/qa-telegram.html` — игра с имитацией Telegram WebApp (облако, «Назад», вибрация). Общий код бота — `tools/bot-lib.js`. Результаты прогонов: `tools/balance-chars.txt`, `tools/balance-smart.txt`.
+
 ## Баланс: бот-прогон
 ```bash
 node tools/balance-bot.js --days 200 --seeds 11 --districts --months   # все три сложности, 11 прогонов, окупаемость районов, месячные отчёты
 node tools/balance-bot.js --diff normal --city dubai --csv out.csv       # один режим и город, графики по дням в CSV
+node tools/balance-bot.js --diff hard --smart --seeds 11                 # «умный» бот: сам играет час пик (--acc 0.55 --tap 1500 — точность и темп тапов)
+node tools/balance-bot.js --char all --seeds 3                           # все характеры (barista, greedy, honest, hustler, creative, lucky)
 ```
 Бот грузит настоящие `data.js` и `js/*.js` в Node (без браузера), «играет» за аккуратного игрока: рекомендуемый набор, час пик пропускает, налог откладывает ежедневно, на событиях берёт самый выгодный выбор, копит на новую точку и тратит на улучшения только излишки (запас кассы — месяц платежей). Случайность по seed (1..N): одинаковые параметры дают одинаковый результат. Окупаемость района (`--districts`): пробная точка на потолке потока за полный год + ~16 дней разгона; считается в состоянии игры на 100-й день для каждого города (`--cities`, `--dd`).
 

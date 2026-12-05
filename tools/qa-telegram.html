@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <base href="../" />
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+  <title>Aura02 Coffee — Открой кофейню</title>
+  <script>
+  // Имитация Telegram WebApp (этап 9): CloudStorage в памяти (+ localStorage, чтобы пережить перезагрузку страницы), кнопка «Назад», вибрация, тема.
+  // Открывать как http://localhost:ПОРТ/tools/qa-telegram.html (БЕЗ ?test — иначе облако отключено). Журнал вызовов: window.__tg.log
+  (function () {
+    const log = [], cloudKey = "qa_cloud_mock";
+    let cloud = {}; try { cloud = JSON.parse(localStorage.getItem(cloudKey)) || {}; } catch (_) {}
+    const persist = () => { try { localStorage.setItem(cloudKey, JSON.stringify(cloud)); } catch (_) {} };
+    let backCb = null;
+    const WebApp = {
+      version: "8.0", platform: "android", colorScheme: "light",
+      themeParams: { bg_color: "#ffffff", text_color: "#000000", button_color: "#2481cc" },
+      initData: "", initDataUnsafe: { user: { first_name: "Тестер" } },
+      isVersionAtLeast: () => true, ready: () => log.push("ready"), expand: () => log.push("expand"),
+      setHeaderColor: (c) => log.push("headerColor " + c), setBackgroundColor: (c) => log.push("bgColor " + c), setBottomBarColor: (c) => log.push("bottomBarColor " + c), disableVerticalSwipes: () => log.push("disableVerticalSwipes"),
+      HapticFeedback: { impactOccurred: (t) => log.push("haptic impact " + t), notificationOccurred: (t) => log.push("haptic notify " + t) },
+      BackButton: { isVisible: false, show() { this.isVisible = true; log.push("back show"); }, hide() { this.isVisible = false; log.push("back hide"); }, onClick(cb) { backCb = cb; } },
+      CloudStorage: {
+        setItem: (k, v, cb) => { cloud[k] = v; persist(); log.push("cloud set " + k + " (" + String(v).length + ")"); cb && setTimeout(() => cb(null, true), 30); },
+        getItem: (k, cb) => setTimeout(() => cb(null, cloud[k] ?? ""), 30),
+        getItems: (ks, cb) => setTimeout(() => cb(null, Object.fromEntries(ks.map((k) => [k, cloud[k] ?? ""]))), 30),
+        removeItem: (k, cb) => { delete cloud[k]; persist(); cb && cb(null, true); },
+      },
+    };
+    window.Telegram = { WebApp };
+    window.__tg = { log, cloud: () => cloud, pressBack: () => backCb && backCb(), clearCloud: () => { cloud = {}; persist(); } };
+  })();
+</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Manrope:wght@400;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app"></div>
+  <script src="data.js"></script>
+  <script src="scene.js"></script>
+  <script src="sound.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/assets.js"></script>
+  <script src="js/level.js"></script>
+  <script src="js/peak.js"></script>
+  <script src="js/guests.js"></script>
+  <script src="js/network.js"></script>
+  <script src="js/quests.js"></script>
+  <script src="js/sim.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/netui.js"></script>
+  <script src="js/questui.js"></script>
+  <script src="js/franchise.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

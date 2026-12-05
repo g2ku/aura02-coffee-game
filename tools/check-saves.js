@@ -1,0 +1,77 @@
+#!/usr/bin/env node
+// ============================================================
+//  Автопроверка музея сохранений: каждое tools/saves/*.json грузится ТЕКУЩИМ кодом игры так же, как при запуске
+//  (state = {...freshState(), ...сохранение}; миграции; netCheck; checkDaily; questSync), рисуются экраны главного меню,
+//  затем проходит несколько дней ботом. Ошибка = исключение, NaN в деньгах, банкротство без спасения, «бесконечный минус».
+//  Запуск:  node tools/check-saves.js [--days 12] [--long 120]
+//  --long — сколько дней играть сохранениям с филиалами (проверка, что аренда центра/ТРЦ ×2,3 не уводит в вечный минус).
+// ============================================================
+const fs = require("fs");
+const path = require("path");
+const { makeGame, BOT } = require("./bot-lib");
+
+const args = process.argv.slice(2);
+const opt = (n, d) => { const i = args.indexOf("--" + n); return i < 0 ? d : args[i + 1]; };
+const DAYS = +opt("days", 12), LONG = +opt("long", 120);
+const dir = path.join(__dirname, "saves");
+const files = fs.readdirSync(dir).filter((f) => f.endsWith(".json")).sort();
+let bad = 0;
+
+for (const f of files) {
+  const text = fs.readFileSync(path.join(dir, f), "utf8");
+  const raw = JSON.parse(text);
+  const problems = [], notes = [];
+  const errors = [];
+  const { run, ctx } = makeGame(3, "normal");
+  const origErr = ctx.console.error;
+  ctx.console = { ...console, error: (...a) => errors.push(a.join(" ")), warn: () => {} };
+  try {
+    // как при запуске игры: core.js делает state = {...freshState(), ...load()}, потом boot()
+    run(`localStorage.setItem(SAVE_KEY, ${JSON.stringify(text)}); state = { ...freshState(), ...load() };
+         migrateXp(); migrateNet(); migrateQuests(); migrateFr(); netCheck(); checkDaily(); questSync();`, "boot");
+    // экраны, доступные с главного меню: шаблоны не должны падать
+    const keys = run("Object.keys(screens)");
+    const skip = new Set(["intro", "story", "name", "choose", "setup", "summary", "day", "results", "report", "taxpaid", "event", "rescue", "bankrupt", "victory", "loan", "loans"]);
+    let shown = 0;
+    for (const k of keys) {
+      if (skip.has(k)) continue;
+      try { run(`state.screen = ${JSON.stringify(k)}; (screens[${JSON.stringify(k)}]()).length`, "screen"); shown++; }
+      catch (e) { problems.push(`экран «${k}»: ${e.message}`); }
+    }
+    run(`state.screen = "hub"`, "hub");
+    notes.push(`экранов ${shown}`);
+    const branches = run("(state.branches || []).length");
+    const days = branches ? LONG : DAYS;
+    const bot = run(BOT, "bot");
+    bot.smart = true; bot.acc = 0.55;
+    const startCash = run("state.cash"), startDay = run("state.dayNum");
+    let minCash = startCash, resc = 0;
+    for (let i = 0; i < days; i++) {
+      const alive = bot.playDay();
+      const cash = run("state.cash");
+      if (!Number.isFinite(cash)) { problems.push(`день ${startDay + i + 1}: деньги не число`); break; }
+      minCash = Math.min(minCash, cash);
+      if (!alive) { if (f.includes("weak")) { notes.push(`банкротство на дне ${run("state.dayNum")}`); try { run("screens.bankrupt().length", "bankrupt-screen"); } catch (e) { problems.push("экран банкротства: " + e.message); } } else problems.push(`банкротство на дне ${run("state.dayNum")} (спасений ${bot.rescues})`); break; }
+    }
+    const end = run(`({ cash: Math.round(state.cash), day: state.dayNum, lvl: curLevel(), pts: pointCount(), loans: (state.loans || []).length, net: Math.round(netMonthRevenue()), rating: +(state.ratings[state.ratings.length - 1] || 0) })`);
+    // «Бесконечный минус»: к концу долгого прогона касса не должна быть ниже минимума и должна расти / быть положительной
+    const weak = f.includes("weak"); // «слабый» игрок: банкротство допустимо, важно только чтобы игра не ломалась и экран банкротства рисовался
+    if (weak) {
+      notes.push("сценарий «слабый игрок»: проверяем только что игра не ломается");
+      if (run("state.screen") === "bankrupt") run("screens.bankrupt().length", "bankrupt-screen");
+    } else if (branches && end.cash < -2e6) problems.push(`касса ${(end.cash / 1e6).toFixed(1)}М через ${days} дней — уходит в минус`);
+    notes.push(`сыграно ${days} дн. (день ${startDay}→${end.day}), касса ${(startCash / 1e6).toFixed(1)}→${(end.cash / 1e6).toFixed(1)}М (мин ${(minCash / 1e6).toFixed(1)}М), ур. ${end.lvl}, точек ${end.pts}, спасений ${bot.rescues}, долгов ${end.loans}`);
+    if (branches) {
+      const prem = run(`branchList().map((b) => b.locId + ":" + (b.rate ?? 0))`);
+      notes.push(`филиалы ${prem.join(", ")}`);
+    }
+  } catch (e) {
+    problems.push(`исключение: ${e.stack.split("\n").slice(0, 3).join(" | ")}`);
+  }
+  if (errors.length) problems.push(`console.error ×${errors.length}: ${errors[0]}`);
+  if (problems.length) bad++;
+  console.log(`${problems.length ? "✗" : "✓"} ${f}  ${notes.join(" · ")}`);
+  problems.forEach((p) => console.log(`    ${p}`));
+}
+console.log(`\n${files.length - bad}/${files.length} сохранений в порядке`);
+process.exit(bad ? 1 : 0);
