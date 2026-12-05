@@ -57,10 +57,12 @@ function branchFx(key, b = curBranch()) {
   s += traitOf(b.mgr)?.fx[key] || 0;
   if (b.mgr && key === "quality") s += (b.mgr.sk - 3) * MGR.skillQ;
   if (b.mgr && key === "trafficPct") s += b.mgr.sk * MGR.skillPct;
+  s += (b.train || 0) * (LATE.train.fx[key] || 0); // обучение управляющего (этап 11)
+  if (b.hood) s += LATE.hood.fx[key] || 0;         // вклад в район
   return s;
 }
-const pFx = (key) => (atMain() ? upFx(key) : branchFx(key));
-const netFx = (key) => NET_BONUSES.reduce((s, n) => s + (pointCount() >= n.n ? n.fx[key] || 0 : 0), 0);
+const pFx = (key) => (atMain() ? upFx(key) + flagFx(key) + (state.late?.hood?.main ? LATE.hood.fx[key] || 0 : 0) : branchFx(key));
+const netFx = (key) => NET_BONUSES.reduce((s, n) => s + (pointCount() >= n.n ? n.fx[key] || 0 : 0), 0) + lateNetFx(key);
 
 // Конкурент района, соседи и сезон: % к потоку гостей филиала (отрицательный — забирают)
 function rivalDistPct(b, quality) {
@@ -191,7 +193,7 @@ function openPoint() {
   const cost = openCost(sel.d);
   if (!mgr || !sel.spec || cost > state.cash) return false;
   const before = pointCount();
-  const b = { id: `${sel.d}-${state.dayNum}`, locId: sel.d, opened: state.dayNum + 1, pop: BRANCH.startPop, spec: sel.spec, mgr, ups: {}, ratings: [], rating: 0, rate: 0, hires: 0, lastGuests: null, lastProfit: null };
+  const b = { id: `${sel.d}-${state.dayNum}`, locId: sel.d, opened: state.dayNum + 1, pop: BRANCH.startPop, spec: sel.spec, mgr, ups: {}, ratings: [], rating: 0, rate: 0, hires: 0, lastGuests: null, lastProfit: null, paid: cost, goals: [], plusRun: 0, train: 0, hood: 0 };
   state.branches = [...branchList(), b];
   state.cash -= cost;
   state.ledger = { ...state.ledger, upgrades: state.ledger.upgrades + cost };

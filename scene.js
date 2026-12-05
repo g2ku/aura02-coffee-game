@@ -384,6 +384,8 @@ class CafeScene {
       c.fillStyle = "rgba(255,255,255,0.05)"; for (let x = 14; x < 146; x += 14) c.fillRect(x, 124, 8, 30);
     }
 
+    this.drawFlag();
+
     // кофемашины (вторая появляется на 14-м уровне) и пар над чашками
     const machines = Math.min(3, Math.max(cfg.machines, lv >= 14 ? 2 : 1));
     for (let i = 0; i < machines; i++) this.machine(20 + i * 44, 92);
@@ -584,6 +586,46 @@ class CafeScene {
       c.fillStyle = "#d96a5b"; c.beginPath(); c.ellipse(0, 0, 2.5, 0.8, 0, 0, 7); c.fill();
       c.restore();
       if (Math.floor(this.t / 900) % 2) { c.fillStyle = "rgba(246,236,226,0.6)"; c.font = "8px serif"; c.fillText("♪", 300 + Math.sin(this.t / 300) * 3, 108 - (this.t / 40) % 14); }
+    }
+  }
+
+  // ---------- Флагман (этап 11): три ступени перестройки главной точки ----------
+  drawFlag() {
+    const c = this.ctx, d = this.cfg.decor, t = this.t;
+    if (!d.fl1) return;
+    // 1: латунная кромка стойки и две подвесные лампы
+    c.fillStyle = "#e0b45a"; c.fillRect(6, 112, 144, 3);
+    c.fillStyle = "rgba(255,240,200,0.35)"; c.fillRect(6, 112, 144, 1);
+    for (const x of [48, 108]) {
+      c.strokeStyle = "rgba(40,28,18,0.8)"; c.lineWidth = 1; c.beginPath(); c.moveTo(x, 0); c.lineTo(x, 70); c.stroke();
+      const g = c.createRadialGradient(x, 80, 2, x, 80, 34);
+      g.addColorStop(0, "rgba(255,214,130,0.40)"); g.addColorStop(1, "rgba(255,214,130,0)");
+      c.fillStyle = g; c.fillRect(x - 34, 46, 68, 68);
+      c.fillStyle = "#e0b45a"; c.beginPath(); c.moveTo(x - 9, 78); c.lineTo(x - 4, 66); c.lineTo(x + 4, 66); c.lineTo(x + 9, 78); c.closePath(); c.fill();
+      c.fillStyle = "#fff0c0"; c.beginPath(); c.arc(x, 79, 3.2, 0, 7); c.fill();
+    }
+    if (d.fl2) { // 2: мраморная стойка и баннер
+      const m = c.createLinearGradient(8, 118, 148, 158);
+      m.addColorStop(0, "#e9e4dc"); m.addColorStop(0.5, "#cfc8bd"); m.addColorStop(1, "#ddd6ca");
+      c.fillStyle = m; c.fillRect(8, 118, 140, 40);
+      c.strokeStyle = "rgba(110,100,92,0.45)"; c.lineWidth = 0.8;
+      for (const [x0, y0, x1, y1] of [[20, 118, 38, 138], [38, 138, 30, 158], [70, 118, 92, 142], [112, 122, 124, 158], [130, 118, 140, 134]]) { c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); }
+      c.fillStyle = "#e0b45a"; c.fillRect(8, 156, 140, 2);
+      c.fillStyle = "#7a2a2a"; c.fillRect(138, 0, 22, 48); c.fillStyle = "#e0b45a"; c.fillRect(138, 0, 22, 3);
+      c.beginPath(); c.moveTo(138, 48); c.lineTo(149, 56); c.lineTo(160, 48); c.closePath(); c.fillStyle = "#7a2a2a"; c.fill();
+      c.fillStyle = "#f0c766"; c.font = "bold 10px serif"; c.textAlign = "center"; c.fillText("★", 149, 20); c.font = "bold 5px Manrope, sans-serif"; c.fillText("FLAGSHIP", 149, 31); c.textAlign = "left";
+    }
+    if (d.fl3) { // 3: золотая вывеска с короной и искры
+      const glow = 0.6 + Math.sin(t / 420) * 0.25;
+      c.save(); c.shadowColor = "#f0c766"; c.shadowBlur = 8 * glow;
+      c.strokeStyle = "#f0c766"; c.lineWidth = 2.2; this.round(14, 16, 122, 50, 5); c.stroke();
+      c.fillStyle = "#f0c766"; c.beginPath();
+      c.moveTo(66, 15); c.lineTo(68, 5); c.lineTo(73, 11); c.lineTo(78, 3); c.lineTo(83, 11); c.lineTo(88, 5); c.lineTo(90, 15); c.closePath(); c.fill();
+      c.restore();
+      for (let i = 0; i < 4; i++) {
+        const k = (t / 700 + i * 0.37) % 1, x = 24 + i * 34 + Math.sin(i * 3 + t / 900) * 4;
+        c.fillStyle = `rgba(255,240,190,${Math.sin(k * Math.PI) * 0.9})`; c.fillRect(x, 20 + k * 40, 1.6, 1.6);
+      }
     }
   }
 

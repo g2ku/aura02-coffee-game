@@ -209,7 +209,7 @@ function startDay() {
 function afterDayQueue() {
   const q = [];
   if (state.dayNum % CONFIG.monthDays === 0) q.push("report");
-  if (state.dayNum % CONFIG.taxPeriod === 0) q.push("tax");
+  if (state.dayNum % CONFIG.taxPeriod === 0 || (state.taxLater && state.dayNum >= state.taxLater.day)) q.push("tax");
   q.push("event");
   return q;
 }
@@ -245,18 +245,29 @@ function closeMonth() {
 }
 
 function payTax() {
+  let second = false; // вторая часть рассрочки уже не переносится
+  if (state.taxLater && state.dayNum >= state.taxLater.day) { state.taxOwed += state.taxLater.amt; state.taxLater = null; second = true; }
   const owed = state.taxOwed;
   const fromReserve = Math.min(owed, state.taxReserve);
   let rest = owed - fromReserve;
-  let penalty = 0;
+  let penalty = 0, later = 0;
   state.taxReserve -= fromReserve;
   if (rest > 0) {
-    if (state.cash >= rest) { state.cash -= rest; }
-    else { penalty = Math.round(rest * 0.2); state.cash -= rest + penalty; }
+    // «Налоговая стена» (этап 11): если после налога не хватит на платежи месяца — платим не меньше половины, остальное через месяц без пени
+    const keep = monthlyBills().total;
+    if (state.cash - rest >= keep || second || state.taxLater) {
+      if (state.cash >= rest) state.cash -= rest;
+      else { penalty = Math.round(rest * 0.2); state.cash -= rest + penalty; }
+    } else if (state.cash >= rest / 2) {
+      const now = Math.min(rest, Math.max(Math.ceil(rest / 2 / 1000) * 1000, Math.floor((state.cash - keep) / 1000) * 1000));
+      later = rest - now;
+      state.cash -= now; rest = now;
+      if (later > 0) state.taxLater = { amt: later, day: state.dayNum + CONFIG.monthDays };
+    } else { penalty = Math.round(rest * 0.2); state.cash -= rest + penalty; }
   }
   state.taxOwed = 0;
   if (!penalty && owed > 0) state.cleanTax = (state.cleanTax || 0) + 1;
-  return { owed, fromReserve, fromCash: rest, penalty, cashEnd: state.cash };
+  return { owed, fromReserve, fromCash: rest, penalty, later, cashEnd: state.cash };
 }
 
 function proceed() {

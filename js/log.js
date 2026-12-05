@@ -13,7 +13,7 @@
 //  Любая запись обёрнута в try: журнал не имеет права сломать игру.
 // ============================================================
 const LOG_MAX = 500;
-const GAME_VERSION = "0.10";
+const GAME_VERSION = "0.11";
 const LOG_FUNNEL = [ // ключ в an.ms → подпись
   ["l3", "Уровень 3"], ["l5", "Уровень 5"], ["l10", "Уровень 10"], ["l15", "Уровень 15"],
   ["pk", "Первый час пик (сыграл сам)"], ["b2", "2-я точка"], ["b3", "3-я точка"], ["pr", "Престиж «Франшиза»"],
@@ -23,7 +23,7 @@ const SCREEN_NAMES = {
   hub: "Главная", upgrades: "Улучшения", price: "Цены", finance: "Финансы", reports: "Отчёты", day: "День", results: "Итоги дня", report: "Месячный отчёт",
   taxpaid: "Налог", event: "Событие", style: "Стиль", album: "Альбом гостей", levels: "Уровни", settings: "Настройки", team: "Команда",
   rescue: "Спасение", victory: "Победа", bankrupt: "Банкротство", network: "Сеть", branch: "Филиал", quests: "Задания", beans: "Зёрна",
-  franchise: "Франшиза", frperks: "Перки", frsell: "Продажа сети", frrecords: "Рекорды", frcities: "Города", dev: "Для разработчика",
+  franchise: "Франшиза", invest: "Вложения сети", frperks: "Перки", frsell: "Продажа сети", frrecords: "Рекорды", frcities: "Города", dev: "Для разработчика",
 };
 const screenName = (s) => SCREEN_NAMES[s] || s;
 

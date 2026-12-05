@@ -77,7 +77,7 @@ function setupScene() {
     plants: furn === "design" ? 2 : furn === "cozy" ? 1 : 0 + (upLevel("terrace") ? 1 : 0),
     lights: furn === "design" || upLevel("terrace") > 0, price: Math.min(...Object.values(menuOf()).filter((m) => m.on).map((m) => m.price)), weather: weatherId || "cloud",
     dim: state.screen === "hub",
-    theme: ptTheme(), decor: atMain() ? { ...(state.decor || {}), ...cosmDecor() } : {},
+    theme: ptTheme(), decor: atMain() ? { ...(state.decor || {}), ...cosmDecor(), ...flagDecor() } : {},
     event: activeEvent()?.deco || "",
     level: curLevel(), hour: sceneHour(),
     interactive: state.screen === "day", upsell: RUSH.upsellChance, upsellIcon: upsellItem(s).icon,
@@ -312,7 +312,7 @@ const actions = {
     const box = document.getElementById("importBox");
     try {
       state = importCode(box.value);
-      migrateXp(); migrateNet(); migrateQuests(); migrateFr();
+      migrateXp(); migrateNet(); migrateQuests(); migrateFr(); migrateLate();
       save(); notify("success"); Sound.good();
       window.scrollTo(0, 0);
       go({ toast: `✅ Прогресс загружен: день ${state.dayNum}, ${money(state.cash)}.` });
@@ -413,8 +413,8 @@ app.addEventListener("click", (e) => {
   actions[name](el);
 });
 
-Object.assign(screens, netScreens, questScreens, frScreens, devScreens);
-Object.assign(actions, netActions, questActions, frActions, devActions);
+Object.assign(screens, netScreens, questScreens, frScreens, growthScreens, devScreens);
+Object.assign(actions, netActions, questActions, frActions, growthActions, devActions);
 
 function boot() {
   Sound.on = state.sound !== false;
@@ -422,6 +422,7 @@ function boot() {
   migrateNet();
   migrateQuests();
   migrateFr();
+  migrateLate();
   logInit();
   netCheck(); // офлайн-выручка филиалов (до checkDaily: он сохраняет и сдвигает время последнего входа)
   checkDaily();

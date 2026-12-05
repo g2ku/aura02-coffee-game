@@ -24,6 +24,10 @@ const MUSEUM = [
   { id: "stage7-franchise", commit: "d6cb4d1", days: 60, branches: ["center", "mall", "station"], note: "этап 7: франшиза, три филиала (центр, ТРЦ, вокзал)" },
   { id: "stage7-astana", commit: "d6cb4d1", days: 60, branches: ["center", "mall", "station"], circle: "astana", days2: 25, note: "этап 7: сеть продана, второй круг в Астане со звёздами и перками" },
   { id: "stage8-balance", commit: "HEAD", days: 60, branches: ["center"], note: "этап 8: баланс, филиал в центре" },
+  // WORKTREE — текущая рабочая папка (ещё не закоммичено): сохранение этапа 11 с целями филиалов, тратами позднего этапа и налогом в рассрочку
+  { id: "stage11-growth", commit: "WORKTREE", days: 70, branches: ["sleep", "station"], note: "этап 11: два филиала с целями, флагман/реклама/благотворительность/район, налог в рассрочку",
+    after: `state.cash = Math.max(state.cash, 40000000); buyFlag(); buyFlag(); buyAds("social"); buyCharity(); buyHood("main"); { const b = branchList()[0]; buyHood(b.id); buyTrain(b); }
+            state.taxLater = { amt: 800000, day: state.dayNum + 12 };` },
 ];
 
 // Игрок-бот, общий для всех версий (минимум API: startDay / afterDayQueue / proceed / applyChoice и т.д.)
@@ -127,8 +131,9 @@ const OPEN = `
 
 const REC = JSON.stringify(makeGame(1, "normal").run("RECOMMENDED.choices"));
 function build(entry) {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "aura-museum-"));
-  execSync(`git -C ${JSON.stringify(ROOT)} archive ${entry.commit} | tar -x -C ${JSON.stringify(tmp)}`);
+  const worktree = entry.commit === "WORKTREE";
+  const tmp = worktree ? ROOT : fs.mkdtempSync(path.join(os.tmpdir(), "aura-museum-"));
+  if (!worktree) execSync(`git -C ${JSON.stringify(ROOT)} archive ${entry.commit} | tar -x -C ${JSON.stringify(tmp)}`);
   // порядок скриптов — как в index.html этого коммита (кроме main.js, sound.js, scene.js, assets.js)
   const html = fs.readFileSync(path.join(tmp, "index.html"), "utf8");
   const files = [...html.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]).filter((f) => /^(data\.js|js\/)/.test(f) && !/main\.js|assets\.js/.test(f));
@@ -151,10 +156,11 @@ function build(entry) {
     rescues += bot2.rescues;
   }
   rescues += bot.rescues;
+  if (entry.after) run(entry.after, "after");
   // как у игрока, закрывшего игру на главном экране
   run(`if (state.cash < 1000000) state.cash = 1000000; state.screen = "hub"; state.day = null; state.queue = []; state.event = null; state.savedAt = Date.now();`, "finish");
   const json = run("JSON.stringify(state)", "dump");
-  fs.rmSync(tmp, { recursive: true, force: true });
+  if (!worktree) fs.rmSync(tmp, { recursive: true, force: true });
   const st = JSON.parse(json);
   return { json, info: `день ${st.dayNum}, касса ${Math.round(st.cash)}, ур. ${st.level ?? "—"}, точек ${1 + (st.branches || []).length}, спасений ${rescues}, подушек ${bot.subsidy || 0}` };
 }

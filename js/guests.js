@@ -84,7 +84,7 @@ function rollRegularVisit(dayNum, weather) {
   const ctx = regCtx(dayNum, weather);
   const ok = REGULARS.filter((r) => regOf(r.id).fr < GUESTS.friendMax && regEligible(r, ctx));
   const evOk = ok.filter((r) => r.ev); // праздничный гость ждёт своей встречи — зовём его чаще
-  const chance = metAny ? clamp(GUESTS.chance + frFx("regChance") + GUESTS.pity * gap, evOk.length ? 0.9 : 0, 1) : 1; // самый первый гость — обязательно
+  const chance = metAny ? clamp(GUESTS.chance + frFx("regChance") + lateNetFx("regChance") + GUESTS.pity * gap, evOk.length ? 0.9 : 0, 1) : 1; // самый первый гость — обязательно
   if (Math.random() >= chance || !ok.length) return null;
   if (evOk.length && Math.random() < 0.6) {
     const pick = evOk[randInt(0, evOk.length - 1)];

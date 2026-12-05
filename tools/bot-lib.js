@@ -4,7 +4,7 @@ const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
 const ROOT = path.join(__dirname, "..");
-const FILES = ["data.js", "js/core.js", "js/log.js", "js/level.js", "js/peak.js", "js/guests.js", "js/network.js", "js/quests.js", "js/sim.js", "js/ui.js", "js/netui.js", "js/questui.js", "js/franchise.js", "js/dev.js"];
+const FILES = ["data.js", "js/core.js", "js/log.js", "js/level.js", "js/peak.js", "js/guests.js", "js/network.js", "js/quests.js", "js/sim.js", "js/ui.js", "js/netui.js", "js/questui.js", "js/franchise.js", "js/growth.js", "js/dev.js"];
 
 function mulberry(a) { return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
@@ -16,7 +16,7 @@ function makeGame(seed, difficulty, o = {}) {
   const store = {};
   const ctx = {
     console, Math: Object.create(Math), Date, JSON, Intl, setTimeout: noop, clearTimeout: noop, setInterval: noop, clearInterval: noop,
-    performance: { now: () => ctx.__t }, __t: 0, __tap: tap,
+    performance: { now: () => ctx.__t }, __t: 0, __tap: tap, __buf: o.buf,
     requestAnimationFrame: noop, cancelAnimationFrame: noop,
     localStorage: { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } },
     location: { search: "?test", href: "http://localhost/?test" },
@@ -58,7 +58,13 @@ const TAPMS = globalThis.__tap || 1500;
   const out = {};
   // Покупки улучшений главной точки, по порядку важности
   const UP_ORDER = ["hire_barista", "smm", "machine_up", "owner_skill", "loyalty", "seasonal", "pastry_up", "grinder_up", "helper", "train_staff"];
-  const buffer = () => monthlyBills().total * 1.0 + 300000;
+  const BUF = globalThis.__buf || 1.0;                           // сколько месяцев платежей оставляем после открытия точки (игра предупреждает при <1,5; --buf 1.5 — бот слушается предупреждения)
+  const toPay = () => CONFIG.monthDays - (state.dayNum % CONFIG.monthDays);   // дней до месячных платежей
+  const buffer = () => monthlyBills().total * (toPay() <= 4 ? Math.max(BUF, 1.5) : BUF) + 300000; // перед днём платежей бот слушается предупреждения игры (≥1,5 месяца)   // «налоговая стена» (этап 11): после покупки остаётся ≥1,5 месяца платежей
+  const safe = () => monthlyBills().total * 1.0 + 300000;      // запас для обычных покупок (для точки нужен buffer — 1,5 месяца)
+  out.ev = [];                                                  // дни, когда у бота «случилось что-то новое»: покупка, точка, цель
+  const note = (k) => out.ev.push({ day: state.dayNum, k });
+  const goalCount = () => (state.goalsDone || []).length + branchList().reduce((s, b) => s + (b.goals || []).length, 0);
   const spend = () => {
     let bought = true, guard = 0;
     while (bought && guard++ < 40) {
@@ -68,7 +74,7 @@ const TAPMS = globalThis.__tap || 1500;
         const d = bestDist(), cost = openCost(d);
         if (d && state.cash - cost >= buffer()) {
           state.openSel = { d, spec: defaultSpecFor(d), mi: 1 };
-          if (openPoint()) { out.opened.push({ day: state.dayNum, d, lvl: curLevel(), cost }); bought = true; continue; }
+          if (openPoint()) { out.opened.push({ day: state.dayNum, d, lvl: curLevel(), cost }); note("open"); bought = true; continue; }
         }
       }
       // копим на точку, если по уровню её уже можно открыть: улучшения главной берём только из «излишков»
@@ -78,19 +84,41 @@ const TAPMS = globalThis.__tap || 1500;
         const lvl = upLevel(id);
         if (!u || lvl >= u.levels.length || upgradeBlocked(u) || !isUnlocked("upgrade", id)) continue;
         const price = u.levels[lvl];
-        if (state.cash - price < buffer() + saveFor) continue;
+        if (state.cash - price < safe() + saveFor) continue;
         state.cash -= price; state.upgrades = { ...state.upgrades, [id]: lvl + 1 };
         state.ledger = { ...state.ledger, upgrades: state.ledger.upgrades + price };
-        bought = true; break;
+        note("up"); bought = true; break;
       }
       if (bought) continue;
       for (const b of branchList()) {
         for (const u of BRANCH_UPS) {
           const lvl = b.ups?.[u.id] || 0, price = u.levels[lvl];
-          if (price == null || state.cash - price < buffer() + price + saveFor) continue;
-          if (buyBranchUp(b, u.id)) { bought = true; break; }
+          if (price == null || state.cash - price < (bUps(b) < 3 ? safe() : safe() + price + saveFor)) continue; // первые 3 улучшения филиала — цели, берём сразу
+          if (buyBranchUp(b, u.id)) { note("bup"); bought = true; break; }
         }
         if (bought) break;
+      }
+      if (bought) continue;
+      // сильный управляющий (цель филиала «4★»): меняем, если кандидат лучше и есть излишки
+      for (const b of branchList()) {
+        if ((b.mgr?.sk || 0) >= 4 || !isUnlocked("feature", "pt2")) continue;
+        const i = hireCandidates(b).findIndex((m) => m.sk >= 4);
+        if (i >= 0 && state.cash - BRANCH.mgrChange >= safe() && hireManager(b, i)) { note("mgr"); bought = true; break; }
+      }
+      if (bought) continue;
+      // траты позднего этапа (этап 11): излишки идут в обучение, районы, благотворительность, цех, флагман, рекламу
+      if (lateOpen()) {
+        const reserveNext = branchList().length < BRANCH.max ? openCost(bestDist()) : 0; // копим на следующую точку, даже если её открытие ждёт уровня
+        const room = (price, k = 1) => price != null && state.cash - price * k >= safe() + reserveNext;
+        for (const b of branchList()) { if ((room(trainPrice(b)) || (!b.train && state.cash - trainPrice(b) >= safe() + 1_500_000)) && buyTrain(b)) { note("train"); bought = true; break; } } // первое обучение — цель точки, берём сразу
+        if (bought) continue;
+        for (const p of points()) { const id = p.main ? "main" : p.id, has = p.main ? state.late.hood.main : p.b.hood; if (!has && (room(hoodPrice()) || (!p.main && state.cash - hoodPrice() >= safe() + 1_500_000)) && buyHood(id)) { note("hood"); bought = true; break; } }
+        if (bought) continue;
+        if (state.late.ch < LATE.charity.length && room(charityPrice()) && buyCharity()) { note("charity"); bought = true; continue; }
+        if (!state.late.roast && !roastBlock() && room(roastPrice()) && buyRoast("house")) { note("roast"); bought = true; continue; }
+        const fs = LATE.flag[flagStage()];
+        if (fs && curLevel() >= fs.level && room(flagPrice(fs)) && buyFlag()) { note("flag"); bought = true; continue; }
+        if (!adsActive()) { for (const a of [...LATE.ads].reverse()) if (room(adsPrice(a), 1.5) && buyAds(a.id)) { note("ads"); bought = true; break; } }
       }
     }
   };
@@ -199,6 +227,7 @@ const TAPMS = globalThis.__tap || 1500;
     const d = state.day;
     if (d.decision && !d.decision.result) applyDecision(pickChoice(DAY_DECISIONS.find((x) => x.id === d.decision.id).choices));
     finishDayXp();
+    const g0 = goalCount();
     // аккуратный игрок откладывает налог каждый день (копилка в «Финансах»)
     { const need = Math.max(0, state.taxOwed - state.taxReserve), put = Math.min(need, Math.max(0, state.cash)); state.cash -= put; state.taxReserve += put; }
     state.screen = "results";
@@ -228,12 +257,13 @@ const TAPMS = globalThis.__tap || 1500;
       proceed();
     }
     if (state.screen === "bankrupt") { out.bankrupt = state.dayNum; return false; }
+    if (goalCount() > g0) note("goal");
     return true;
   };
 
   out.snap = function () {
     const net = netMonthRevenue();
-    out.rows.push({ day: state.dayNum, cash: Math.round(state.cash), lvl: curLevel(), pts: pointCount(), rating: +(state.ratings[state.ratings.length - 1] || 0), pop: Math.round(state.pop), net: Math.round(net) });
+    out.rows.push({ day: state.dayNum, cash: Math.round(state.cash), lvl: curLevel(), pts: pointCount(), rating: +(state.ratings[state.ratings.length - 1] || 0), pop: Math.round(state.pop), net: Math.round(net), bills: Math.round(monthlyBills().total) });
   };
   return out;
 })()

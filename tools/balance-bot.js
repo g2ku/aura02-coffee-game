@@ -22,7 +22,7 @@ let CHAR = "barista";
 const { makeGame, BOT, ROOT } = require("./bot-lib");
 
 function runOne(seed, difficulty, cityId = "almaty", days = DAYS, smart = SMART) {
-  const { run } = makeGame(seed, difficulty, { tap: +opt("tap", 1500) });
+  const { run } = makeGame(seed, difficulty, { tap: +opt("tap", 1500), buf: +opt("buf", 1.0) });
   // быстрая «настройка»: рекомендуемый набор из data.js (RECOMMENDED) и открытие дверей
   run(`
     state = { ...freshState(), screen: "setup", fr: { ...freshState().fr, city: ${JSON.stringify(cityId)} }, characterId: ${JSON.stringify(CHAR)}, difficulty: ${JSON.stringify(difficulty)}, name: "Bot" };
@@ -95,6 +95,15 @@ for (const diff of DIFFS) {
   lines.push(`уровень ${BRANCH_LVL} (день, медиана): ${median(l10.filter((x) => x))}`);
   lines.push(`открытия точек (прогон 1): ${rs[0].bot.opened.map((o) => o.day + ":" + o.d).join(" ")}`);
   lines.push(`2-я точка (день, медиана): ${median(second.filter((x) => x))} [${second.map((x) => x ?? "—").join(", ")}]   6 точек: ${median(six.filter((x) => x)) ?? "—"} [${six.map((x) => x ?? "—").join(", ")}]`);
+  // этап 11: паузы. «Новое» = покупка, точка или цель (bot.ev). Окно — с 1-го дня до конца прогона.
+  const gapOf = (r, from, to) => { const ds = [from, ...r.bot.ev.map((e) => e.day).filter((d) => d > from && d < to), to]; let g = 0; for (let i = 1; i < ds.length; i++) g = Math.max(g, ds[i] - ds[i - 1]); return g; };
+  const pause = rs.map((r) => (r.bot.opened[1] && r.bot.opened[0] ? r.bot.opened[1].day - r.bot.opened[0].day : null));
+  const goalPause = rs.map((r) => { const o = r.bot.opened; if (!(o[0] && o[1])) return null; return gapOf({ bot: { ev: r.bot.ev.filter((e) => e.k === "goal" || e.k === "open" || e.k === "mgr" || e.k === "bup") } }, o[0].day, o[1].day); });
+  const maxGap = rs.map((r) => gapOf(r, 0, r.rows.length));
+  const idle = rs.map((r) => r.rows.filter((x) => x.cash > 8e6).length), idle2 = rs.map((r) => r.rows.filter((x) => x.cash - 1.5 * x.bills > 8e6).length);
+  lines.push(`пауза 2→3 точка (дней): медиана ${median(pause.filter((x) => x != null)) ?? "—"} [${pause.map((x) => x ?? "—").join(", ")}]; без цели/точки/управляющего/улучшения филиала: макс ${Math.max(...goalPause.map((x) => x ?? 0))} [${goalPause.map((x) => x ?? "—").join(", ")}]`);
+  lines.push(`самый длинный участок без покупки/цели/точки (дней): макс ${Math.max(...maxGap)} [${maxGap.join(", ")}]; дней с кассой >8М: [${idle.join(", ")}], с излишком >8М сверх 1,5 мес. платежей: [${idle2.join(", ")}]; макс. касса ${M(Math.max(...rs.map((r) => Math.max(...r.rows.map((x) => x.cash)))))}`);
+  lines.push(`вложено в траты позднего этапа (медиана): ${M(median(rs.map((r) => r.run("state.late.spent"))))}; целей филиалов закрыто (медиана): ${median(rs.map((r) => r.run("branchList().reduce((s, b) => s + (b.goals || []).length, 0)")))}`);
   lines.push("день | деньги | уровень | точек");
   for (const cp of checkpoints) {
     const at = rs.map((r) => r.rows.find((x) => x.day === cp) || r.rows[r.rows.length - 1]);

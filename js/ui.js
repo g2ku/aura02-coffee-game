@@ -422,6 +422,7 @@ const screens = {
           <div class="kv"><span>🧾 Налог начислен</span><b>${money(state.taxOwed)}</b></div>
           <div class="kv"><span class="muted">Отложено · до оплаты</span><b>${money(state.taxReserve)} · ${daysWord(dt)}</b></div>
           ${state.loans?.length ? `<div class="kv"><span>🏦 Долги · ${state.loans.length}</span><b class="neg">${money(debtTotal())}</b></div>` : ""}
+          ${state.taxLater ? `<div class="kv"><span>🗓️ Налог в рассрочке</span><b>${money(state.taxLater.amt)} · день ${state.taxLater.day}</b></div>` : ""}
           ${taxShort > 0 ? `<p class="muted">Не отложено ${money(taxShort)}. Решай сам: отложить или пустить в развитие.</p>` : ""}
           ${reserveWarn ? `<p class="note bad">⚠️ Денег может не хватить на ежемесячные платежи.</p>` : ""}
         </div>
@@ -809,6 +810,7 @@ const screens = {
           <div class="kv"><span>Из копилки</span><b>${money(r.fromReserve)}</b></div>
           <div class="kv"><span>Со счёта</span><b class="${r.fromCash ? "neg" : ""}">${money(r.fromCash)}</b></div>
           ${r.penalty ? `<div class="kv"><span>Пеня за неуплату</span><b class="neg">${money(r.penalty)}</b></div>` : ""}
+          ${r.later ? `<div class="kv"><span>🗓️ Рассрочка: остаток через ${CONFIG.monthDays} дн.</span><b>${money(r.later)}</b></div><p class="muted">Денег после налога не хватило бы на платежи месяца, поэтому вторую часть налога перенесли — без пени.</p>` : ""}
           <div class="kv total"><span>Осталось денег</span><b class="gold">${money(r.cashEnd)}</b></div>
         </div>
       </section>

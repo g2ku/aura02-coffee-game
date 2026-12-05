@@ -114,6 +114,12 @@ const freshState = () => ({
   brSel: "",          // филиал, которым управляем
   brHire: false,      // показать кандидатов на замену управляющего
   chest: null,        // { amount, hours } — выручка филиалов, накопленная пока тебя не было
+  // --- этап 11: траты позднего этапа, налог частями, закрытие точки (js/growth.js) ---
+  late: { flag: 0, adsUntil: 0, adsPct: 0, adsName: "", roast: "", ch: 0, hood: {}, spent: 0 }, // flag — ступень флагмана, ch — уровень благотворительности, hood — { main: 1 }
+  lateVer: 0,
+  taxLater: null,     // { amt, day } — часть налога, перенесённая на потом (рассрочка)
+  openOk: "",         // район, где игрок подтвердил открытие несмотря на предупреждение о деньгах
+  brClose: false,     // показать подтверждение закрытия точки
   // --- задания, зёрна, события (js/quests.js) ---
   qVer: 0,
   quests: null,       // { day, list, rr, boost, week, wn, wc, ev } — задания дня, недельный счётчик, задания события
@@ -251,7 +257,7 @@ function upgradeBlocked(u) {
 
 // ---------- Ежедневный бонус (реальные дни) ----------
 const localDate = (d) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
-const PLAYING = ["hub", "day", "results", "report", "taxpaid", "event", "upgrades", "finance", "price", "reports", "team", "style", "network", "rescue", "victory", "settings", "levels", "album", "branch", "quests", "beans", "franchise", "frperks", "frsell", "frrecords", "frcities", "dev"];
+const PLAYING = ["hub", "day", "results", "report", "taxpaid", "event", "upgrades", "finance", "price", "reports", "team", "style", "network", "rescue", "victory", "settings", "levels", "album", "branch", "quests", "beans", "franchise", "invest", "frperks", "frsell", "frrecords", "frcities", "dev"];
 function checkDaily() {
   if (!PLAYING.includes(state.screen)) return;
   const now = qNow(); // в тестовом режиме дату можно подменить: ?test&date=2026-12-20
@@ -357,6 +363,7 @@ function checkGoals() {
     if (goal.final && !state.won) won = true;
   }
   state.goalsDone = [...done];
+  if (typeof checkBranchGoals === "function") msgs.push(...checkBranchGoals()); // цели филиалов (этап 11)
   if (msgs.length) notify("success");
   return { msgs, won };
 }
@@ -432,8 +439,8 @@ function shopStats() {
     maxDaily: L.maxDaily || 150,
     attract: fx("atmosphere") + pFx("atmosphere") + (main ? styleAtmosphere() - (upLevel("terrace") && !terraceOpen(state.dayNum + 1) ? 10 : 0) : 0) + bonus("charisma"),
     trafficPct: pFx("trafficPct") + levelFx("trafficPct") + regFx("trafficPct") + netFx("trafficPct") + evFx("trafficPct"),
-    checkMul: 1 + pFx("check") / 100,
-    ratingAdd: pFx("ratingAdd"),
+    checkMul: 1 + (pFx("check") + netFx("check")) / 100,
+    ratingAdd: pFx("ratingAdd") + netFx("ratingAdd"),
     promo: fx("promo"),
     breakdown: chosen("machine")?.fx.breakdown || 0,
     pastry: { rate: pastryRate, cost: basePastry.pastryCost || 380, price: basePastry.pastryPrice || 800 },

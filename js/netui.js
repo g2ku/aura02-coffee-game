@@ -33,7 +33,9 @@ function networkPanel() {
           <b class="${b ? ((b.lastProfit || 0) >= 0 ? "pos" : "neg") : "muted"}">${b ? (b.lastProfit != null ? signMoney(b.lastProfit) + "/д" : "открытие") : "ты здесь"}</b></div>`;
       }).join("")}
       ${nextBlock ? `<p class="muted">${nextBlock}</p>` : `<p class="muted">Все районы заняты 🎉</p>`}
-      <button class="btn small primary" data-action="open-network">🗺️ Карта города</button>
+      ${branchList().length && branchGoalsLeft() ? `<p class="muted">🎯 Целей филиалов впереди: ${branchGoalsLeft()}</p>` : ""}
+      ${lateStrip()}
+      <div class="row wrap"><button class="btn small primary" data-action="open-network">🗺️ Карта города</button>${lateOpen() ? `<button class="btn small gold" data-action="open-invest">💼 Вложения</button>` : ""}</div>
     </div>`;
 }
 
@@ -68,6 +70,8 @@ function cityMap() {
       <circle class="mp-c" r="25"/>
       <text class="mp-i" y="8" text-anchor="middle" data-a="district_${d.id}" data-asz="44">${d.icon}</text>
       <circle class="mp-bg" cx="19" cy="-19" r="9"/><text class="mp-b" x="19" y="-15.5" text-anchor="middle">${badge}</text>
+      ${(isMain && flagStage()) ? `<text class="mp-b" x="-19" y="-14" text-anchor="middle">👑</text>` : ""}
+      ${(isMain ? state.late?.hood?.main : branchList().find((b) => b.locId === d.id)?.hood) ? `<text class="mp-b" x="-19" y="${isMain && flagStage() ? 8 : -14}" text-anchor="middle">🌳</text>` : ""}
       <text class="mp-l" y="${MAP_LABEL_UP.has(d.id) ? -33 : 43}" text-anchor="middle">${esc(d.short)}</text>
     </g>`;
   }).join("");
@@ -126,6 +130,7 @@ function districtCard(id) {
   const cands = mgrCandidates(`${id}|${Math.floor(state.dayNum / 10)}`);
   const cost = openCost(id);
   const ok = cost <= state.cash;
+  const risk = openRisk(id, cost);
   return `<div class="panel dcard">${head}
     <h3>Специализация</h3>
     <div class="specs">${SPECS.map((sp) => specChip(sp, d, sel.spec === sp.id, "open-spec", id)).join("")}</div>
@@ -134,7 +139,10 @@ function districtCard(id) {
     <div class="kv"><span>Открытие (${branchList().length + 1}-й филиал)</span><b class="${ok ? "gold" : "neg"}">${money(cost)}</b></div>
     <div class="kv"><span class="muted">Расходы в месяц: аренда + команда + управляющий</span><b>${money(L.monthly + BRANCH.staffMonthly + mgrPay(cands[sel.mi], sel.spec))}</b></div>
     <p class="muted">Выходит на полную мощность постепенно — за ~${BRANCH.rampDays} дней.</p>
-    <button class="btn primary" data-action="open-pt" ${ok ? "" : "disabled"}>${ok ? `🏙️ Открыть здесь · ${money(cost)}` : `Не хватает ${money(cost - state.cash)}`}</button>
+    ${risk.risky && ok ? `<p class="note bad">⚠️ После открытия останется ${money(risk.after)} — меньше 1,5 месяцев платежей (нужно ≈ ${money(risk.need)}${risk.taxSoon ? `, и ещё налог ${money(risk.taxSoon)} через ${daysWord(risk.dt)}` : ""}). Копи ещё или потом налог придётся платить в долг.</p>` : ""}
+    ${risk.risky && ok && state.openOk !== id
+      ? `<button class="btn ghost" data-action="open-pt-ok">⚠️ Понимаю риск — открыть всё равно</button>`
+      : `<button class="btn primary" data-action="open-pt" ${ok ? "" : "disabled"}>${ok ? `🏙️ Открыть здесь · ${money(cost)}` : `Не хватает ${money(cost - state.cash)}`}</button>`}
   </div>`;
 }
 
@@ -170,7 +178,8 @@ const netScreens = {
           <div><small>Точек в сети</small><b>${pointCount()} / ${BRANCH.max + 1}</b></div>
         </div>
         ${state.toast ? `<p class="note">${state.toast}</p>` : ""}
-        <div class="panel map-wrap">${cityMap()}<p class="muted map-hint">${gate}</p></div>
+        <div class="panel map-wrap">${cityMap()}<p class="muted map-hint">${gate}</p>${lateStrip()}</div>
+        <button class="btn ${lateOpen() ? "gold" : "ghost"}" data-action="open-invest">💼 Вложения сети${lateOpen() ? "" : " 🔒"}</button>
         ${state.netSel ? districtCard(state.netSel) : ""}
         ${netBonusesPanel()}
         ${netGoalsPanel()}
@@ -216,6 +225,8 @@ const netScreens = {
           : `<button class="btn small ghost" data-action="br-hire-open">🔄 Найти нового · ${money(BRANCH.mgrChange)}</button>`}
         </div>
 
+        ${branchGoalsPanel(b)}
+
         <div class="panel">
           <h3>Специализация</h3>
           <div class="specs">${SPECS.map((sp) => specChip(sp, d, b.spec === sp.id, "br-spec", b.id)).join("")}</div>
@@ -231,6 +242,8 @@ const netScreens = {
           }).join("")}
         </div>
 
+        ${branchTrainPanel(b)}
+
         <div class="panel">
           <h3>Расходы в месяц</h3>
           <div class="kv"><span>Аренда</span><b>${money(costs.rent)}</b></div>
@@ -238,6 +251,7 @@ const netScreens = {
           <div class="kv"><span>Управляющий</span><b>${money(costs.mgr)}</b></div>
           <div class="kv total"><span>Итого</span><b>${money(costs.total)}</b></div>
         </div>
+        ${branchClosePanel(b)}
       </section>
       ${bar(`<button class="btn ghost" data-action="open-network">← К карте</button>`)}`;
   },
@@ -253,7 +267,7 @@ const netActions = {
     Sound.click(); haptic();
     const id = el.dataset.id;
     const off = state.netSel === id;
-    const patch = { netSel: off ? "" : id };
+    const patch = { netSel: off ? "" : id, openOk: "" };
     if (!off && !branchList().some((b) => b.locId === id) && id !== mainDistId() && !openBlock(id)) patch.openSel = { d: id, spec: defaultSpecFor(id), mi: 1 };
     keepScroll(patch);
     if (!off) setTimeout(() => document.querySelector(".dcard")?.scrollIntoView({ behavior: "smooth", block: "nearest" }), 60);
@@ -262,7 +276,10 @@ const netActions = {
   "open-mgr": (el) => { Sound.click(); keepScroll({ openSel: { spec: defaultSpecFor(state.netSel), ...(state.openSel || {}), d: state.netSel, mi: +el.dataset.i } }); },
   "open-pt": () => {
     const sel = state.openSel;
-    if (!sel || sel.d !== state.netSel || !openPoint()) return;
+    if (!sel || sel.d !== state.netSel) return;
+    if (openRisk(sel.d).risky && state.openOk !== sel.d) return; // «налоговая стена»: сначала подтверждение
+    if (!openPoint()) return;
+    state.openOk = "";
     notify("success"); Sound.good();
     const g = checkGoals(); // «Вторая точка» и дальше по цепочке целей сети
     if (g.msgs.length) state.toast += "<br/>" + g.msgs.join("<br/>");
