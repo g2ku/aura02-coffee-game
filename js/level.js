@@ -30,7 +30,11 @@ function isUnlocked(type, id) {
   }
   return false;
 }
-const lockText = (type, id) => (type === "drink" && drinkEvent(id) ? `только во время события «${eventById(drinkEvent(id))?.name}»` : `откроется на ${unlockLevel(type, id)} уровне`);
+const lockText = (type, id) => {
+  if (type === "drink" && drinkEvent(id)) return `только во время события «${eventById(drinkEvent(id))?.name}»`;
+  const pass = type === "drink" && MENU_ITEMS.find((x) => x.id === id)?.pass; // напиток сезона (этап 13)
+  return pass ? `только в сезон «${PASS_THEMES[pass].name}»` : `откроется на ${unlockLevel(type, id)} уровне`;
+};
 
 // Карточка открытия: как показать u из LEVELS[i].unlock
 function unlockCard(u) {
