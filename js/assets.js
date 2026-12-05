@@ -5,6 +5,8 @@
 //  • aimg(key, эмодзи, класс) — разметка для DOM: сначала эмодзи, после загрузки подменяется на <img>.
 //  • атрибут data-abg="ключ" — то же для фона элемента (значок уровня).
 //  • Страница проверки слотов: ?test&assets  (renderAssetsPage ниже).
+//  • Этап 18: стили A / B / C (VIS_STYLES) — сцена, бариста и капучино подменяются картинками стиля (ключи st_<стиль>_scene|barista|drink).
+//    Грузятся только когда стиль выбран. Формат: .webp, если браузер умеет, иначе (или если файла нет) — запасной .png.
 // ============================================================
 
 const Assets = (() => {
@@ -24,7 +26,9 @@ const Assets = (() => {
   } catch (_) { miss = {}; }
   let saveT = 0;
   const saveMiss = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(MISS_KEY, JSON.stringify(miss)); } catch (_) {} }, 300); };
-  const urlOf = (key) => `assets/${ASSETS[key].path}.png?v=${ASSET_VER}`;
+  const WEBP_OK = (() => { try { return document.createElement("canvas").toDataURL("image/webp").startsWith("data:image/webp"); } catch (_) { return false; } })();
+  const EXTS = WEBP_OK ? ["webp", "png"] : ["png"];
+  const urlOf = (key, ext = "png") => `assets/${ASSETS[key].path}.${ext}?v=${ASSET_VER}`;
   const fire = () => { listeners.forEach((f) => f()); };
   const fail = (e, key) => { e.st = "fail"; if (!FORCE) { miss[key] = 1; saveMiss(); } fire(); };
   // бариста и гости нумеруются подряд (barista_1, _2…): нет предыдущего номера — следующие даже не запрашиваем
@@ -36,11 +40,12 @@ const Assets = (() => {
     e = cache[key] = { st: "load", img: null, url: "" };
     if (!ASSETS[key]) { e.st = "fail"; return e; }
     if (miss[key]) { e.st = "fail"; return e; }
-    const go = () => {
+    const go = (n = 0) => {
       const im = new Image();
-      im.onload = () => { if (im.naturalWidth > 0) { e.st = "ok"; e.img = im; e.url = im.src; fire(); } else fail(e, key); };
-      im.onerror = () => fail(e, key);
-      im.src = urlOf(key);
+      const next = () => (n + 1 < EXTS.length ? go(n + 1) : fail(e, key)); // не нашли .webp — пробуем .png
+      im.onload = () => { if (im.naturalWidth > 0) { e.st = "ok"; e.img = im; e.url = im.src; fire(); } else next(); };
+      im.onerror = next;
+      im.src = urlOf(key, EXTS[n]);
     };
     const m = !FORCE && SEQ.exec(key);
     if (m && +m[2] > 1) {
@@ -63,7 +68,8 @@ const Assets = (() => {
 
 // ---------- DOM ----------
 const aimg = (key, fallback = "", cls = "") => `<span class="ai ${cls}" data-a="${key}">${fallback}</span>`;
-const drinkIco = (it, cls = "inl") => aimg("drink_" + it.id, it.icon, cls);
+// Этап 18: в выбранном стиле капучино показывается картинкой стиля (остальные напитки — как раньше)
+const drinkIco = (it, cls = "inl") => { const v = it.id === "cappuccino" && curStyle(); return aimg(v ? `st_${v.id}_drink` : "drink_" + it.id, it.icon, cls); };
 const regIco = (r, cls = "") => aimg("regular_" + r.id, r.icon, cls);
 const distIco = (d, cls = "") => (d ? aimg("district_" + d.id, d.icon, cls) : "");
 const beanIco = () => aimg("ui_beans", BEANS.icon, "inl");
@@ -104,6 +110,21 @@ const queueHydrate = () => { if (hydrateQueued) return; hydrateQueued = true; re
 Assets.onChange(queueHydrate);
 new MutationObserver(queueHydrate).observe(document.body, { childList: true, subtree: true });
 
+// ---------- Стиль (этап 18) ----------
+// Применить стиль без перезагрузки: палитра (CSS-переменные на body), картинки стиля подгружаются только теперь, сцена и экран перерисовываются.
+function applyStyle() {
+  const v = curStyle();
+  document.body.dataset.style = v ? v.id : "";
+  if (v) ["scene", "barista", "drink"].forEach((k) => Assets.load(`st_${v.id}_${k}`));
+  if (typeof scene !== "undefined") { scene.configure({ style: v ? v.id : "" }); scene.bgKey = ""; }
+}
+// Быстрая ссылка ?style=a|b|c (или ?style=off): выбор сохраняется в сохранении
+function urlStyle() {
+  const m = /[?&]style=([a-z]*)/i.exec(location.search);
+  if (m) { const id = m[1].toLowerCase(); state.style = VIS_STYLES.some((v) => v.id === id) ? id : ""; save(); }
+  applyStyle();
+}
+
 // ---------- Страница проверки: ?test&assets ----------
 const ASSETS_PAGE = TEST_MODE && /[?&]assets\b/.test(location.search);
 function renderAssetsPage() {
@@ -111,27 +132,43 @@ function renderAssetsPage() {
   const keys = Object.keys(ASSETS);
   app.innerHTML = `
     <div class="screen assets-page">
-      <p class="step">Этап 6 · проверка картинок</p>
+      <p class="step">Этапы 6 и 18 · проверка картинок</p>
       <h2>Слоты картинок</h2>
       <div class="panel"><div class="kv"><span>Готово</span><b id="asDone">…</b></div>
         <span class="meter"><i id="asBar" style="width:0%"></i></span>
         <p class="muted">Положи файл в папку <b>assets/…</b> с точным именем, обнови страницу — карточка станет картинкой. Нажми на карточку — скопируется имя файла. Промпты для Gemini — в <b>ASSET_PROMPTS.md</b>.</p>
         <label class="as-only"><input type="checkbox" id="asMiss"> показать только недостающие</label>
       </div>
+      <div class="panel"><h3>Стили этапа 18 — сцена в сборе</h3>
+        <p class="muted">Так выглядят три стиля: сцена, бариста и капучино. Нет файла — серая подсказка. В игре: Настройки → «Вид кофейни» или ссылка с <b>?style=a</b>, <b>?style=b</b>, <b>?style=c</b>.</p>
+        <div class="as-styles">${VIS_STYLES.filter((v) => v.id).map((v) => `
+          <div class="as-style" data-st="${v.id}"><div class="as-stage"><span class="as-stmiss">нет картинки сцены</span></div><b>Стиль ${v.name}</b><small class="muted">${v.note}</small></div>`).join("")}</div>
+      </div>
       ${ASSET_GROUPS.map((g) => `
         <div class="as-group" data-g="${g.id}">
           <div class="kv"><h3>${g.name}</h3><span class="muted" data-cnt="${g.id}"></span></div>
           <div class="as-grid">${keys.filter((k) => ASSETS[k].group === g.id).map((k) => {
             const a = ASSETS[k];
-            return `<button class="as-card ${a.alpha ? "alpha" : ""}" data-k="${k}" data-copy="${a.path}.png" title="${a.draw || ""}">
+            return `<button class="as-card ${a.alpha ? "alpha" : ""}" data-k="${k}" data-copy="${a.path}.${a.group === "style" ? "webp" : "png"}" title="${a.draw || ""}">
               <span class="as-pic"><span class="as-miss">нет файла<br/><small>${a.w}×${a.h}</small></span></span>
-              <b>${a.name}</b><code>${a.path}.png</code><small class="muted">${a.w}×${a.h}${a.alpha ? " · прозрачный фон" : ""}</small>
+              <b>${a.name}</b><code>${a.path}.${a.group === "style" ? "webp" : "png"}</code><small class="muted">${a.w}×${a.h}${a.alpha ? " · прозрачный фон" : ""}</small>
             </button>`;
           }).join("")}</div>
         </div>`).join("")}
     </div>`;
   let done = 0, checked = 0;
+  const stage = () => VIS_STYLES.filter((v) => v.id).forEach((v) => {
+    const box = app.querySelector(`.as-style[data-st="${v.id}"] .as-stage`); if (!box) return;
+    const sc = Assets.state(`st_${v.id}_scene`), ba = Assets.state(`st_${v.id}_barista`), dr = Assets.state(`st_${v.id}_drink`);
+    if (sc === "ok") box.style.backgroundImage = `url("${Assets.url(`st_${v.id}_scene`)}")`;
+    box.classList.toggle("ok", sc === "ok");
+    const bp = v.barista;
+    box.innerHTML = `${sc === "ok" ? "" : `<span class="as-stmiss">нет картинки сцены</span>`}
+      ${ba === "ok" ? `<img class="as-stb" src="${Assets.url(`st_${v.id}_barista`)}" style="left:${bp.x / 3.6}%;top:${(bp.y - bp.h) / 2.2}%;height:${bp.h / 2.2}%" alt="">` : `<span class="as-stmiss as-stbm">нет бариста</span>`}
+      ${dr === "ok" ? `<img class="as-std" src="${Assets.url(`st_${v.id}_drink`)}" alt="">` : `<span class="as-stmiss as-stdm">нет капучино</span>`}`;
+  });
   const upd = () => {
+    stage();
     document.getElementById("asDone").textContent = `${done} из ${keys.length}`;
     document.getElementById("asBar").style.width = (done / keys.length * 100) + "%";
     ASSET_GROUPS.forEach((g) => {

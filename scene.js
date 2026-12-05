@@ -288,6 +288,33 @@ class CafeScene {
     return out;
   }
 
+  // Этап 18: стиль A/B/C. Возвращает { def, im }, когда стиль выбран и картинка сцены уже загружена; иначе null (рисуем как раньше).
+  styled() {
+    const id = this.cfg.style;
+    if (!id) return null;
+    const def = VIS_STYLES.find((v) => v.id === id), im = def && Assets.get(`st_${id}_scene`);
+    return im ? { def, im } : null;
+  }
+  // Фон-сцена стиля: «cover» по размеру сцены, берём ту часть картинки, где стойка (focus)
+  drawStyleBg(S) {
+    const W = this.W, H = this.H, im = S.im, key = `style|${S.def.id}|${this.canvas.width}`;
+    if (key !== this.bgKey || !this.bgCanvas) {
+      const off = this.bgCanvas || document.createElement("canvas");
+      off.width = this.canvas.width; off.height = this.canvas.height;
+      const o = off.getContext("2d"), k = this.canvas.width / W;
+      o.setTransform(k, 0, 0, k, 0, 0);
+      const r = Math.max(W / im.naturalWidth, H / im.naturalHeight), w = im.naturalWidth * r, h = im.naturalHeight * r;
+      o.drawImage(im, -(w - W) * (S.def.focus ?? 0.5), -(h - H) * 0.5, w, h);
+      this.bgCanvas = off; this.bgKey = key;
+    }
+    const c = this.ctx; c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(this.bgCanvas, 0, 0); c.restore();
+  }
+  // Бариста стиля: стоит у стойки, дышит и покачивается
+  styleBarista(S, i) {
+    const b = S.def.barista, bob = Math.sin(this.t / 250 + i) * 0.6, sway = Math.sin(this.t / 700 + i * 1.3) * 0.03;
+    return this.spr(`st_${S.def.id}_barista`, b.x + i * 30, b.y + bob, b.h, false, { rot: sway });
+  }
+
   // Статичный фон (стена, кирпичики, пол) кладём в offscreen — не перерисовываем 150 прямоугольников каждый кадр
   drawBackground() {
     const c = this.ctx, W = this.W, H = this.H, th = this.cfg.theme;
@@ -323,16 +350,19 @@ class CafeScene {
     const sky = skyAt(this.hour), night = sky.night;       // night: 0 — день … 1 — глубокая ночь
     const glow = 0.3 + 0.7 * night;                          // сила свечения ламп, неона и гирлянд
 
-    this.drawBackground();
+    const S = this.styled();   // стиль A/B/C: сцена целиком из картинки, мебель и окно не рисуем
+    if (S) this.drawStyleBg(S); else this.drawBackground();
 
     // окно
-    this.drawWindow(166, 34, 110, 90, sky);
-    this.drawDecor();
-    this.drawCosm();
-    this.drawSeason(false);
+    if (!S) {
+      this.drawWindow(166, 34, 110, 90, sky);
+      this.drawDecor();
+      this.drawCosm();
+      this.drawSeason(false);
+    }
 
     // гирлянда (с лёгким мерцанием лампочек)
-    const garland = cfg.lights || lv >= 20;
+    const garland = !S && (cfg.lights || lv >= 20);
     if (garland) {
       c.strokeStyle = "rgba(255,255,255,0.25)"; c.lineWidth = 1;
       c.beginPath(); c.moveTo(0, 14); c.quadraticCurveTo(W / 2, 34, W, 14); c.stroke();
@@ -344,6 +374,7 @@ class CafeScene {
       }
     }
 
+    if (!S) {
     // дверь
     c.fillStyle = "#2a1b12"; c.fillRect(312, 70, 40, 82);
     c.fillStyle = night > 0.5 ? "rgba(255,200,120,0.28)" : "rgba(170,210,255,0.25)"; c.fillRect(318, 78, 28, 40);
@@ -372,11 +403,13 @@ class CafeScene {
 
     // столики (задние)
     for (const tb of this.tables) if (tb.y < 170) this.table(tb.x, tb.y, lv >= 10);
+    } // конец «обстановки, нарисованной в игре» (в стиле A/B/C её заменяет картинка)
 
     // бариста за стойкой
     const bs = this.loadedSprites("barista_", ASSET_COUNTS.barista);
-    for (let i = 0; i < cfg.baristas; i++) this.barista(30 + i * 30, 100, i, bs);
+    for (let i = 0; i < (S ? Math.min(2, cfg.baristas) : cfg.baristas); i++) if (!(S && this.styleBarista(S, i))) this.barista(S ? S.def.barista.x + i * 30 : 30 + i * 30, S ? S.def.barista.y - 14 : 100, i, bs);
 
+    if (!S) {
     // стойка
     if (!this.spr("prop_counter", 78, 158, 148 * 176 / 576)) {
       c.fillStyle = "#2c1d14"; c.fillRect(8, 118, 140, 40);
@@ -393,6 +426,7 @@ class CafeScene {
     // витрина
     if (cfg.pastry) this.showcase(104, 94);
     this.steamCups(machines);
+    }
 
     if (cfg.decor.cat) this.drawCat();
     // гости (сортировка по глубине)
@@ -401,8 +435,10 @@ class CafeScene {
     for (const g of sorted) this.person(g, gs);
 
     // столики (передние)
-    for (const tb of this.tables) if (tb.y >= 170) this.table(tb.x, tb.y, lv >= 10);
-    this.drawSeason(true);
+    if (!S) {
+      for (const tb of this.tables) if (tb.y >= 170) this.table(tb.x, tb.y, lv >= 10);
+      this.drawSeason(true);
+    }
 
     // поломка
     if (cfg.broken) {
@@ -415,7 +451,7 @@ class CafeScene {
 
     // свет суток: тёплое утро, закат, ночь (поверх всей сцены)
     this.drawDaylight(night);
-    this.drawGlows(glow, garland);
+    if (!S) this.drawGlows(glow, garland);
 
     // всплывающие тексты
     for (const f of this.floats) {

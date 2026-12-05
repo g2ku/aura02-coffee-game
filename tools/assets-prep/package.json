@@ -1,0 +1,1 @@
+{ "name": "assets-prep", "private": true, "version": "1.0.0", "main": "index.js", "description": "Подготовка картинок для Aura02 Coffee", "dependencies": { "sharp": "^0.34.0" } }

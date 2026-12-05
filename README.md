@@ -23,6 +23,7 @@ Telegram Mini App (веб-игра внутри Telegram). Чистый HTML/CSS
 - `scene.js` — живая 2D-сцена кофейни на canvas (гости, очередь, бариста, погода). Гостей можно тыкать.
 - `js/social.js` — друзья, напоминания, приглашения, картинка «Мой день»; `server/` — Cloudflare Worker + D1 (инструкция в `server/README.md`, тесты `node --test server/test/*.test.js`).
 - `style.css`, `index.html` — оформление и точка входа.
+- `tools/assets-prep/` — подготовка картинок (этап 18): `node tools/assets-prep` (хромакей, обрезка, размер, сжатие, WebP + PNG). Инструкция для владельца — `ASSETS_HOWTO.md`.
 - `tools/balance-bot.js` — бот-прогон баланса (Node, без браузера): `node tools/balance-bot.js --days 200 --seeds 11 --districts`. Подробности — в разделе «Баланс» ниже; результаты «до/после» этапа 8 — `tools/balance-before.txt`, `tools/balance-after.txt`.
 
 ## Ход игры
@@ -99,6 +100,8 @@ Telegram Mini App (веб-игра внутри Telegram). Чистый HTML/CSS
 Новый постоянный гость: добавь объект в `REGULARS` (поля описаны над массивом в `data.js`; для нового условия — ключ в `cond` и ветка в `regCondOk()`, `js/guests.js`). Новый вид бонуса — ключ в `fx` + место применения через `regFx("ключ")` (как `levelFx` / `upFx`).
 
 Новый район: объект в `DISTRICTS` (координаты на карте `x`,`y`, `fx`, `fit`, `rival`) + пара в `MAP_ROADS` (`js/netui.js`); `BRANCH.max` и `BRANCH.levels` под число районов. Постоянного гостя к району привязывает `cond: { dist: "id" }`.
+
+- **Визуальные стили A / B / C (этап 18).** Настройки → «Вид кофейни» или `?style=a|b|c|off`; поле `state.style` (`""` — как сейчас). Описание стилей — `VIS_STYLES` в `data.js` (папка картинок `assets/style-test/game/`, точка бариста и `focus` обрезки сцены), слоты `st_<стиль>_scene|barista|drink` в `ASSETS`. В стиле фон-сцена из картинки заменяет нарисованную мебель (`scene.js`: `styled()`, `drawStyleBg`, `styleBarista`), капучино показывается картинкой стиля (`drinkIco`), палитра — `body[data-style]` в `style.css`. Картинки грузятся только у выбранного стиля. Страница `?test&assets` показывает сцену в сборе по каждому стилю. Загрузчик берёт `.webp`, при его отсутствии — `.png`.
 
 Новый слот картинки: слоты строятся в `ASSETS` из таблиц игры (`THEMES`, `REGULARS`, `MENU_ITEMS`, `DISTRICTS`) автоматически — новый напиток/гость/район сами получают слот; в DOM рисуй через `aimg(key, эмодзи)`, в canvas — `scene.spr(key, …)`. Города этапа 7 — `ASSET_CITIES`.
 

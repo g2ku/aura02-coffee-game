@@ -105,6 +105,7 @@ const freshState = () => ({
   team: [],           // { name, mood }
   dayOffDay: -1,
   sound: true,
+  style: "",          // визуальный стиль (этап 18): "" — как сейчас, "a" | "b" | "c" (VIS_STYLES)
   hintsOff: false,
   savedAt: 0,
   rival: null,        // конкурент
@@ -223,7 +224,7 @@ function cloudLoad() {
         const remote = JSON.parse(Array.from({ length: parts }, (_, i) => vals[`s${i}`] || "").join(""));
         if ((remote.savedAt || 0) > (state.savedAt || 0) + 1000) {
           state = { ...freshState(), ...remote };
-          migrateEcon(); migrateOps(); migrateReal(); migrateXp(); migrateNet(); migrateQuests(); migrateFr(); migrateLate(); migrateSoc(); migratePass(); migrateContent(); logMigrate();
+          migrateEcon(); migrateOps(); migrateReal(); migrateXp(); migrateNet(); migrateQuests(); migrateFr(); migrateLate(); migrateSoc(); migratePass(); migrateContent(); migrateStyle(); logMigrate();
           if (state.screen === "day" && !state.day) state.screen = "hub";
           try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (_) {}
           Sound.on = state.sound !== false;
@@ -233,6 +234,9 @@ function cloudLoad() {
     });
   });
 }
+// Этап 18: выбор стиля — одно из VIS_STYLES; старые сохранения (поля нет) и мусор → «как сейчас»
+const curStyle = () => VIS_STYLES.find((v) => v.id && v.id === state.style) || null; // выбранный стиль или null («как сейчас»)
+function migrateStyle() { if (!VIS_STYLES.some((v) => v.id === state.style)) state.style = ""; }
 function go(patch) { state = { ...state, ...patch }; save(); render(); }
 function resetGame() { try { localStorage.removeItem(SAVE_KEY); } catch (_) {} state = freshState(); render(); }
 

@@ -80,7 +80,7 @@ function setupScene() {
     dim: state.screen === "hub",
     theme: ptTheme(), decor: atMain() ? { ...(state.decor || {}), ...cosmDecor(), ...flagDecor(), ...projDecor() } : {},
     event: activeEvent()?.deco || "",
-    level: curLevel(), hour: sceneHour(),
+    level: curLevel(), hour: sceneHour(), style: state.style || "",
     interactive: state.screen === "day", upsell: RUSH.upsellChance, upsellIcon: upsellItem(s).icon,
   });
   if (state.screen === "style") { if (scene.mode !== "style") { scene.clear(); scene.mode = "style"; } scene.idle(6); }
@@ -362,6 +362,14 @@ const actions = {
     keepScroll({ cash: state.cash - RIVAL.counterCost, rival: { ...state.rival, counterUntil: state.dayNum + RIVAL.counterDays }, ledger: { ...state.ledger, events: state.ledger.events + RIVAL.counterCost }, toast: "📣 Ответная акция запущена на неделю." });
   },
   "open-team": () => { window.scrollTo(0, 0); syncTeam(); go({ screen: "team", toast: "" }); },
+  // Этап 18: стиль картинок. Действует сразу: подгружаем файлы стиля, перерисовываем экран и сцену (без перезагрузки)
+  "set-style": (el) => {
+    const id = el.dataset.id || "";
+    if (!VIS_STYLES.some((v) => v.id === id)) return;
+    Sound.click(); haptic();
+    state.style = id; applyStyle();
+    keepScroll({ style: id });
+  },
   "toggle-sound": () => { Sound.on = !state.sound; keepScroll({ sound: !state.sound }); if (Sound.on) Sound.good(); },
   "hints-off": () => keepScroll({ hintsOff: true }),
   "staff-bonus": (el) => {
@@ -436,6 +444,8 @@ function boot() {
   migrateSoc();
   migratePass();
   migrateContent();
+  migrateStyle();
+  urlStyle();
   logInit();
   netCheck(); // офлайн-выручка филиалов (до checkDaily: он сохраняет и сдвигает время последнего входа)
   checkDaily();

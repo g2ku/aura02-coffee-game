@@ -920,6 +920,9 @@ const screens = {
         ${state.toast ? `<p class="note">${state.toast}</p>` : ""}
         <div class="panel">
           <div class="kv"><span>🔊 Звук</span><button class="switch ${state.sound ? "on" : ""}" data-action="toggle-sound" aria-label="Звук"><i></i></button></div>
+          <div class="style-pick"><div class="kv"><span>🎨 Вид кофейни</span><b class="muted">${curStyle() ? `стиль ${curStyle().name}` : "как сейчас"}</b></div>
+            <div class="chips style-chips" role="group" aria-label="Вид кофейни">${VIS_STYLES.map((v) => `<button class="chip ${(state.style || "") === v.id ? "active" : ""}" data-action="set-style" data-id="${v.id}" aria-pressed="${(state.style || "") === v.id}">${v.name}</button>`).join("")}</div>
+            <p class="muted">${(VIS_STYLES.find((v) => v.id === (state.style || "")) || VIS_STYLES[0]).note}. Картинки стиля подгружаются, только когда он выбран.</p></div>
           <div class="kv"><span>💡 Подсказки для новичка</span><button class="switch ${state.hintsOff ? "" : "on"}" data-action="toggle-hints" aria-label="Подсказки"><i></i></button></div>
           <div class="kv"><span>Сложность</span><b>${d.icon} ${d.name}</b></div>
           <div class="kv"><span>Сохранение</span><b class="muted">${CLOUD ? "в телефоне и облаке Telegram" : "в этом браузере"}</b></div>

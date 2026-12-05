@@ -1,10 +1,15 @@
 :root {
   --bg: #17100b; --bg-2: #211710; --card: #2a1d15; --card-hi: #36261b; --line: #43301f;
   --text: #f6ece2; --muted: #b3a091; --accent: #d4a373; --gold: #f0c766; --pos: #8fd18a; --neg: #ef8a7a;
+  --glow: #2e1d12; --on-gold: #26170c;
 }
+/* Этап 18: палитра под визуальный стиль (body[data-style]). Только цвета панелей и кнопок — вёрстка та же, сравнение честное. */
+body[data-style="a"] { --bg: #20150e; --bg-2: #2a1c12; --card: #382619; --card-hi: #46301f; --line: #5a3d27; --text: #fbf0e0; --muted: #c4ad94; --accent: #e3a85f; --gold: #f7c660; --glow: #4a2f17; }
+body[data-style="b"] { --bg: #1b1517; --bg-2: #241b1e; --card: #2d2326; --card-hi: #3a2d30; --line: #4d3b3d; --text: #f3e8e2; --muted: #b5a29b; --accent: #d1a58a; --gold: #f0c471; --glow: #3a2830; }
+body[data-style="c"] { --bg: #261812; --bg-2: #30201a; --card: #3d2a21; --card-hi: #4c352a; --line: #664538; --text: #fff3e6; --muted: #cdb2a0; --accent: #ec8f5e; --gold: #ffd479; --pos: #9be08f; --glow: #5a2f22; }
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 html, body { background: var(--bg); color: var(--text); font-family: "Manrope", system-ui, -apple-system, sans-serif; }
-body { background: radial-gradient(100% 40% at 50% 0%, #2e1d12 0%, var(--bg) 70%) fixed; min-height: 100vh; }
+body { background: radial-gradient(100% 40% at 50% 0%, var(--glow) 0%, var(--bg) 70%) fixed; min-height: 100vh; }
 #app { max-width: 480px; margin: 0 auto; }
 
 .screen { padding: 18px 16px 110px; display: flex; flex-direction: column; gap: 14px; animation: fade .25s ease both; }
@@ -674,3 +679,16 @@ a.btn { display: block; text-align: center; text-decoration: none; }
 .pie-legend div { display: grid; grid-template-columns: 10px 1fr auto; align-items: center; gap: 6px; }
 .pie-legend i { width: 10px; height: 10px; border-radius: 3px; }
 .accountant p { font-size: 13px; }
+
+/* Этап 18: переключатель стиля и превью стилей на ?test&assets */
+.style-pick { display: flex; flex-direction: column; gap: 8px; }
+.style-chips .chip { flex: 1 1 0; min-width: 0; text-align: center; font: 700 13px "Manrope", sans-serif; padding: 10px 6px; border-radius: 12px; color: var(--text); cursor: pointer; }
+.style-chips .chip.active { border-color: var(--gold); background: var(--card-hi); color: var(--gold); }
+.as-styles { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin-top: 8px; }
+.as-style { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.as-stage { position: relative; aspect-ratio: 360 / 220; border-radius: 10px; overflow: hidden; background: #3a3a3a center / cover no-repeat; border: 1px dashed #c75; }
+.as-stage.ok { border: 1px solid var(--line); }
+.as-stb { position: absolute; width: auto; transform: translateX(-50%); pointer-events: none; }
+.as-std { position: absolute; right: 4%; bottom: 4%; width: 22%; pointer-events: none; }
+.as-stmiss { position: absolute; left: 6px; top: 6px; font: 600 10px "Manrope", sans-serif; color: #ffb4a4; background: rgba(0,0,0,.55); padding: 2px 6px; border-radius: 6px; }
+.as-stbm { top: auto; bottom: 6px; } .as-stdm { top: auto; left: auto; right: 6px; bottom: 6px; }
