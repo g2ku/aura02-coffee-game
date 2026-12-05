@@ -17,6 +17,28 @@ const dir = path.join(__dirname, "saves");
 const files = fs.readdirSync(dir).filter((f) => f.endsWith(".json")).sort();
 let bad = 0;
 
+// id гостей уникальны (все гости — обычные, городские, событийные, сезонные — лежат в REGULARS), а ссылки на них ведут к своему гостю
+{
+  const { run } = makeGame(1, "normal");
+  const issues = run(`[
+    ...REGULARS.map((r) => r.id).filter((id, i, a) => a.indexOf(id) !== i).map((id) => "повтор id гостя " + id),
+    ...Object.entries(PASS_THEMES).filter(([k, t]) => regById(t.guest)?.ev !== "pass_" + k).map(([k, t]) => "сезон " + k + ": чужой гость " + t.guest),
+    ...EVENTS_SEASONAL.filter((e) => e.guest && regById(e.guest)?.ev !== e.id).map((e) => "событие " + e.id + ": чужой гость " + e.guest),
+  ]`);
+  // перенос прогресса со старого общего id
+  const move = (extra) => run(`state = { ...freshState(), dayNum: 40, regs: { gulnara: { fr: 2, m: 0, n: 2, last: 30 } }, ${extra} }; migrateRegIds(); JSON.stringify([state.regs.gulnara?.fr ?? null, state.regs.gulnara_winter?.fr ?? null])`);
+  const shym = `fr: { ...freshState().fr, sold: { shymkent: 1 } }`;
+  for (const [name, got, want] of [
+    ["в Шымкенте не играл", move(""), "[null,2]"],
+    ["играл в Шымкенте", move(shym), "[2,null]"],
+    ["играл в Шымкенте, зимние ступени пройдены", move(shym + ", cosm: { sf_winter: true }"), "[2,0]"],
+    ["уже перенесено", move("regIdVer: 1"), "[2,null]"],
+  ]) if (got !== want) issues.push(`перенос гостя, ${name}: ${got} вместо ${want}`);
+  if (issues.length) bad++;
+  console.log(`${issues.length ? "✗" : "✓"} id гостей и перенос прогресса`);
+  issues.forEach((p) => console.log(`    ${p}`));
+}
+
 for (const f of files) {
   const text = fs.readFileSync(path.join(dir, f), "utf8");
   const raw = JSON.parse(text);
@@ -96,5 +118,5 @@ for (const f of files) {
   console.log(`${problems.length ? "✗" : "✓"} ${f}  ${notes.join(" · ")}`);
   problems.forEach((p) => console.log(`    ${p}`));
 }
-console.log(`\n${files.length - bad}/${files.length} сохранений в порядке`);
+console.log(`\n${bad ? `Проблем: ${bad}` : `${files.length}/${files.length} сохранений в порядке`}`);
 process.exit(bad ? 1 : 0);

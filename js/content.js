@@ -125,6 +125,7 @@ function checkAchievements(silent = false) {
 
 // ---------- Миграция ----------
 function migrateContent() {
+  migrateRegIds(); // до достижений: они считают гостей по id
   state.myDrinks = (Array.isArray(state.myDrinks) ? state.myDrinks : []).filter((d) => d && /^my\d+$/.test(d.id)).slice(0, MIX.slots)
     .map((d) => ({ ...d, name: mixClean(d.name), score: Number(d.score) || MIX.pass }));
   state.mixSeq = Math.max(state.mixSeq || 0, ...state.myDrinks.map((d) => +d.id.slice(2)));

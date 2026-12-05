@@ -34,6 +34,28 @@ function regFx(key) {
   return s + frFx(key); // перки франшизы (js/franchise.js) идут в те же ключи
 }
 
+// Гость зимнего сезона раньше делил id "gulnara" с Гүлнар-апой из Шымкента — а с ним и дружбу. Разделяем один раз.
+function migrateRegIds() {
+  if (state.regIdVer) return;
+  state.regIdVer = 1;
+  const OLD = "gulnara", NEW = "gulnara_winter", fr = state.fr || {};
+  const inShymkent = (fr.city === "shymkent" && state.dayNum > 0) || !!fr.sold?.shymkent || (fr.hist || []).some((h) => h.city === "shymkent");
+  // «гарантированный визит» давала только награда сезона; сегодняшний гость вне Шымкента — тоже сезонный
+  if (state.regGuaranteed === OLD) state.regGuaranteed = NEW;
+  if (state.day?.reg?.id === OLD && fr.city !== "shymkent") state.day.reg = { ...state.day.reg, id: NEW };
+  const x = state.regs?.[OLD];
+  if (!x || state.regs[NEW]) return;
+  if (!inShymkent) { // в Шымкенте не играл — весь прогресс принадлежит гостю сезона
+    const { [OLD]: moved, ...rest } = state.regs;
+    state.regs = { ...rest, [NEW]: moved };
+    return;
+  }
+  // Чей прогресс — не понять: оставляем Шымкенту, а гостя сезона считаем знакомым, если до него дошли по ступеням
+  const p = state.pass;
+  const passed = !!(state.cosm?.s_skates || state.cosm?.sf_winter || (p && passThemeOf(p.n) === "winter" && p.step >= PASS.guestStep));
+  if (passed && x.n > 0) regSet(NEW, { n: 1 });
+}
+
 // ---------- Условия появления ----------
 function regCtx(dayNum, weather) {
   return { dayNum, weather: weather?.id, season: seasonKey(dayNum), rating: avgRating((state.ratings || []).slice(-7)), quality: shopStats().quality };

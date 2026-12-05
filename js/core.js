@@ -146,6 +146,7 @@ const freshState = () => ({
   myDrinks: [], mixSeq: 0, mixBest: 0, mixDay: -1, mixSel: null, mixRes: null,
   ach: {}, achVer: 0, // id достижения -> игровой день получения
   seenChains: {},     // id истории -> true (во всех кругах)
+  regIdVer: 0,        // 1 — гости с одинаковым id разделены (migrateRegIds, js/guests.js)
 });
 let state = { ...freshState(), ...(load() || {}) };
 
