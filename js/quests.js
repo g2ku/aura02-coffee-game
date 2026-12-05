@@ -53,13 +53,15 @@ function eventDaysLeft(e) {
 const eventEndText = (e) => `${e.to[1]} ${MONTHS_GEN[e.to[0] - 1]}`;
 // Напиток события доступен только пока событие идёт
 const drinkEvent = (id) => MENU_ITEMS.find((x) => x.id === id)?.event || "";
+// Лимитированный напиток (события или сезона пути наград) сейчас недоступен
+const drinkOff = (it) => !!((it.event && !eventActive(it.event)) || (it.pass && it.pass !== passTheme()));
 
 // ---------- Зёрна ✨ ----------
 const beansOf = () => state.beans || 0;
 function addBeans(n) { state.beans = beansOf() + n; state.beansTotal = (state.beansTotal || 0) + Math.max(0, n); }
 const beanText = (n) => `${n} ${BEANS.icon}`;
 const ownsCosm = (id) => !!state.cosm?.[id];
-const cosmDecor = () => Object.fromEntries([...BEAN_DECOR, ...WEEK_DECOR].filter((x) => ownsCosm(x.id)).map((x) => [x.id, true]));
+const cosmDecor = () => Object.fromEntries([...BEAN_DECOR, ...WEEK_DECOR, ...passDecorAll()].filter((x) => ownsCosm(x.id)).map((x) => [x.id, true]));
 
 // ---------- Задания: подбор ----------
 const questDef = (id) => QUESTS.find((x) => x.id === id);
@@ -135,7 +137,7 @@ function questEvent(kind, amt = 1, opt = {}) {
     const before = it.p;
     it.p = def.max ? Math.max(it.p, amt) : it.p + amt;
     if (it.p !== before) hit = true;
-    if (it.p >= it.n) { it.done = true; q.wn = (q.wn || 0) + 1; questPop(def); }
+    if (it.p >= it.n) { it.done = true; q.wn = (q.wn || 0) + 1; questPop(def); if (def.tier) passAdd("quest", def.tier); }
   };
   (q.list || []).forEach((it) => feed(it, questDef(it.id)));
   (q.ev?.list || []).forEach((it) => feed(it, evQuestDef(it.id)));
@@ -226,7 +228,7 @@ function questMenuSync() {
   const m = { ...state.menu };
   for (const it of MENU_ITEMS) {
     if (!m[it.id]) m[it.id] = { on: false, price: Math.round(it.base * mult / 50) * 50 };
-    if (it.event && !eventActive(it.event) && m[it.id].on) m[it.id] = { ...m[it.id], on: false };
+    if (drinkOff(it) && m[it.id].on) m[it.id] = { ...m[it.id], on: false };
   }
   state.menu = m;
 }
@@ -238,6 +240,7 @@ function questSync() {
   qLastKey = dayKey();
   questMenuSync();
   if (!isUnlocked("feature", "quests")) return false;
+  passSync();
   const now = qNow(), dk = dayKey(now), wk = weekKey(now);
   const q = state.quests || (state.quests = { day: "", list: [], rr: 0, boost: 0, week: "", wn: 0, wc: [], ev: null });
   const notes = [];

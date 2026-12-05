@@ -29,6 +29,8 @@ const MUSEUM = [
     after: `state.cash = Math.max(state.cash, 3000000); state.level = Math.max(state.level, 10); state.lvlSeen = state.level; buyProj(); buyProj(); checkGoals();` },
   { id: "stage12-social", commit: "WORKTREE", days: 18, note: "этап 12: согласие на таблицу друзей и уже полученная награда за приглашение",
     after: `state.soc = { share: true, got: ["inviter:1001"] };` },
+  { id: "stage13-season", commit: "WORKTREE", days: 20, note: "этап 13: сезон в разгаре, ступени, рамка в рекордах",
+    after: `state.level = Math.max(state.level, 8); state.lvlSeen = state.level; questSync(); for (let i = 0; i < 40; i++) passAdd("quest", 3); state.cosm = { ...state.cosm, sf_winter: true }; state.recFrame = "winter";` },
   { id: "stage11-growth", commit: "WORKTREE", days: 70, branches: ["sleep", "station"], note: "этап 11: два филиала с целями, флагман/реклама/благотворительность/район, налог в рассрочку",
     after: `state.cash = Math.max(state.cash, 40000000); buyFlag(); buyFlag(); buyAds("social"); buyCharity(); buyHood("main"); { const b = branchList()[0]; buyHood(b.id); buyTrain(b); }
             state.taxLater = { amt: 800000, day: state.dayNum + 12 };` },

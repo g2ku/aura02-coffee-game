@@ -273,6 +273,7 @@ function peakFinish() {
   d.peak = { hour: r.hour, stage: "result", res };
   d.xp = { ...(d.xp || {}), peak: (d.xp?.peak || 0) + xp };
   questEvent("peak", 1, { nosave: true });
+  passAdd("peak", q);
   questEvent("orders", r.correct, { nosave: true });
   questEvent("combo", r.best, { nosave: true });
   if (total >= PEAK.minGuests) questEvent("peakq", Math.round(q * 100), { nosave: true });

@@ -629,3 +629,14 @@ textarea.code.dev-rep { min-height: 220px; font-size: 12px; }
 a.btn { display: block; text-align: center; text-decoration: none; }
 .soc-tabs { display: flex; gap: 6px; }
 .soc-tabs .btn { flex: 1; min-width: 0; padding: 11px 4px; }
+
+/* Сезон (этап 13) */
+.pass-mini { cursor: pointer; }
+.pass-list { display: flex; flex-direction: column; gap: 6px; }
+.pass-step { display: grid; grid-template-columns: 28px 28px 1fr auto; align-items: center; gap: 8px; padding: 8px 10px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; font-size: 13px; }
+.pass-step.got { opacity: .6; }
+.pass-step.next { border-color: var(--gold); }
+.pass-step.big { background: var(--card-hi); }
+.rec-frame[data-rec="winter"] { border: 3px solid #9fd0f0; box-shadow: 0 0 14px rgba(159,208,240,.45), inset 0 0 18px rgba(159,208,240,.18); }
+.rec-frame[data-rec="naurys"] { border: 3px double #e5788a; border-width: 6px; box-shadow: 0 0 14px rgba(106,190,120,.4); }
+.rec-frame[data-rec="summer"] { border: 3px solid var(--gold); box-shadow: 0 0 18px rgba(240,199,102,.55), inset 0 0 18px rgba(240,160,60,.18); }

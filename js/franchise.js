@@ -98,7 +98,7 @@ const frDestinations = () => CITIES.filter((c) => frUnlocked().includes(c.id) ||
 const frDefaultDest = () => { const n = frNextCity(); return n && !frUnlocked().includes(n.id) ? n.id : curCity().id; };
 
 // Новый круг: сбрасываем состояние игры, сохраняем то, что копится между кругами. Продажа сети — через franchiseSell
-const KEEP_KEYS = ["characterId", "customBonuses", "difficulty", "name", "sound", "hintsOff", "regs", "albumClaimed", "frame", "beans", "beansTotal", "cosm", "quests", "qVer", "lastLogin", "streak", "dailyPending", "regGuaranteed", "savedAt", "log", "an", "dev", "soc"];
+const KEEP_KEYS = ["characterId", "customBonuses", "difficulty", "name", "sound", "hintsOff", "regs", "albumClaimed", "frame", "beans", "beansTotal", "cosm", "quests", "qVer", "lastLogin", "streak", "dailyPending", "regGuaranteed", "savedAt", "log", "an", "dev", "soc", "pass", "recFrame"];
 function newCircle(fr) {
   const keep = {};
   for (const k of KEEP_KEYS) if (state[k] !== undefined) keep[k] = state[k];
@@ -344,7 +344,8 @@ const frScreens = {
       <section class="screen">
         <p class="step">Франшиза</p>
         <h2>🏆 Рекорды</h2>
-        <div class="panel">
+        ${passFramePick()}
+        <div class="panel ${state.recFrame ? "rec-frame" : ""}" data-rec="${esc(state.recFrame || "")}">
           ${row("⭐", "Звёзд заработано всего", fmt(fr.total))}
           ${row("💰", "Лучшая выручка за день", rec.dayRev ? money(rec.dayRev.v) : "—", cn(rec.dayRev))}
           ${row("🔥", "Рекорд комбо в часе пик", rec.combo ? `×${rec.combo.v}` : "—", cn(rec.combo))}
@@ -359,7 +360,7 @@ const frScreens = {
           ${[...fr.hist].reverse().slice(0, 6).map((h) => `<div class="kv"><span>${cityById(h.city).icon} ${cityById(h.city).name}<small class="muted"> · ${daysWord(h.days)} · ${h.points} точ.</small></span><b class="gold">+${h.stars} ⭐</b></div>`).join("")}</div>` : ""}
         ${Soc.online ? `<button class="btn small ghost" data-action="open-friends">👥 Таблица друзей</button>` : `<p class="muted">Рекорды хранятся на этом устройстве. Таблица с друзьями из Telegram — скоро.</p>`}
       </section>
-      ${bar(`<button class="btn ghost" data-action="open-franchise">← К франшизе</button>`)}`;
+      ${bar(frCanSell() || fr.circles ? `<button class="btn ghost" data-action="open-franchise">← К франшизе</button>` : backBtn())}`;
   },
 };
 

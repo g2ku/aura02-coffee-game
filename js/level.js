@@ -19,7 +19,7 @@ const unlockLevel = (type, id) => UNLOCK_AT[`${type}:${id}`] || 1;
 
 // Открыто, если хватает уровня — или оно уже у игрока (куплено/включено): ничего не отнимаем
 function isUnlocked(type, id) {
-  if (type === "drink") { const ev = drinkEvent(id); if (ev) return eventActive(ev); } // сезонный напиток — только во время события
+  if (type === "drink") { const ev = drinkEvent(id); if (ev) return eventActive(ev); const it = MENU_ITEMS.find((x) => x.id === id); if (it?.pass) return !drinkOff(it); } // сезонный напиток — только во время события или сезона
   if (curLevel() >= unlockLevel(type, id)) return true;
   switch (type) {
     case "drink": return !!state.menu?.[id]?.on;

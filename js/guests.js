@@ -50,6 +50,7 @@ function regCondOk(r, ctx) {
       case "weekday": if (isWeekend(ctx.dayNum)) return false; break;
       case "weekend": if (!isWeekend(ctx.dayNum)) return false; break;
       case "event": if (!eventActive(v)) return false; break; // событийный гость — только пока идёт событие
+      case "pass": if (passTheme() !== v || passStepNow() < PASS.guestStep) return false; break; // гость сезона (этап 13)
       case "loc": case "dist": if (curDistId() !== v) return false; break; // живёт в районе: приходит только на точку этого района
       case "points": if (pointCount() < v) return false; break;
       case "city": if (curCity().id !== v) return false; break; // гость своего города (этап 7)
@@ -149,6 +150,7 @@ function regCorrect(id) {
   }
   addXp(xp, { float: true, nosave: true });
   questEvent("regRight", 1, { nosave: true });
+  passAdd("guest");
   if (x.n === 0) questEvent("regMeet", 1, { nosave: true });
   if (maxed) questEvent("regFriend", 1, { nosave: true });
   return { id, ok: true, fr, maxed, xp, cash };
@@ -351,7 +353,7 @@ function albumScreen() {
       <p class="muted">Приходят в обычные дни: над гостем на сцене появляется ⭐ — тапни и угадай, что он обычно берёт. Три верных ответа — дружба и бонус навсегда. Закрытые гости приходят при условии — смотри подсказки под силуэтами.</p>
       <div class="alb-grid" data-frame="${esc(state.frame || "")}">${main.map(albumCard).join("")}</div>
       ${evs.length ? `<div class="panel"><div class="kv"><h3>🎉 Праздничные гости</h3><span class="muted">${evs.filter((r) => regOf(r.id).fr >= GUESTS.friendMax).length} / ${evs.length}</span></div>
-        <p class="muted">Заходят только во время своего события — смотри «Задания». Не входят в счёт наград альбома, но их бонус остаётся навсегда.</p></div>
+        <p class="muted">Заходят только во время своего события или сезона — смотри «Задания» и «Сезон». Не входят в счёт наград альбома, но их бонус остаётся навсегда.</p></div>
         <div class="alb-grid" data-frame="${esc(state.frame || "")}">${evs.map(albumCard).join("")}</div>` : ""}
       ${albumCitySections()}
       ${sel ? albumDetail(sel) : ""}

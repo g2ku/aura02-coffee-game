@@ -312,7 +312,7 @@ const actions = {
     const box = document.getElementById("importBox");
     try {
       state = importCode(box.value);
-      migrateXp(); migrateNet(); migrateQuests(); migrateFr(); migrateLate(); migrateSoc();
+      migrateXp(); migrateNet(); migrateQuests(); migrateFr(); migrateLate(); migrateSoc(); migratePass();
       save(); notify("success"); Sound.good();
       window.scrollTo(0, 0);
       go({ toast: `✅ Прогресс загружен: день ${state.dayNum}, ${money(state.cash)}.` });
@@ -413,8 +413,8 @@ app.addEventListener("click", (e) => {
   actions[name](el);
 });
 
-Object.assign(screens, netScreens, questScreens, frScreens, growthScreens, devScreens, socScreens);
-Object.assign(actions, netActions, questActions, frActions, growthActions, devActions, socActions);
+Object.assign(screens, netScreens, questScreens, frScreens, growthScreens, devScreens, socScreens, passScreens);
+Object.assign(actions, netActions, questActions, frActions, growthActions, devActions, socActions, passActions);
 
 function boot() {
   Sound.on = state.sound !== false;
@@ -424,6 +424,7 @@ function boot() {
   migrateFr();
   migrateLate();
   migrateSoc();
+  migratePass();
   logInit();
   netCheck(); // офлайн-выручка филиалов (до checkDaily: он сохраняет и сдвигает время последнего входа)
   checkDaily();

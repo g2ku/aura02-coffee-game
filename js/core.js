@@ -88,6 +88,8 @@ const freshState = () => ({
   rivalDay: 24,
   theme: "classic",
   decor: {},
+  pass: null,         // сезон (этап 13): { n, seen, day, pk, gs, rest, pts, step, news }
+  recFrame: "",       // рамка в «Рекордах» — награда сезона
   branches: [],       // филиалы: { id, locId, opened, pop, lastGuests, lastProfit }
   chain: null,        // активная сюжетная цепочка: { id, step, flags, startIdx, nextDay }
   chainsDone: [],
@@ -193,7 +195,7 @@ function cloudLoad() {
         const remote = JSON.parse(Array.from({ length: parts }, (_, i) => vals[`s${i}`] || "").join(""));
         if ((remote.savedAt || 0) > (state.savedAt || 0) + 1000) {
           state = { ...freshState(), ...remote };
-          migrateXp(); migrateNet(); migrateQuests(); migrateFr(); migrateLate(); migrateSoc(); logMigrate();
+          migrateXp(); migrateNet(); migrateQuests(); migrateFr(); migrateLate(); migrateSoc(); migratePass(); logMigrate();
           if (state.screen === "day" && !state.day) state.screen = "hub";
           try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (_) {}
           Sound.on = state.sound !== false;
@@ -262,7 +264,7 @@ function upgradeBlocked(u) {
 
 // ---------- Ежедневный бонус (реальные дни) ----------
 const localDate = (d) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
-const PLAYING = ["hub", "day", "results", "report", "taxpaid", "event", "upgrades", "finance", "price", "reports", "team", "style", "network", "rescue", "victory", "settings", "levels", "album", "branch", "quests", "beans", "franchise", "invest", "frperks", "frsell", "frrecords", "frcities", "dev", "friends"];
+const PLAYING = ["hub", "day", "results", "report", "taxpaid", "event", "upgrades", "finance", "price", "reports", "team", "style", "network", "rescue", "victory", "settings", "levels", "album", "branch", "quests", "beans", "franchise", "invest", "frperks", "frsell", "frrecords", "frcities", "dev", "friends", "pass"];
 function checkDaily() {
   if (!PLAYING.includes(state.screen)) return;
   const now = qNow(); // в тестовом режиме дату можно подменить: ?test&date=2026-12-20
@@ -498,7 +500,7 @@ function menuStats(d = state.dayNum + 1) {
   let wAll = 0, wOn = 0, sumShare = 0, sumP = 0, sumC = 0, gapW = 0;
   const mix = [];
   for (const it of MENU_ITEMS) {
-    if (it.event && !eventActive(it.event)) continue; // сезонный напиток — только пока идёт его событие, в «разнообразие» не входит
+    if (drinkOff(it)) continue; // сезонный напиток — только пока идёт его событие или сезон, в «разнообразие» не входит
     const w = it.pop * (it.season?.[sk] ?? 1);
     wAll += w;
     const m = menu[it.id];

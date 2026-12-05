@@ -706,6 +706,31 @@ class CafeScene {
       c.strokeStyle = "#f0c766"; c.lineWidth = 1; c.beginPath(); c.arc(141, 101, 2.5, -1.5, 1.5, true); c.arc(155, 101, 2.5, 1.6, 4.6, true); c.stroke();
       c.fillStyle = `rgba(255,255,255,${0.4 + Math.sin(t / 400) * 0.3})`; c.fillRect(145, 100, 1.5, 4);
     }
+    // ---- декор сезонов (этап 13) ----
+    if (d.s_snowglobe) { // снежный шар на стойке
+      c.fillStyle = "#8a5a3a"; c.fillRect(121, 109, 12, 5);
+      c.fillStyle = "rgba(180,220,255,0.55)"; c.beginPath(); c.arc(127, 103, 7, 0, 7); c.fill();
+      c.fillStyle = "#fff"; for (let i = 0; i < 5; i++) c.fillRect(123 + (i * 3) % 9, 98 + ((t / 240 + i * 3) % 10), 1.2, 1.2);
+    }
+    if (d.s_skates) { // коньки на стене
+      for (const x of [292, 301]) { c.fillStyle = "#f6ece2"; c.fillRect(x, 24, 5, 11); c.fillRect(x, 31, 8, 4); c.fillStyle = "#9fc4e0"; c.fillRect(x - 1, 37, 11, 1.5); }
+    }
+    if (d.s_yurt) { // маленькая юрта на стойке
+      c.fillStyle = "#f5f1e4"; c.fillRect(118, 105, 18, 9); c.beginPath(); c.moveTo(116, 105); c.quadraticCurveTo(127, 91, 138, 105); c.fill();
+      c.fillStyle = "#c4523f"; c.fillRect(118, 105, 18, 2); c.fillRect(125, 108, 5, 6);
+    }
+    if (d.s_kite) { // воздушный змей под потолком
+      const y = 24 + Math.sin(t / 900) * 2;
+      c.fillStyle = "#e5484d"; c.beginPath(); c.moveTo(154, y - 11); c.lineTo(162, y); c.lineTo(154, y + 13); c.lineTo(146, y); c.closePath(); c.fill();
+      c.strokeStyle = "#f0c766"; c.lineWidth = 1; c.beginPath(); c.moveTo(154, y + 13); c.quadraticCurveTo(148, y + 22, 155, y + 29); c.stroke();
+    }
+    if (d.s_melon) { // арбузы у стойки
+      for (const [x, y] of [[154, 154], [167, 155], [160, 145]]) { c.fillStyle = "#2f7a3e"; c.beginPath(); c.ellipse(x, y, 7.5, 6, 0, 0, 7); c.fill(); c.strokeStyle = "#1d5128"; c.lineWidth = 1; c.beginPath(); c.ellipse(x, y, 3, 6, 0, 0, 7); c.stroke(); }
+    }
+    if (d.s_fan) { // ретро-вентилятор на стене
+      c.strokeStyle = "#d4a373"; c.lineWidth = 1.5; c.beginPath(); c.arc(300, 30, 11, 0, 7); c.stroke();
+      c.fillStyle = "#9fc4e0"; for (let i = 0; i < 3; i++) { const a = t / 90 + i * 2.1; c.beginPath(); c.ellipse(300 + Math.cos(a) * 5, 30 + Math.sin(a) * 5, 5, 2.6, a, 0, 7); c.fill(); }
+    }
     if (d.monstera) { // большая монстера в левом нижнем углу
       const x = 22, y = 216;
       c.fillStyle = "#6b4630"; c.fillRect(x - 9, y - 16, 18, 16); c.fillStyle = "#4a3122"; c.fillRect(x - 10, y - 18, 20, 4);

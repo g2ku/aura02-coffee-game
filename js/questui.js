@@ -117,6 +117,7 @@ const questScreens = {
           <div><small>Новые задания через</small><b>${leftText(hoursToNewDay())}</b></div>
         </div>
         ${eventCard()}
+        ${passMini()}
         <div class="panel">
           <div class="kv"><h3>Три задания дня</h3>${pend ? `<b class="gold">🎁 ${pend}</b>` : ""}</div>
           ${q.list.map((it, i) => questCard(it, i, false)).join("")}

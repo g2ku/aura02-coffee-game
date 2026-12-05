@@ -387,6 +387,7 @@ const screens = {
         ${nextUnlockLine()}
         ${dailyCard()}
         ${questMini()}
+        ${passMini()}
         ${state.chain && state.chain.step !== "start" ? `<p class="note">📖 Продолжение истории через ${daysWord(Math.max(1, state.chain.nextDay - state.dayNum))}…</p>` : ""}
         ${!state.hintsOff && HINTS[state.dayNum + 1] ? `<div class="hint"><p>${HINTS[state.dayNum + 1]}</p><button class="hint-x" data-action="hints-off" aria-label="Скрыть подсказки">✕</button></div>` : ""}
         ${state.toast ? `<p class="note">${state.toast}</p>` : ""}
@@ -532,7 +533,7 @@ const screens = {
           const sm = it.season?.[sk] ?? 1;
           const popW = it.pop * sm / maxPop * 100;
           const ratio = mi.price / exp;
-          const tag = it.event ? `<span class="tag good">событие</span>` : sm >= 1.3 ? `<span class="tag good">сезон</span>` : sm <= 0.6 ? `<span class="tag bad">не сезон</span>` : "";
+          const tag = it.event || it.pass ? `<span class="tag good">${it.event ? "событие" : "лимит сезона"}</span>` : sm >= 1.3 ? `<span class="tag good">сезон</span>` : sm <= 0.6 ? `<span class="tag bad">не сезон</span>` : "";
           return `
             <div class="drink ${mi.on ? "" : "off"}">
               <div class="drink-top">
