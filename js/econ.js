@@ -4,6 +4,8 @@
 // ============================================================
 
 // ---------- Разбор чашки ----------
+// Этап 19б: «Разбор чашки» — крупная чашка, цена одной полосой по сегментам, слово «норма / многовато / дорого»
+const CUP_SEG = { bean: ["Зерно", "#8a5a3a"], milk: ["Молоко", "#f0e1c8"], cup: ["Стакан", "#d4a373"], small: ["Мелочи", "#6f9a73"], tax: ["Налог", "#c96f4a"], left: ["Остаётся", "#f0c766"] };
 function cupCard(it, price) {
   const bump = effectSum("cupCost") / 100;
   const parts = itemParts(it).map((p) => ({ ...p, v: Math.round(p.v) }));
@@ -12,15 +14,22 @@ function cupCard(it, price) {
   const tax = Math.round(price * CONFIG.taxRate);
   const left = Math.round(price) - cost - tax;
   const share = cost / price * 100;
-  const pct = (v) => `${(v / price * 100).toFixed(1).replace(".", ",")}%`;
+  const sum = (ids) => parts.filter((p) => ids.includes(p.id)).reduce((s, p) => s + p.v, 0);
+  const segs = [["bean", sum(["bean"])], ["milk", sum(["milk"])], ["cup", sum(["cup"])], ["small", cost - sum(["bean", "milk", "cup"])], ["tax", tax], ["left", Math.max(0, left)]].filter((x) => x[1] > 0);
+  const total = segs.reduce((s, x) => s + x[1], 0) || 1;
+  const cls = shareClass(share), word = cls === "pos" ? "норма" : cls === "warn" ? "многовато" : "дорого", mark = cls === "pos" ? "✓" : cls === "warn" ? "!" : "✕";
+  const pct = (v) => `${(v / price * 100).toFixed(0)}%`;
   return `
     <div class="cup-card">
-      <div class="kv"><span><b>Разбор чашки</b> · цена</span><b class="gold">${money(price)}</b></div>
-      ${parts.map((p) => `<div class="kv"><span>${p.name}</span><b>${money(p.v)} <i>${pct(p.v)}</i></b></div>`).join("")}
-      <div class="kv total"><span>Себестоимость</span><b class="${shareClass(share)}">${money(cost)} · ${Math.round(share)}%</b></div>
-      <div class="kv"><span>Налог с выручки ${CONFIG.taxRate * 100}%</span><b>${money(tax)} <i>${pct(tax)}</i></b></div>
-      <div class="kv total"><span>Остаётся на аренду и зарплаты</span><b class="${left > 0 ? "pos" : "neg"}">${money(left)}</b></div>
-      <p class="muted">Доля себестоимости: до ${ECON.shareGood}% — зелёная, до ${ECON.shareBad}% — жёлтая, выше — красная.</p>
+      <div class="cup-top">
+        <span class="cup-big">${drinkIco(it, "")}</span>
+        <div><small class="muted">${it.name} · цена</small><b class="cup-price gold">${money(price)}</b>
+          <span class="cup-verdict ${cls}"><i>${mark}</i> себестоимость ${Math.round(share)}% — ${word}</span></div>
+      </div>
+      <div class="cup-bar" role="img" aria-label="Из чего состоит цена: ${segs.map((x) => `${CUP_SEG[x[0]][0]} ${pct(x[1])}`).join(", ")}">${segs.map((x) => `<i style="flex:${x[1] / total};background:${CUP_SEG[x[0]][1]}"></i>`).join("")}</div>
+      <div class="cup-legend">${segs.map((x) => `<div><i style="background:${CUP_SEG[x[0]][1]}"></i><span>${CUP_SEG[x[0]][0]}</span><b>${money(x[1])}</b></div>`).join("")}</div>
+      <div class="kv total"><span>Остаётся на аренду и зарплаты</span><b class="${left > 0 ? "pos" : "neg"}">${left < 0 ? "−" : ""}${money(Math.abs(left))}</b></div>
+      <p class="muted">До ${ECON.shareGood}% цены на сырьё — норма, до ${ECON.shareBad}% — многовато, выше — дорого. Налог ${CONFIG.taxRate * 100}% с выручки.</p>
     </div>`;
 }
 
@@ -112,25 +121,30 @@ function accountantLine(st) {
   return fill(ACCOUNTANT.fine, { p: shareOf(st.net, st) });
 }
 
-const PIE_COLORS = ["#d4a373", "#c98f5a", "#ef8a7a", "#7fb7e0", "#b69be0", "#6fd0c4", "#f0c766", "#e58fc0", "#9a8c80", "#8fd18a"];
+// Этап 19б: кольцо «куда ушли деньги» — 6 групп в цветах C
+const RING_GROUPS = [
+  ["Сырьё и списания", "#d4a373", (st, r) => st.cogs + r("waste")],
+  ["Зарплаты и команда", "#c96f4a", (st, r) => r("salaries") + r("payroll") + r("team")],
+  ["Аренда и коммуналка", "#6f9a73", (st, r) => r("rent") + r("utilities")],
+  ["Налоги, банк, долги", "#7a4b2c", (st, r) => r("tax") + r("vat") + r("acquiring") + r("loans")],
+  ["Техника и прочее", "#e8d5b5", (st, r) => r("maintenance") + r("unexpected") + r("style") + r("investor")],
+  ["Остаётся тебе", "#f0c766", (st) => Math.max(0, st.net)],
+];
 function moneyPie(st) {
   const row = (id) => st.rows.find((x) => x.id === id).v;
-  const list = [
-    ["Себестоимость", st.cogs], ["Списания", row("waste")], ["Аренда", row("rent")], ["Зарплаты и взносы", row("salaries") + row("payroll")], ["Коммуналка", row("utilities")],
-    ["Банк и техника", row("acquiring") + row("maintenance")], ["Налоги", row("tax") + row("vat")], ["Долги", row("loans")], ["Прочее", row("unexpected") + row("team") + row("style") + row("investor")], ["Чистая прибыль", Math.max(0, st.net)],
-  ].map((x, i) => ({ name: x[0], v: x[1], color: PIE_COLORS[i] })).filter((x) => x.v > 0);
+  const list = RING_GROUPS.map(([name, color, f]) => ({ name, color, v: f(st, row) })).filter((x) => x.v > 0);
   const total = list.reduce((s, x) => s + x.v, 0);
   if (!total) return "";
   let at = 0;
   const arcs = list.map((x) => {
-    const len = x.v / total * 100, seg = `<circle r="15.915" cx="21" cy="21" fill="none" stroke="${x.color}" stroke-width="8" stroke-dasharray="${len} ${100 - len}" stroke-dashoffset="${25 - at}"/>`;
+    const len = x.v / total * 100, seg = `<circle r="15.915" cx="21" cy="21" fill="none" stroke="${x.color}" stroke-width="7" stroke-dasharray="${Math.max(0, len - 0.8)} ${100 - Math.max(0, len - 0.8)}" stroke-dashoffset="${25 - at}"/>`;
     at += len;
     return seg;
   }).join("");
   return `
-    <div class="panel"><h3>🥧 Куда ушли деньги</h3>
+    <div class="panel"><h3>Куда ушли деньги</h3>
       <div class="pie-wrap">
-        <svg viewBox="0 0 42 42" class="pie" role="img" aria-label="Куда ушли деньги">${arcs}</svg>
+        <div class="pie-box"><svg viewBox="0 0 42 42" class="pie" role="img" aria-label="Куда ушли деньги">${arcs}</svg><span class="pie-mid"><small>выручка</small><b>${moneyShort(st.revenue)}</b></span></div>
         <div class="pie-legend">${list.map((x) => `<div><i style="background:${x.color}"></i><span>${x.name}</span><b>${Math.round(x.v / total * 100)}%</b></div>`).join("")}</div>
       </div>
       <p class="muted">Доли от всех денег месяца${st.net < 0 ? " (прибыли нет — расходы больше доходов)" : ""}.</p>
@@ -140,7 +154,7 @@ function moneyPie(st) {
 // Строка отчёта: сумма, доля выручки и изменение к прошлому месяцу. good: 1 — рост хорош, −1 — рост плох
 function stLine(name, v, st, prev, good, cls = "") {
   const d = prev == null ? 0 : v - prev;
-  const sub = [st.revenue > 0 ? `${shareOf(v, st).toFixed(1).replace(".", ",")}% выручки` : "", d ? `<span class="${d * good > 0 ? "pos" : "neg"}">${d > 0 ? "▲" : "▼"} ${fmt(Math.abs(d))}</span>` : ""].filter(Boolean).join(" · ");
+  const sub = [st.revenue > 0 ? `${shareOf(v, st).toFixed(1).replace(".", ",")}% выручки` : "", d ? `<span class="${d * good > 0 ? "pos" : "neg"}">${d > 0 ? "▲ +" : "▼ −"}${fmt(Math.abs(d))}</span>` : ""].filter(Boolean).join(" · ");
   return `<div class="st-line ${cls}"><div class="kv"><span>${name}</span><b class="${v < 0 ? "neg" : ""}">${v < 0 ? "−" : ""}${money(Math.abs(v))}</b></div>${sub ? `<small>${sub}</small>` : ""}</div>`;
 }
 function statementPanels(r) {
@@ -150,10 +164,12 @@ function statementPanels(r) {
   const rows = st.rows.filter((x) => x.v || p?.rows.find((y) => y.id === x.id).v);
   const cogsPct = shareOf(st.cogs, st);
   return `
-    <div class="panel accountant"><b>${ACCOUNTANT.icon} ${ACCOUNTANT.name}</b><p>«${accountantLine(st)}»</p></div>
-    <div class="panel statement">
-      <h3>📒 Отчёт по статьям</h3>
-      <p class="muted">${p ? "▲▼ — изменение к прошлому месяцу." : "Сравнение появится со следующего месяца."}</p>
+    <div class="panel accountant acc-port"><span class="acc-face">${aimg("ui_accountant", ACCOUNTANT.icon, "port")}</span><div><b>${ACCOUNTANT.name}</b><p>«${accountantLine(st)}»</p></div></div>
+    ${moneyPie(st)}
+    <details class="panel mr-details"><summary>Подробно: отчёт по статьям и касса</summary>
+    <div class="statement">
+      <h3>Отчёт по статьям</h3>
+      <p class="muted">${p ? "▲ — больше, чем в прошлом месяце, ▼ — меньше." : "Сравнение появится со следующего месяца."}</p>
       ${stLine("Выручка", st.revenue, st, p?.revenue, 1, "head")}
       ${stLine(`☕ Себестоимость <span class="${shareClass(cogsPct)}">●</span>`, st.cogs, st, p?.cogs, -1)}
       ${stLine("Валовая прибыль", st.gross, st, p?.gross, 1, "head")}
@@ -162,15 +178,14 @@ function statementPanels(r) {
       ${rows.map((x) => stLine(x.name, x.v, st, p?.rows.find((y) => y.id === x.id).v, -1)).join("")}
       ${stLine("Чистая прибыль", st.net, st, p?.net, 1, "head total")}
     </div>
-    ${moneyPie(st)}
-    <div class="panel">
+    <div class="mr-cash">
       <h3>💵 Касса за месяц</h3>
       ${st.delta == null ? `<p class="muted">Этот месяц начался до обновления — сверка с кассой появится в следующем отчёте.</p>` : `
         <div class="kv"><span>Было на счету</span><b>${money(Math.round(r.cashStart))}</b></div>
         <div class="kv"><span>Чистая прибыль</span><b>${signMoney(st.net)}</b></div>
-        ${st.bridge.map((x) => `<div class="kv"><span>${x.name}</span><b>${signMoney(x.v)}</b></div>`).join("")}
+        ${st.bridge.map((x) => `<div class="kv"><span>${x.name}${x.name === "Прочее движение денег" ? `<small class="muted block">Награды за уровни и задания, закупки впрок и подарки: деньги, которые пришли или ушли мимо прибыли.</small>` : ""}</span><b>${signMoney(x.v)}</b></div>`).join("")}
         <div class="kv total"><span>Стало на счету</span><b class="${r.cashEnd < 0 ? "neg" : "gold"}">${money(Math.round(r.cashEnd))}</b></div>`}
       <div class="kv"><span>В копилке на налог</span><b>${money(r.reserveEnd)}</b></div>
       ${r.note ? `<p class="note bad">${r.note}</p>` : ""}
-    </div>`;
+    </div></details>`;
 }

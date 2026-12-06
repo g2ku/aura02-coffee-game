@@ -7,6 +7,8 @@
 
 const Peak = { run: null };
 const peakIcon = (id) => MENU_ITEMS.find((x) => x.id === id);
+// Этап 19б: в стиле C гости часа пик стоят на сцене, заказ — пузырём над головой (scenec.js); карточки в панели только у старых стилей A/B/«как сейчас»
+const peakOnScene = () => typeof scene !== "undefined" && scene.isC();
 const lerp = (a, b, t) => a + (b - a) * t;
 
 // Четыре самых ходовых включённых напитка
@@ -73,7 +75,7 @@ function peakSection(d) {
         <div class="kv"><b>🔥 Час пик · ${time}</b><span class="muted" id="peakTime">${Math.ceil((PEAK.duration - r.elapsed) / 1000)} с</span></div>
         <div class="peak-timebar"><i id="peakBar" style="width:${clamp((1 - r.elapsed / PEAK.duration) * 100, 0, 100)}%"></i></div>
         <div class="peak-combo" id="peakCombo">${peakComboHtml(r)}</div>
-        <div class="peak-guests" id="peakGuests">${r.guests.map(peakCard).join("")}</div>
+        ${peakOnScene() ? `<p class="muted peak-hint">Заказ — пузырём над головой гостя. Нажми напиток внизу — самый нетерпеливый гость с таким заказом получит его.</p>` : `<div class="peak-guests" id="peakGuests">${r.guests.map(peakCard).join("")}</div>`}
       </div>`;
   }
   if (pk.stage === "result" && pk.res) {
@@ -113,8 +115,8 @@ function peakStart() {
   d.peak.stage = "play";
   haptic("medium"); Sound.bell();
   go({});
-  document.getElementById("peakBox")?.scrollIntoView({ block: "center" });
-  scene.spawn(6, 0, PEAK.duration * 0.8, d.hours[d.peak.hour].revenue);
+  if (peakOnScene()) scene.canvas.scrollIntoView({ block: "start", behavior: "smooth" });
+  else { document.getElementById("peakBox")?.scrollIntoView({ block: "center" }); scene.spawn(6, 0, PEAK.duration * 0.8, d.hours[d.peak.hour].revenue); }
   Peak.run.last = performance.now();
   Peak.run.timer = setInterval(peakTick, 100);
 }
@@ -145,7 +147,7 @@ function peakNewGuest(r) {
     r.regSpawned = true;
   }
   r.guests.push(g);
-  document.getElementById("peakGuests")?.insertAdjacentHTML("beforeend", peakCard(g));
+  if (!peakOnScene()) document.getElementById("peakGuests")?.insertAdjacentHTML("beforeend", peakCard(g));
   Sound.tone("peakIn", [880], { type: "sine", vol: 0.025, len: 0.06, throttle: 150 });
   r.nextAt = r.elapsed + lerp(PEAK.arrive[0], PEAK.arrive[1], t) * rand(0.8, 1.2);
 }
@@ -166,6 +168,7 @@ function peakCombo(r, bump) {
   el.classList.toggle("hot", peakMult(r.combo) >= 3);
 }
 function peakFloat(text, g, cls = "") {
+  if (peakOnScene()) { scene.peakFloat(g?.id, text, cls); return; } // цифры всплывают над гостем на сцене
   const box = document.getElementById("peakBox");
   const card = g && document.querySelector(`.pg[data-gid="${g.id}"]`);
   if (!box) return;
@@ -203,6 +206,7 @@ function peakAngry(g) {
   const saved = peakShield(r);
   const had = saved ? 0 : r.combo; if (!saved) r.combo = 0;
   peakRemoveCard(g, "angry");
+  if (peakOnScene()) scene.peakMark(g.id, "angry");
   peakFloat(g.kind.id === "critic" ? "😠 критик!" : "😠", g, "bad");
   if (saved) peakFloat("🛡️ комбо цело", g, "good");
   if (had) peakCombo(r, "lost");

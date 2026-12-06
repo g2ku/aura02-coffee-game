@@ -56,11 +56,17 @@ function styleJob(file) {
   const spec = { scene: { w: 960, h: 600, alpha: false, cover: false, budget: 300 * KB }, barista: { w: 240, h: 320, alpha: true, budget: 100 * KB }, drink: { w: 192, h: 192, alpha: true, budget: 100 * KB } }[kind];
   return { name: `${S}_${kind}`, out: path.join(ASSETS_DIR, "style-test", "game", `${S}_${kind}`), crop: kind === "scene" ? STYLE_CROP[S] : null, ...spec };
 }
+const SCENE_CROP = [0.046, 0.066, 0.05, 0.092]; // тёмная рамка вокруг картинки Gemini: л, в, п, н (доли)
 function slotJob(file, slots) {
   const key = path.basename(file).replace(/\.(png|webp|jpe?g)$/i, "");
   const s = slots[key];
   if (!s) return { unknown: key };
-  const big = s.group === "bg" || s.group === "map";
+  const big = s.group === "bg" || s.group === "map" || s.group === "scene";
+  // этап 19б: ступени сцены — обрезать тёмную рамку, зелёное стекло окна вырезать в прозрачность (alpha-канал), размер не вписывается в рамку слота
+  if (/^scene_c_\d$/.test(key)) return { name: key, out: path.join(ASSETS_DIR, s.path), w: s.w, h: s.h, alpha: false, cover: false, budget: 360 * KB, crop: SCENE_CROP, glass: true, fitW: s.w };
+  // гость и его «стоячий» кадр режем одним общим прямоугольником, чтобы ноги и корпус не прыгали при смене кадров
+  const pm = /^guest_(\d+)(_stand)?$/.exec(key);
+  if (pm) return { name: key, out: path.join(ASSETS_DIR, s.path), w: s.w, h: s.h, alpha: true, cover: false, budget: 100 * KB, pairWith: `guest_${pm[1]}${pm[2] ? "" : "_stand"}` };
   return { name: key, out: path.join(ASSETS_DIR, s.path), w: s.w, h: s.h, alpha: !!s.alpha, cover: !s.alpha, budget: (big ? 300 : 100) * KB };
 }
 function walk(dir, out = []) {
@@ -126,17 +132,35 @@ async function prepOne(sharp, file, job, dry) {
     data = await img.extract(box).raw().toBuffer(); w = box.width; h = box.height;
     img = sharp(data, { raw: { width: w, height: h, channels: 4 } });
   }
+  if (job.glass) { // стекло окна (#00ff00) → прозрачность. Углы у сцены тёмные, поэтому по цвету, а не по углам
+    for (let i = 0; i < w * h * 4; i += 4) {
+      const gd = data[i + 1] - Math.max(data[i], data[i + 2]);
+      if (gd > 150 && data[i + 1] > 200) data[i + 3] = 0;
+      else if (gd > 90 && data[i + 1] > 150) { data[i + 3] = Math.round(255 * (1 - (gd - 90) / 60)); data[i + 1] = Math.min(data[i + 1], Math.max(data[i], data[i + 2])); }
+    }
+    keyed = true;
+    img = sharp(data, { raw: { width: w, height: h, channels: 4 } });
+  }
   if (job.alpha) {
     keyed = chromaKey(data, w, h);
-    const box = alphaBox(data, w, h);
+    let box = alphaBox(data, w, h);
+    if (job.pairWith) { // общий прямоугольник для пары кадров
+      const pf = path.join(path.dirname(file), job.pairWith + path.extname(file));
+      if (fs.existsSync(pf)) {
+        const pr = await sharp(pf).rotate().ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+        chromaKey(pr.data, pr.info.width, pr.info.height);
+        const b2 = alphaBox(pr.data, pr.info.width, pr.info.height);
+        if (b2 && box) { const l = Math.min(box.left, b2.left), t = Math.min(box.top, b2.top), r = Math.max(box.left + box.width, b2.left + b2.width), b = Math.max(box.top + box.height, b2.top + b2.height); box = { left: l, top: t, width: r - l, height: b - t }; }
+      }
+    }
     if (!box) throw new Error("картинка получилась полностью прозрачной — проверь фон");
     img = sharp(data, { raw: { width: w, height: h, channels: 4 } }).extract(box);
     w = box.width; h = box.height;
   }
   // размер: внутрь рамки слота (без увеличения); у фонов — «cover» по заданному размеру
-  const fit = job.cover ? { width: job.w, height: job.h, fit: "cover" } : { width: job.w, height: job.h, fit: "inside", withoutEnlargement: true };
+  const fit = job.fitW ? { width: job.fitW } : job.cover ? { width: job.w, height: job.h, fit: "cover" } : { width: job.w, height: job.h, fit: "inside", withoutEnlargement: true };
   const sized = await img.resize(fit).png().toBuffer();
-  const enc = await encodeWebp(sharp, sized, job.budget, job.alpha);
+  const enc = await encodeWebp(sharp, sized, job.budget, job.alpha || job.glass);
   const fin = await sharp(enc.src).metadata();
   const png = await sharp(enc.src).png({ palette: true, quality: 82, effort: 8, compressionLevel: 9 }).toBuffer();
   if (!dry) {

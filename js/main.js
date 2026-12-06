@@ -47,7 +47,9 @@ function render() {
   logScreen();
   if (state.screen === "day") preparePeak();
   if (state.screen === "hub") { questTick(); socClaim(); }
+  const sheetTop = document.querySelector(".dcard.sheet")?.scrollTop || 0; // шторка района не прыгает вверх при выборе внутри неё
   app.innerHTML = (screens[state.screen] || screens.intro)() + tabBar();
+  if (sheetTop) { const sh = document.querySelector(".dcard.sheet"); if (sh) sh.scrollTop = sheetTop; }
   tabsLayout();
   if (state.screen === "name") {
     document.getElementById("nameInput").addEventListener("keydown", (e) => e.key === "Enter" && actions["confirm-name"]());
@@ -106,7 +108,8 @@ function setupScene() {
   if (!slot) return;
   const s = shopStats();
   const furn = state.choices.furniture;
-  const weatherId = sceneWeather(state.screen === "day" ? state.day.weather.id : (state.nextWeather || {}).id);
+  const wq = TEST_MODE && /[?&]weather=(sun|cloud|rain|snow)/.exec(location.search); // ?test&weather=rain — проверка погоды за окном
+  const weatherId = wq ? wq[1] : sceneWeather(state.screen === "day" ? state.day.weather.id : (state.nextWeather || {}).id);
   scene.configure({
     baristas: Math.min(4, s.baristas), machines: 1 + upLevel("machine_up"), pastry: s.pastry.rate > 0,
     plants: furn === "design" ? 2 : furn === "cozy" ? 1 : 0 + (upLevel("terrace") ? 1 : 0),

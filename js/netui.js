@@ -54,31 +54,37 @@ function netDayPanel(d) {
 
 // ---------- Карта города (SVG) ----------
 const MAP_ROADS = [["center", "tech"], ["center", "uni"], ["center", "bc"], ["center", "station"], ["center", "sleep"], ["center", "mall"], ["center", "embank"], ["uni", "sleep"], ["bc", "station"], ["station", "mall"], ["tech", "bc"], ["tech", "uni"], ["sleep", "embank"], ["mall", "embank"]];
-const MAP_LABEL_UP = new Set(["station", "bc"]); // подпись над кружком, если снизу тесно (Вокзал — ТРЦ, Офисы — Вокзал)
+const MAP_LABEL_UP = new Set(["bc"]); // подпись над кружком, если снизу тесно (Вокзал — ТРЦ, Офисы — Вокзал)
+// Этап 19б: карта — иллюстрация (слот map_city, квадрат 340×340); районы — нажимаемые «пятна» на домиках: подпись-плашка, значок состояния кодом, у своей кофейни — флажок.
+// Координаты mx, my лежат в DISTRICTS (data.js). Нет картинки — те же пятна на нарисованной схеме.
+const MAP_CHECK = "M-5 0 L-1.5 3.6 L5.5 -4";
 function cityMap() {
   const open = new Set(branchList().map((b) => b.locId)), mainD = mainDistId();
   const P = (id) => distById(id);
-  const roads = MAP_ROADS.map(([a, b]) => `<line class="map-road" x1="${P(a).x}" y1="${P(a).y}" x2="${P(b).x}" y2="${P(b).y}"/>`).join("");
+  const roads = MAP_ROADS.map(([a, b]) => `<line class="map-road" x1="${P(a).mx}" y1="${P(a).my}" x2="${P(b).mx}" y2="${P(b).my}"/>`).join("");
   const nodes = DISTRICTS.map((d) => {
     const isMain = d.id === mainD, isOpen = open.has(d.id);
     const lock = !isMain && !isOpen && openBlock(d.id) && !openBlock(d.id).startsWith("Все");
     const cls = ["mp", isMain ? "main" : "", isOpen ? "open" : "", state.netSel === d.id ? "sel" : "", lock ? "lock" : ""].join(" ");
-    const badge = isMain ? "☕" : isOpen ? "✓" : lock ? "🔒" : "＋";
-    return `<g class="${cls}" data-action="map-pick" data-id="${d.id}" transform="translate(${d.x} ${d.y})" role="button" aria-label="${esc(d.name)}">
-      ${isMain || isOpen ? `<circle class="mp-glow" r="33"/>` : ""}
-      <circle class="mp-sel" r="31"/>
+    const up = MAP_LABEL_UP.has(d.id), lw = Math.round(d.short.length * 6.9 + 16);
+    const badge = isOpen ? `<circle class="mp-bd ok" cx="17" cy="-17" r="9"/><path class="mp-bm" d="${MAP_CHECK}" transform="translate(17 -17)"/>`
+      : lock ? `<circle class="mp-bd" cx="17" cy="-17" r="9"/><rect class="mp-bf" x="12.5" y="-18" width="9" height="7" rx="1.6"/><path class="mp-bm" d="M14.5 -18 v-2.4 a2.5 2.5 0 0 1 5 0 v2.4"/>`
+      : !isMain ? `<circle class="mp-bd" cx="17" cy="-17" r="9"/><path class="mp-bm" d="M-4 0 H4 M0 -4 V4" transform="translate(17 -17)"/>` : "";
+    const flag = isMain ? `<g class="mp-flag"><line class="mp-pole" x1="0" y1="-8" x2="0" y2="-40"/><path class="mp-pen" d="M0 -40 L24 -33 L0 -25 Z"/></g>` : "";
+    const star = isMain && flagStage() ? `<text class="mp-b" x="-18" y="-14" text-anchor="middle">★</text>` : "";
+    const hood = (isMain ? state.late?.hood?.main : branchList().find((b) => b.locId === d.id)?.hood) ? `<text class="mp-b tree" x="-18" y="${isMain && flagStage() ? 6 : -14}" text-anchor="middle">♣</text>` : "";
+    return `<g class="${cls}" data-action="map-pick" data-id="${d.id}" transform="translate(${d.mx} ${d.my})" role="button" aria-label="${esc(d.name)}">
+      ${isMain || isOpen ? `<circle class="mp-glow" r="31"/>` : ""}
+      <circle class="mp-sel" r="30"/>
       <circle class="mp-c" r="25"/>
-      <text class="mp-i" y="8" text-anchor="middle" data-a="district_${d.id}" data-asz="44">${d.icon}</text>
-      <circle class="mp-bg" cx="19" cy="-19" r="9"/><text class="mp-b" x="19" y="-15.5" text-anchor="middle">${badge}</text>
-      ${(isMain && flagStage()) ? `<text class="mp-b" x="-19" y="-14" text-anchor="middle">👑</text>` : ""}
-      ${(isMain ? state.late?.hood?.main : branchList().find((b) => b.locId === d.id)?.hood) ? `<text class="mp-b" x="-19" y="${isMain && flagStage() ? 8 : -14}" text-anchor="middle">🌳</text>` : ""}
-      <text class="mp-l" y="${MAP_LABEL_UP.has(d.id) ? -33 : 43}" text-anchor="middle">${esc(d.short)}</text>
+      ${flag}${badge}${star}${hood}
+      <g transform="translate(0 ${up ? -45 : 31})"><rect class="mp-lb" x="${-lw / 2}" y="0" width="${lw}" height="19" rx="9.5"/><text class="mp-l" y="13.5" text-anchor="middle">${esc(d.short)}</text></g>
     </g>`;
   }).join("");
   return `
-    <svg viewBox="0 0 340 312" class="city-map" role="img" aria-label="Карта города">
-      <image class="map-bgimg" data-a="map_city" x="0" y="0" width="340" height="312" preserveAspectRatio="xMidYMid slice"/>
-      <path class="map-river" d="M0 274 C70 254 112 296 182 282 S290 262 340 280 L340 312 L0 312 Z"/>
+    <svg viewBox="0 0 340 340" class="city-map" role="img" aria-label="Карта города">
+      <image class="map-bgimg" data-a="map_city" x="0" y="0" width="340" height="340" preserveAspectRatio="xMidYMid slice"/>
+      <path class="map-river" d="M0 300 C70 280 112 322 182 308 S290 288 340 306 L340 340 L0 340 Z"/>
       <ellipse class="map-park" cx="110" cy="160" rx="30" ry="18"/><ellipse class="map-park" cx="232" cy="115" rx="22" ry="14"/><ellipse class="map-park" cx="38" cy="140" rx="20" ry="12"/>
       ${roads}${nodes}
     </svg>`;
@@ -118,20 +124,20 @@ function districtCard(id) {
     </div>
     <div class="kv"><span>⚔️ Конкурент: «${esc(rv.name)}»</span><b class="neg">−${b ? rivalDistPct(b, withAt(b.id, () => shopStats().quality)) : Math.round(rv.pct * clamp(1.3 - (q - 50) / 60, 0.3, 1.3))}%</b></div>
     <p class="muted">Чем лучше кофе, тем меньше гостей он забирает.${d.season ? ` ${d.season.summer ? "Летом поток растёт, зимой падает." : ""}` : ""}</p>`;
-  if (isMain) return `<div class="panel dcard">${head}<p class="note">☕ Здесь твоя главная точка.</p></div>`;
+  if (isMain) return `<div class="panel dcard sheet" role="dialog" aria-label="Район"><button class="sheet-x" data-action="map-pick" data-id="${id}" aria-label="Закрыть">×</button><i class="sheet-grip"></i>${head}<p class="note">☕ Здесь твоя главная точка.</p></div>`;
   if (b) {
-    return `<div class="panel dcard">${head}
+    return `<div class="panel dcard sheet" role="dialog" aria-label="Район"><button class="sheet-x" data-action="map-pick" data-id="${id}" aria-label="Закрыть">×</button><i class="sheet-grip"></i>${head}
       <div class="kv"><span>${specOf(b)?.icon || ""} ${esc(specOf(b)?.name || "")} · управляющий ${esc(b.mgr?.n || "—")}</span><b class="${(branchNetDay(b) || 0) >= 0 ? "pos" : "neg"}">${b.lastProfit != null ? signMoney(branchNetDay(b)) + "/д" : "—"}</b></div>
       <div class="row wrap"><button class="btn small primary" data-action="br-open" data-id="${b.id}">⚙️ Управлять</button><button class="btn small ghost" data-action="set-at" data-id="${b.id}" data-go="hub">▶ Играть здесь</button></div></div>`;
   }
-  if (blk) return `<div class="panel dcard">${head}<p class="note bad">🔒 ${esc(blk)}</p></div>`;
+  if (blk) return `<div class="panel dcard sheet" role="dialog" aria-label="Район"><button class="sheet-x" data-action="map-pick" data-id="${id}" aria-label="Закрыть">×</button><i class="sheet-grip"></i>${head}<p class="note bad">🔒 ${esc(blk)}</p></div>`;
   // открытие: специализация + управляющий
   const sel = state.openSel?.d === id ? state.openSel : { d: id, spec: defaultSpecFor(id), mi: 1 };
   const cands = mgrCandidates(`${id}|${Math.floor(state.dayNum / 10)}`);
   const cost = openCost(id);
   const ok = cost <= state.cash;
   const risk = openRisk(id, cost);
-  return `<div class="panel dcard">${head}
+  return `<div class="panel dcard sheet" role="dialog" aria-label="Район"><button class="sheet-x" data-action="map-pick" data-id="${id}" aria-label="Закрыть">×</button><i class="sheet-grip"></i>${head}
     <h3>Специализация</h3>
     <div class="specs">${SPECS.map((sp) => specChip(sp, d, sel.spec === sp.id, "open-spec", id)).join("")}</div>
     <h3>Управляющий <span class="muted">— один из трёх кандидатов</span></h3>
@@ -198,7 +204,7 @@ const netScreens = {
         ${state.toast ? `<p class="note">${state.toast}</p>` : ""}
         <div class="panel map-wrap">${cityMap()}<p class="muted map-hint">${gate}</p>${lateStrip()}</div>
         <button class="btn ${lateOpen() ? "gold" : "ghost"}" data-action="open-invest">💼 Вложения сети${lateOpen() ? "" : " 🔒"}</button>
-        ${state.netSel ? districtCard(state.netSel) : ""}
+        ${state.netSel ? `<div class="sheet-bd" data-action="map-pick" data-id="${state.netSel}"></div>${districtCard(state.netSel)}` : ""}
         ${netBonusesPanel()}
         ${netGoalsPanel()}
         ${branchList().length ? `<div class="panel"><h3>Мои точки</h3>${points().map((p) => `<div class="kv net-row" data-action="${p.main ? "set-at" : "br-open"}" data-id="${p.id}" data-go="${p.main ? "hub" : ""}"><span>${p.icon} ${esc(p.name)}${p.main ? " · главная" : ""}</span><b class="muted">${p.main ? "играть" : "управлять ›"}</b></div>`).join("")}</div>` : ""}
@@ -282,7 +288,6 @@ const netActions = {
     const patch = { netSel: off ? "" : id, openOk: "" };
     if (!off && !branchList().some((b) => b.locId === id) && id !== mainDistId() && !openBlock(id)) patch.openSel = { d: id, spec: defaultSpecFor(id), mi: 1 };
     keepScroll(patch);
-    if (!off) setTimeout(() => document.querySelector(".dcard")?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
   },
   "open-spec": (el) => { Sound.click(); keepScroll({ openSel: { mi: 1, ...(state.openSel || {}), d: state.netSel, spec: el.dataset.id } }); },
   "open-mgr": (el) => { Sound.click(); keepScroll({ openSel: { spec: defaultSpecFor(state.netSel), ...(state.openSel || {}), d: state.netSel, mi: +el.dataset.i } }); },

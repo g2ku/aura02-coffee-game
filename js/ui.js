@@ -251,10 +251,10 @@ function reportScreen(r, barHtml) {
     return `
       <section class="screen">
         <p class="step">Отчёт · месяц ${r.month} · дни ${r.from}–${r.to}</p>
-        <h2>${st.net >= 0 ? "📈 Месяц в плюсе" : "📉 Месяц в минусе"}</h2>
-        <div class="hud two">
-          <div><small>${r.branchRevenue ? "Выручка всей сети" : "Выручка"}</small><b class="gold">${money(st.revenue)}</b>${r.branchRevenue ? `<span class="muted">из них главная ${money(r.revenue)}</span>` : ""}</div>
-          <div><small>Чистая прибыль</small><b class="${st.net >= 0 ? "pos" : "neg"}">${signMoney(st.net)}</b></div>
+        <div class="panel profit-big ${st.net >= 0 ? "up" : "down"}">
+          <small>${st.net >= 0 ? "Месяц в плюсе" : "Месяц в минусе"} · чистая прибыль</small>
+          <b class="${st.net >= 0 ? "pos" : "neg"}">${signMoney(st.net)}</b>
+          <span class="muted">${r.branchRevenue ? "Выручка всей сети" : "Выручка"} ${money(st.revenue)}${r.branchRevenue ? ` · из них главная ${money(r.revenue)}` : ""}</span>
         </div>
         ${statementPanels(r)}
         <div class="panel">${chartDays(state.history.filter((h) => h.day >= r.from && h.day <= r.to))}</div>
@@ -767,7 +767,7 @@ const screens = {
           <div class="kv"><span>Пришло гостей</span><b>${t.guests}</b></div>
           <div class="kv"><span>Ушли из-за очереди</span><b class="${t.lost ? "neg" : ""}">${t.lost}</b></div>
           <div class="kv"><span>Продано выпечки</span><b>${t.pastry}</b></div>
-          ${d.top?.length ? `<div class="kv stack"><span>Хиты дня</span><b class="wrap">${d.top.filter((x) => x.n && MENU_ITEMS.some((i) => i.id === x.id)).slice(0, 3).map((x) => { const it = MENU_ITEMS.find((i) => i.id === x.id); return `${it.icon} ${it.name} ${x.n}`; }).join(" · ")}</b></div>` : ""}
+          ${d.top?.length ? `<div class="kv stack"><span>Хиты дня</span><b class="wrap">${d.top.filter((x) => x.n && MENU_ITEMS.some((i) => i.id === x.id)).slice(0, 3).map((x) => { const it = MENU_ITEMS.find((i) => i.id === x.id); return `${drinkIco(it)} ${it.name} ${x.n}`; }).join(" · ")}</b></div>` : ""}
           <div class="kv"><span>Оценка гостей за день</span><b class="gold">${stars(d.rating)} ${String(d.rating).replace(".", ",")}</b></div>
           ${(d.peaks || []).map((x) => `<div class="kv"><span>🔥 Час пик ${x.hour}:00 · верно ${x.correct}/${x.total} · серия ${x.best}</span><b class="${x.revBonus + x.tips >= 0 ? "pos" : "neg"}">${signMoney(x.revBonus + x.tips)}</b></div>`).join("")}
           ${regDayLine(d)}

@@ -69,7 +69,8 @@ const Assets = (() => {
 // ---------- DOM ----------
 const aimg = (key, fallback = "", cls = "") => `<span class="ai ${cls}" data-a="${key}">${fallback}</span>`;
 // Этап 18: в выбранном стиле капучино показывается картинкой стиля (остальные напитки — как раньше)
-const drinkIco = (it, cls = "inl") => { const v = it.id === "cappuccino" && curStyle(); return aimg(v ? `st_${v.id}_drink` : "drink_" + it.id, it.icon, cls); };
+// Этап 19б: напитки везде одной картинкой стиля C (капучино — st_c_drink, остальные — drink_<id>); пока картинки нет — эмодзи на кремовой плашке («disc»)
+const drinkIco = (it, cls = "inl") => aimg(it.id === "cappuccino" ? "st_c_drink" : "drink_" + it.id, it.icon, cls + " disc");
 const regIco = (r, cls = "") => aimg("regular_" + r.id, r.icon, cls);
 const distIco = (d, cls = "") => (d ? aimg("district_" + d.id, d.icon, cls) : "");
 const beanIco = () => aimg("ui_beans", BEANS.icon, "inl");
@@ -115,7 +116,7 @@ new MutationObserver(queueHydrate).observe(document.body, { childList: true, sub
 function applyStyle() {
   const v = curStyle();
   document.body.dataset.style = v ? v.id : "";
-  if (v) ["scene", "barista", "drink"].forEach((k) => Assets.load(`st_${v.id}_${k}`));
+  if (v) ["scene", "barista", "drink"].forEach((k) => { if (!(v.id === "c" && k === "scene")) Assets.load(`st_${v.id}_${k}`); }); // у стиля C сцена — scene_c_N (scenec.js)
   if (typeof scene !== "undefined") { scene.configure({ style: v ? v.id : "" }); scene.bgKey = ""; }
 }
 // Быстрая ссылка ?style=a|b|c (или ?style=off): выбор сохраняется в сохранении

@@ -458,18 +458,26 @@ details[open].panel summary::after { content: " ▴"; }
 .map-park { fill: #c9d9b8; opacity: .9; }
 .map-road { stroke: #e3cfb6; stroke-width: 6; stroke-linecap: round; opacity: 1; }
 .mp { cursor: pointer; }
-.mp-c { fill: #fffaf3; stroke: #3a2619; stroke-opacity: .5; stroke-width: 2; transition: fill .15s; }
-.mp:active .mp-c { fill: #fff0d2; }
-.mp-i { font-size: 20px; pointer-events: none; }
-.mp-l { font: 700 12px "Manrope", sans-serif; fill: #3a2619; paint-order: stroke; stroke: #fffaf3; stroke-width: 3px; pointer-events: none; }
-.mp-bg { fill: #fffaf3; stroke: #3a2619; stroke-opacity: .3; stroke-width: 1; pointer-events: none; }
-.mp-b { font-size: 12px; fill: #7a5a45; pointer-events: none; }
-.mp-sel { fill: none; stroke: #8a5a00; stroke-width: 2.5; stroke-dasharray: 5 4; opacity: 0; }
+.mp-c { fill: rgba(255,250,243,.14); stroke: #fffaf3; stroke-width: 2.5; transition: fill .15s; }
+.mp:active .mp-c, .mp:hover .mp-c { fill: rgba(255,250,243,.4); }
+.mp-lb { fill: #fffaf3; stroke: #3a2619; stroke-width: 1.5; pointer-events: none; }
+.mp-l { font: 700 12px "Manrope", sans-serif; fill: #3a2619; pointer-events: none; }
+.mp-b { font-size: 14px; fill: #8a5a00; pointer-events: none; paint-order: stroke; stroke: #fffaf3; stroke-width: 3px; }
+.mp-b.tree { fill: #35722f; }
+.mp-bd { fill: #fffaf3; stroke: #3a2619; stroke-width: 1.5; pointer-events: none; }
+.mp-bd.ok { fill: #6f9a73; }
+.mp-bm { fill: none; stroke: #3a2619; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.mp-bf { fill: #3a2619; pointer-events: none; }
+.mp.open .mp-bm { stroke: #fff; }
+.mp-sel { fill: none; stroke: #3a2619; stroke-width: 2.5; stroke-dasharray: 5 4; opacity: 0; pointer-events: none; }
 .mp.sel .mp-sel { opacity: 1; }
-.mp.lock { opacity: .55; }
-.mp.lock .mp-i { filter: grayscale(1); }
-.mp.main .mp-c, .mp.open .mp-c { fill: #fff0d2; stroke: #8a5a00; stroke-opacity: 1; }
-.mp.open .mp-b { fill: #35722f; }
+.mp.sel .mp-c { stroke: #f0c766; }
+.mp.lock { opacity: .78; }
+.mp.lock .mp-c { stroke-dasharray: 4 4; }
+.mp.main .mp-c, .mp.open .mp-c { fill: rgba(240,199,102,.3); stroke: #f0c766; }
+.mp-pole { stroke: #3a2619; stroke-width: 2.6; stroke-linecap: round; pointer-events: none; }
+.mp-pen { fill: #c96f4a; stroke: #3a2619; stroke-width: 1.8; stroke-linejoin: round; pointer-events: none; transform-box: fill-box; transform-origin: left center; animation: mpWave 2.4s ease-in-out infinite; }
+@keyframes mpWave { 0%, 100% { transform: skewY(0deg) scaleX(1); } 50% { transform: skewY(-7deg) scaleX(.9); } }
 .mp-glow { fill: rgba(240,199,102,.22); animation: mpGlow 2.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; pointer-events: none; }
 @keyframes mpGlow { 0%, 100% { opacity: .5; transform: scale(.94); } 50% { opacity: 1; transform: scale(1.1); } }
 
@@ -496,7 +504,7 @@ details[open].panel summary::after { content: " ▴"; }
 @keyframes chestShake { 0%, 100% { transform: rotate(0) scale(1); } 15% { transform: rotate(-6deg) scale(1.06); } 30% { transform: rotate(6deg) scale(1.06); } 45% { transform: rotate(-3deg); } 60% { transform: rotate(0) scale(1); } }
 .chest-amt { font: 700 28px "Unbounded", sans-serif; color: var(--gold-t); }
 .chest-rows { width: 100%; display: flex; flex-direction: column; gap: 6px; text-align: left; }
-@media (prefers-reduced-motion: reduce) { .mp-glow, .chest-ico { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .mp-glow, .chest-ico, .mp-pen { animation: none; } }
 
 /* ===== Этап 5: задания, недельный трек, зёрна ✨, события ===== */
 .beans-chip { font-weight: 700; font-size: 14px; color: var(--gold-t); background: rgba(240,199,102,.12); border: 1px solid rgba(240,199,102,.3); border-radius: 999px; padding: 3px 10px; white-space: nowrap; }
@@ -878,3 +886,57 @@ input.input, .mix-name { background: var(--card); }
 .wk-step.final small { color: var(--text); }
 details.panel > summary { min-height: 44px; display: flex; align-items: center; }
 .hud small { text-transform: none; letter-spacing: 0; overflow-wrap: anywhere; }
+
+/* ---------- Этап 19б: иконки напитков — картинка стиля C, пока нет файла — эмодзи на кремовой плашке с обводкой ---------- */
+.ai.disc:not(.has-img) { display: inline-flex; align-items: center; justify-content: center; width: 1.6em; height: 1.6em; border-radius: 50%; background: #fffaf3; border: 1.5px solid rgba(58,38,25,.7); font-size: .78em; line-height: 1; vertical-align: -0.3em; box-shadow: 0 1.5px 0 rgba(58,38,25,.25); }
+.pg-order .ai.disc:not(.has-img), .peak-btn .ai.disc:not(.has-img) { width: 40px; height: 40px; font-size: 22px; vertical-align: top; }
+.reg-opt .ai.disc:not(.has-img) { width: 2em; height: 2em; font-size: .9em; }
+.drink-name .ai.disc:not(.has-img) { font-size: .9em; }
+.peak-hint { margin: 0; font-size: 14px; text-align: center; }
+
+/* ---------- Карточка района — шторка снизу ---------- */
+.sheet-bd { position: fixed; inset: 0; z-index: 70; background: rgba(20,12,8,.45); animation: fadeIn .2s ease both; }
+.dcard.sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 71; max-width: 480px; margin: 0 auto; max-height: 76vh; overflow-y: auto; overscroll-behavior: contain; border-radius: 22px 22px 0 0; padding: 22px 16px calc(20px + env(safe-area-inset-bottom)); animation: sheetUp .26s cubic-bezier(.2,.9,.3,1) both; }
+.sheet-grip { position: absolute; top: 8px; left: 50%; width: 44px; height: 5px; margin-left: -22px; border-radius: 3px; background: rgba(58,38,25,.28); }
+.sheet-x { flex: none; align-self: flex-end; position: sticky; display: block; top: 0; margin: -16px -10px -28px auto; width: 44px; height: 44px; border: 0; background: none; color: var(--text); font-size: 28px; line-height: 1; cursor: pointer; z-index: 2; }
+@keyframes sheetUp { from { transform: translateY(100%); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .dcard.sheet, .sheet-bd { animation: none; } }
+.lvl-unlock .ico .ai.disc:not(.has-img) { background: none; border: 0; box-shadow: none; width: auto; height: auto; font-size: inherit; vertical-align: baseline; }
+.lvl-unlock .ico .ai-img { width: 30px; height: 30px; }
+
+/* ---------- Этап 19б: разбор чашки и отчёт месяца ---------- */
+.cup-top { display: flex; align-items: center; gap: 14px; }
+.cup-top > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cup-big { flex: none; width: 96px; height: 96px; display: grid; place-items: center; }
+.cup-big .ai { display: grid; place-items: center; width: 96px; height: 96px; }
+.cup-big .ai-img { width: 96px; height: 96px; vertical-align: top; }
+.cup-big .ai.disc:not(.has-img) { width: 88px; height: 88px; font-size: 48px; }
+.cup-price { font: 700 28px "Unbounded", sans-serif; line-height: 1.1; }
+.cup-verdict { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; }
+.cup-verdict i { font-style: normal; width: 20px; height: 20px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 12px; background: var(--plate, #fffaf3); border: 1.5px solid currentColor; flex: none; }
+.cup-verdict.pos { color: var(--pos); } .cup-verdict.warn { color: var(--gold-t, #8a5a00); } .cup-verdict.neg { color: var(--neg); }
+.cup-bar { display: flex; height: 22px; border-radius: 11px; overflow: hidden; border: 1.5px solid #3a2619; background: #fffaf3; }
+.cup-bar i { display: block; min-width: 4px; border-right: 1.5px solid #3a2619; }
+.cup-bar i:last-child { border-right: 0; }
+.cup-legend { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; font-size: 14px; }
+.cup-legend div { display: grid; grid-template-columns: 12px 1fr auto; align-items: center; gap: 6px; }
+.cup-legend i { width: 12px; height: 12px; border-radius: 4px; border: 1.5px solid #3a2619; }
+.profit-big { text-align: center; display: flex; flex-direction: column; gap: 4px; align-items: center; }
+.profit-big b { font: 700 28px "Unbounded", sans-serif; line-height: 1.15; }
+.panel.acc-port { display: flex; flex-direction: row; gap: 12px; align-items: flex-start; }
+.acc-face { flex: none; width: 56px; height: 56px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: #fffaf3; border: 1.5px solid #3a2619; font-size: 28px; }
+.acc-face .ai { display: block; width: 100%; height: 100%; display: grid; place-items: center; }
+.acc-face .ai-img { width: 100%; height: 100%; object-fit: cover; vertical-align: top; }
+.acc-port p { margin: 2px 0 0; }
+.pie-box { position: relative; flex: none; width: 130px; height: 130px; }
+.pie-box .pie { width: 130px; display: block; }
+.pie-mid { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; pointer-events: none; }
+.pie-mid small { font-size: 12px; color: var(--muted); } .pie-mid b { font: 700 14px "Unbounded", sans-serif; }
+.mr-details > summary { min-height: 44px; display: flex; align-items: center; justify-content: space-between; cursor: pointer; font-weight: 700; list-style: none; }
+.mr-details > summary::-webkit-details-marker { display: none; }
+.mr-details > summary::after { content: "▾"; font-size: 16px; transition: transform .2s; }
+.mr-details[open] > summary::after { transform: rotate(180deg); }
+.mr-details .statement { margin-top: 8px; display: flex; flex-direction: column; gap: 4px; }
+.mr-cash { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 8px; }
+.block { display: block; }
+.profit-big small, .cup-top small { font-size: 12px; }

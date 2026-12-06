@@ -40,7 +40,7 @@ const lockText = (type, id) => {
 function unlockCard(u) {
   const find = (list) => list.find((x) => x.id === u.id) || {};
   switch (u.type) {
-    case "drink": { const x = find(MENU_ITEMS); return { icon: x.icon, name: x.name, kind: "Напиток — уже в меню", where: "open-menu-price" }; }
+    case "drink": { const x = find(MENU_ITEMS); return { icon: drinkIco(x, "inl"), name: x.name, kind: "Напиток — уже в меню", where: "open-menu-price" }; }
     case "plan": { const x = find(DAY_PLANS); return { icon: x.icon, name: x.name, kind: "План дня", where: null }; }
     case "upgrade": { const x = find(UPGRADES); return { icon: x.icon, name: x.name, kind: "Улучшение", where: "open-upgrades" }; }
     case "decor": { const x = find(DECOR); return { icon: x.icon, name: x.name, kind: "Декор", where: "open-style" }; }

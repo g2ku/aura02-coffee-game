@@ -957,31 +957,31 @@ const BRANCH = {
 // fit — какая специализация здесь «заходит» (+% к гостям).
 // premium — множители к вложению (upfront), аренде (monthly) и потоку/потолку гостей (traffic) ТОЛЬКО для филиала в этом районе: у «дорогих» районов (центр, ТРЦ) выручка лучшая, но окупаются они дольше (этап 8).
 const DISTRICTS = [
-  { id: "tech", icon: "💻", name: "IT-парк", short: "IT-парк", aud: "программисты и стартапы", x: 168, y: 44,
+  { id: "tech", icon: "💻", name: "IT-парк", short: "IT-парк", aud: "программисты и стартапы", x: 168, y: 44, mx: 170, my: 73,
     upfront: 3_200_000, monthly: 1_200_000, fx: { traffic: 95, maxDaily: 150, tolerance: 1.25, weekend: -45 },
     desc: "Айтишники работают с ноутбуком по 8 часов и пьют много кофе. В выходные пусто.",
     rival: { name: "Bean Byte", pct: 10 }, fit: { cowork: 14, night: 8 } },
-  { id: "uni", icon: "🎓", name: "Студгородок", short: "Студгородок", aud: "студенты и преподаватели", x: 64, y: 90, base: "uni", premium: { monthly: 0.5 },
+  { id: "uni", icon: "🎓", name: "Студгородок", short: "Студгородок", aud: "студенты и преподаватели", x: 64, y: 90, mx: 56, my: 104, base: "uni", premium: { monthly: 0.5 },
     desc: "Много студентов, любят скидки. Между парами — очередь. В выходные пусто.",
     rival: { name: "Кофе за 500", pct: 14 }, fit: { takeaway: 12, cowork: 10 } },
-  { id: "bc", icon: "🏢", name: "Деловой квартал", short: "Деловой", aud: "офисные сотрудники", x: 270, y: 78, base: "bc", premium: { monthly: 0.62 },
+  { id: "bc", icon: "🏢", name: "Деловой квартал", short: "Деловой", aud: "офисные сотрудники", x: 270, y: 78, mx: 287, my: 92, base: "bc", premium: { monthly: 0.62 },
     desc: "Офисные утром и в обед, платят хорошо. В выходные почти никого.",
     rival: { name: "Business Roast", pct: 12 }, fit: { takeaway: 12, cowork: 6 } },
-  { id: "center", icon: "🏛️", name: "Туристический центр", short: "Центр", aud: "туристы и горожане", x: 168, y: 140, base: "center",
+  { id: "center", icon: "🏛️", name: "Туристический центр", short: "Центр", aud: "туристы и горожане", x: 168, y: 140, mx: 165, my: 175, base: "center",
     desc: "Огромный поток, дорогая аренда. Выходные — лучшие дни.",
     rival: { name: "Старый город Кофе", pct: 15 }, fit: { dessert: 10, night: 8 }, premium: { upfront: 1.7, monthly: 1.15, traffic: 0.9 } },
-  { id: "station", icon: "🚉", name: "Вокзал", short: "Вокзал", aud: "пассажиры и таксисты", x: 292, y: 150,
+  { id: "station", icon: "🚉", name: "Вокзал", short: "Вокзал", aud: "пассажиры и таксисты", x: 292, y: 150, mx: 277, my: 159,
     upfront: 2_800_000, monthly: 1_450_000, fx: { traffic: 110, maxDaily: 170, tolerance: 0.9, weekend: 0 },
     desc: "Все спешат. Кофе берут на бегу, не торгуясь, но и не переплачивая. Работает без выходных.",
     rival: { name: "Киоск «Горячий»", pct: 9 }, fit: { takeaway: 15 } },
-  { id: "sleep", icon: "🏘️", name: "Спальный район", short: "Спальный", aud: "семьи и пенсионеры", x: 56, y: 205, base: "sleep", premium: { monthly: 0.6 },
+  { id: "sleep", icon: "🏘️", name: "Спальный район", short: "Спальный", aud: "семьи и пенсионеры", x: 56, y: 205, mx: 53, my: 228, base: "sleep", premium: { monthly: 0.6 },
     desc: "Дёшево, гости небогатые, но свои. В выходные чуть больше людей.",
     rival: { name: "Кофе у дома", pct: 8 }, fit: { dessert: 8, takeaway: 5 } },
-  { id: "mall", icon: "🛍️", name: "ТРЦ «Aura Plaza»", short: "ТРЦ", aud: "шопинг и семьи", x: 262, y: 218,
+  { id: "mall", icon: "🛍️", name: "ТРЦ «Aura Plaza»", short: "ТРЦ", aud: "шопинг и семьи", x: 262, y: 218, mx: 282, my: 238,
     upfront: 4_000_000, monthly: 2_250_000, fx: { traffic: 100, maxDaily: 200, tolerance: 1.15, weekend: 30 },
     desc: "Выходные — аншлаг. Люди идут за покупками и берут десерт «для настроения».",
     rival: { name: "Mall Coffee", pct: 13 }, fit: { dessert: 12, night: 6 }, premium: { upfront: 1.7, monthly: 1.9, traffic: 0.9 } },
-  { id: "embank", icon: "🌊", name: "Набережная", short: "Набережная", aud: "прогулки и свидания", x: 150, y: 246,
+  { id: "embank", icon: "🌊", name: "Набережная", short: "Набережная", aud: "прогулки и свидания", x: 150, y: 246, mx: 166, my: 287,
     upfront: 3_000_000, monthly: 2_600_000, fx: { traffic: 90, maxDaily: 150, tolerance: 1.1, weekend: 45 },
     desc: "Летом — толпы, зимой — тихо. В выходные поток вдвое больше.",
     rival: { name: "Волна", pct: 11 }, fit: { takeaway: 8, dessert: 10 }, season: { summer: 25, winter: -30 } },
@@ -2478,7 +2478,7 @@ const ACHIEVEMENTS = [
 //  Поля слота: path — путь без расширения внутри assets/ (только .png); w, h — рекомендуемый размер в px;
 //  alpha — нужен прозрачный фон; group — раздел; name — подпись на странице проверки; draw — где рисуется (для справки).
 // ============================================================
-const ASSET_VER = 3; // +1 каждый раз, когда добавил/заменил картинки: сбрасывает память «файла нет» и кэш Telegram
+const ASSET_VER = 4; // +1 каждый раз, когда добавил/заменил картинки: сбрасывает память «файла нет» и кэш Telegram
 // Визуальные стили (этап 18): переключатель в настройках / ?style=a|b|c. Файлы лежат в assets/style-test/game/ (готовит tools/assets-prep).
 // barista: x, y — где стоит бариста (в координатах сцены 360×220, y — ноги), h — высота; focus — какая часть картинки-сцены остаётся при обрезке под экран (0 — левая, 1 — правая).
 const VIS_STYLES = [
@@ -2489,6 +2489,7 @@ const VIS_STYLES = [
 ];
 const ASSET_GROUPS = [
   { id: "style",    dir: "style-test/game", name: "Стили этапа 18: сцена, бариста, капучино" },
+  { id: "scene",    dir: "scene",    name: "Сцена стиля C: ступени и вид из окна" },
   { id: "bg",       dir: "bg",       name: "Фоны интерьера и окно" },
   { id: "props",    dir: "props",    name: "Предметы сцены" },
   { id: "barista",  dir: "barista",  name: "Бариста" },
@@ -2512,20 +2513,27 @@ const ASSETS = (() => {
   add("bg", "bg_window_evening", "Вид из окна — вечер", 220, 180, false, "окно сцены");
   add("bg", "bg_window_night", "Вид из окна — ночь", 220, 180, false, "окно сцены");
   ASSET_CITIES.forEach((c) => add("bg", "bg_window_" + c.id, `Вид из окна — ${c.name}`, 220, 180, false, "окно сцены"));
+  // этап 19б: ступени сцены (окно-стекло вырезано в прозрачность) и виды из окна
+  [["scene_c_1", "Сцена C — уровень 1"], ["scene_c_2", "Сцена C — уровень 5: вторая машина, витрина"], ["scene_c_3", "Сцена C — уровень 10: неон, третий стол"], ["scene_c_4", "Сцена C — флагман, уровень 15+"]]
+    .forEach(([k, n]) => add("scene", k, n, 960, 560, false, "фон сцены, стекло окна прозрачное"));
+  [["day", "день"], ["evening", "вечер"], ["night", "ночь"], ["rain", "дождь"], ["snow", "снег"]].forEach(([k, n]) => add("scene", "window_" + k, "Вид из окна — " + n, 640, 360, false, "под окном сцены"));
   add("props", "prop_counter", "Барная стойка", 576, 176, true, "стойка слева");
   add("props", "prop_table", "Столик", 192, 160, true, "столики зала");
   add("props", "prop_machine", "Кофемашина", 256, 192, true, "на стойке");
   add("props", "prop_plant", "Растение в горшке", 160, 256, true, "углы зала");
   add("props", "prop_showcase", "Витрина с выпечкой", 320, 160, true, "на стойке (если куплена)");
   for (let i = 1; i <= ASSET_COUNTS.barista; i++) add("barista", "barista_" + i, `Бариста ${i}`, 240, 320, true, "за стойкой");
-  for (let i = 1; i <= ASSET_COUNTS.guests; i++) add("guests", "guest_" + i, `Гость ${i}`, 160, 256, true, "ходит по залу");
+  for (let i = 2; i <= 3; i++) add("barista", "barista_c_" + i, `Бариста C-${i}`, 240, 320, true, "за стойкой, стиль C (первый — st_c_barista)");
+  for (let i = 1; i <= ASSET_COUNTS.guests; i++) add("guests", "guest_" + i, `Гость ${i}`, 160, 256, true, "ходит по залу (шаг)");
+  for (let i = 1; i <= ASSET_COUNTS.guests; i++) add("guests", `guest_${i}_stand`, `Гость ${i} — стоит`, 160, 256, true, "очередь, столики (ноги вместе)");
   REGULARS.forEach((r) => add("regulars", "regular_" + r.id, `${r.name}${r.ev ? " (событие)" : ""}`, 256, 256, false, "альбом, диалог, час пик"));
   MENU_ITEMS.forEach((m) => add("drinks", "drink_" + m.id, m.name + (m.event ? " (событие)" : ""), 192, 192, true, "меню, час пик, диалоги"));
-  add("map", "map_city", "Карта города (фон)", 680, 624, false, "экран «Сеть»");
+  add("map", "map_city", "Карта города (фон)", 720, 720, false, "экран «Сеть»");
   DISTRICTS.forEach((d) => add("map", "district_" + d.id, `Район: ${d.name}`, 128, 128, true, "кружок района на карте"));
   ASSET_CITIES.forEach((c) => add("map", "map_city_" + c.id, `Карта: ${c.name}`, 680, 624, false, "экран «Сеть»"));
   add("ui", "ui_level", "Значок уровня", 128, 128, true, "полоса опыта, «Новый уровень!»");
   add("ui", "ui_chest", "Сундучок выручки", 256, 256, true, "окно «Пока тебя не было»");
+  add("ui", "ui_accountant", "Бухгалтер Сауле — портрет", 128, 128, false, "отчёт месяца");
   add("ui", "ui_beans", "Зёрна ✨", 96, 96, true, "счётчик зёрен");
   // стили: st_<стиль>_scene / _barista / _drink → assets/style-test/game/<A>_scene.webp и т.д.
   VIS_STYLES.filter((v) => v.id).forEach((v) => [["scene", "Сцена", 960, 600, false, "фон сцены вместо рисунка"], ["barista", "Бариста", 240, 320, true, "за стойкой, с покачиванием"], ["drink", "Капучино", 192, 192, true, "меню, заказ, разбор чашки"]].forEach(([k, n, w, h, al, dr]) => {
