@@ -29,7 +29,7 @@ function networkPanel() {
       ${points().map((p) => {
         const b = p.b;
         const last = p.main ? state.history[state.history.length - 1] : null;
-        return `<div class="kv net-row" data-action="${p.main ? "set-at" : "br-open"}" data-id="${p.id}"><span>${p.icon} ${esc(p.name)}${p.main ? " · главная" : ""}<br/><small class="muted">${b ? `${b.rating ? "★ " + b.rating.toFixed(1) + " · " : ""}${specOf(b) ? specOf(b).icon + " " + specOf(b).name : ""}` : last ? `★ ${last.rating}` : ""}</small></span>
+        return `<div class="kv net-row" data-action="${p.main ? "set-at" : "br-open"}" data-id="${p.id}"><span>${p.icon} ${esc(p.name)}${p.main ? " · главная" : ""}<br/><small class="muted">${b ? `${b.rating ? "★ " + dec(b.rating) + " · " : ""}${specOf(b) ? specOf(b).icon + " " + specOf(b).name : ""}` : last ? `★ ${last.rating}` : ""}</small></span>
           <b class="${b ? ((branchNetDay(b) || 0) >= 0 ? "pos" : "neg") : "muted"}">${b ? (b.lastProfit != null ? signMoney(branchNetDay(b)) + "/д" : "открытие") : "ты здесь"}</b></div>`;
       }).join("")}
       ${nextBlock ? `<p class="muted">${nextBlock}</p>` : `<p class="muted">Все районы заняты 🎉</p>`}
@@ -161,7 +161,7 @@ function netGoalsPanel() {
   return `<div class="panel"><div class="kv"><h3>🏆 Путь к империи</h3></div>
     ${list.map((x) => {
       const [cur, max] = x.progress(g), ok = done.has(x.id);
-      return `<div class="goal ${ok ? "done" : ""}"><div class="kv"><span>${x.icon} ${x.name}</span><b class="${ok ? "pos" : "muted"}">${ok ? "✓" : `${cur}/${max}`}${!ok && x.reward ? ` · +${fmt(x.reward / 1000)}k` : ""}</b></div>${ok ? "" : `<span class="meter"><i style="width:${clamp(cur / max * 100, 0, 100)}%"></i></span>`}</div>`;
+      return `<div class="goal ${ok ? "done" : ""}"><div class="kv"><span>${x.icon} ${x.name}</span><b class="${ok ? "pos" : "muted"}">${ok ? "✓" : `${cur}/${max}`}${!ok && x.reward ? ` · +${moneyShort(x.reward)}` : ""}</b></div>${ok ? "" : `<span class="meter"><i style="width:${clamp(cur / max * 100, 0, 100)}%"></i></span>`}</div>`;
     }).join("")}</div>`;
 }
 
@@ -221,9 +221,9 @@ const netScreens = {
         <h2>${p.icon} ${esc(p.name)}</h2>
         ${state.toast ? `<p class="note">${state.toast}</p>` : ""}
         <div class="hud">
-          <div><small>Оценка</small><b>${b.rating ? "★ " + b.rating.toFixed(1) : "—"}</b></div>
+          <div><small>Оценка</small><b>${b.rating ? "★ " + dec(b.rating) : "—"}</b></div>
           <div><small>Гостей вчера</small><b>${b.lastGuests ?? "—"}</b></div>
-          <div><small>Чистыми/день</small><b class="${(branchNetDay(b) || 0) >= 0 ? "pos" : "neg"}">${b.lastProfit != null ? fmt(branchNetDay(b) / 1000) + "k" : "—"}</b></div>
+          <div><small>Чистыми/день</small><b class="${(branchNetDay(b) || 0) >= 0 ? "pos" : "neg"}">${b.lastProfit != null ? moneyShort(branchNetDay(b)) : "—"}</b></div>
         </div>
         <div class="panel">
           <div class="kv"><span>🙂 Постоянный поток</span><b>~${Math.round(b.pop)} из ${Math.round(cap)}</b></div>
@@ -282,7 +282,7 @@ const netActions = {
     const patch = { netSel: off ? "" : id, openOk: "" };
     if (!off && !branchList().some((b) => b.locId === id) && id !== mainDistId() && !openBlock(id)) patch.openSel = { d: id, spec: defaultSpecFor(id), mi: 1 };
     keepScroll(patch);
-    if (!off) setTimeout(() => document.querySelector(".dcard")?.scrollIntoView({ behavior: "smooth", block: "nearest" }), 60);
+    if (!off) setTimeout(() => document.querySelector(".dcard")?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
   },
   "open-spec": (el) => { Sound.click(); keepScroll({ openSel: { mi: 1, ...(state.openSel || {}), d: state.netSel, spec: el.dataset.id } }); },
   "open-mgr": (el) => { Sound.click(); keepScroll({ openSel: { spec: defaultSpecFor(state.netSel), ...(state.openSel || {}), d: state.netSel, mi: +el.dataset.i } }); },

@@ -280,7 +280,7 @@ function stockCard(kind, title) {
         <button class="btn small ghost" data-action="order-step" data-id="${kind}" data-v="${-step}">− ${qtyText(kind, step)}</button>
         <button class="btn small ghost" data-action="order-step" data-id="${kind}" data-v="${step}">+ ${qtyText(kind, step)}</button>
       </div>
-      <button class="btn small ${manual == null ? "ghost" : "primary"}" data-action="order-usual" data-id="${kind}" ${manual == null ? "disabled" : ""}>Как обычно (по продажам прошлой недели)</button>
+      <button class="btn small ${manual == null ? "ghost" : "primary"}" data-action="order-usual" data-id="${kind}" ${manual == null ? 'disabled data-why="Уже как обычно"' : ""}>Как обычно (по продажам прошлой недели)</button>
     </div>`;
 }
 function wearCard(id, it) {

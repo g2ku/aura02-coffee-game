@@ -435,7 +435,7 @@ function eventView(e) {
 
 function effectText(kind, value) {
   const good = kind === "traffic" || kind === "capacity" || kind === "quality" ? value > 0 : value < 0;
-  return `<span class="${good ? "pos" : "neg"}">${value > 0 ? "+" : ""}${value}${kind === "quality" ? "" : "%"} ${EFFECT_LABELS[kind]}</span>`;
+  return `<span class="${good ? "pos" : "neg"}">${value > 0 ? "+" : value < 0 ? "−" : ""}${Math.abs(value)}${kind === "quality" ? "" : "%"} ${EFFECT_LABELS[kind]}</span>`;
 }
 
 function applyChoice(e, idx) {

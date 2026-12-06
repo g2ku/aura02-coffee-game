@@ -286,7 +286,7 @@ function closeBranch(id) {
 //  Экраны
 // ============================================================
 const lateLock = (why) => `<p class="muted">🔒 ${esc(why)}</p>`;
-const buyBtn = (price, action, id, label = "") => `<button class="btn small ${price > state.cash ? "ghost" : "primary"}" data-action="${action}" ${id != null ? `data-id="${id}"` : ""} ${price > state.cash ? "disabled" : ""}>${label || ""}${money(price)}</button>`;
+const buyBtn = (price, action, id, label = "") => `<button class="btn small ${price > state.cash ? "ghost" : "primary"}" data-action="${action}" ${id != null ? `data-id="${id}"` : ""} ${price > state.cash ? `disabled data-why="Не хватает ${money(price - state.cash)}"` : ""}>${label || ""}${money(price)}</button>`;
 
 // Строка «на что ушли деньги» — для карты и экрана вложений
 function lateStrip() {

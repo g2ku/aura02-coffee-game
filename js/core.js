@@ -238,7 +238,7 @@ function cloudLoad() {
 const curStyle = () => VIS_STYLES.find((v) => v.id && v.id === state.style) || null; // выбранный стиль или null («как сейчас»)
 function migrateStyle() { if (!VIS_STYLES.some((v) => v.id === state.style)) state.style = ""; }
 function go(patch) { state = { ...state, ...patch }; save(); render(); }
-function resetGame() { try { localStorage.removeItem(SAVE_KEY); } catch (_) {} state = freshState(); render(); }
+function resetGame() { const st = state.style; try { localStorage.removeItem(SAVE_KEY); } catch (_) {} state = { ...freshState(), style: st }; applyStyle(); render(); }
 
 // Деньги мимо прибыли записываем в ledger, чтобы отчёт месяца сходился с кассой до тенге
 const flow = (key, v) => { state.ledger = { ...state.ledger, [key]: (state.ledger[key] || 0) + v }; };
@@ -278,7 +278,11 @@ function migrateReal() {
 
 // ---------- Утилиты ----------
 const fmt = (n) => Math.round(n).toLocaleString("ru-RU").replace(/,/g, " ");
-const money = (n) => fmt(n) + " " + CONFIG.currency;
+const money = (n) => fmt(n) + "\u00a0" + CONFIG.currency; // неразрывный пробел: ₸ не отрывается от числа
+// Десятичное число по-русски: запятая и настоящий минус (этап 18.5)
+// Короткие деньги: «250 тыс. ₸», «1,5 млн ₸» (вместо «250k», «1 000k»)
+const moneyShort = (n) => { const a = Math.abs(n), s = n < 0 ? "−" : ""; return a >= 1e6 ? s + dec(a / 1e6).replace(",0", "") + "\u00a0млн\u00a0" + CONFIG.currency : a >= 1000 ? s + fmt(a / 1000) + "\u00a0тыс.\u00a0" + CONFIG.currency : money(n); };
+const dec = (v, d = 1) => v.toFixed(d).replace(".", ",").replace("-", "−");
 const signMoney = (n) => (n >= 0 ? "+" : "−") + money(Math.abs(n));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const rand = (a, b) => a + Math.random() * (b - a);

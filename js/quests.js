@@ -115,7 +115,7 @@ function rollQuests(dk, salt = "", skip = []) {
 const qNum = (def, n) => (def.kind === "profitMax" ? money(n) : String(n).replace(".", ","));
 const questText = (it, def) => def.text.replace("{n}", qNum(def, it.n));
 function questProg(it, def) {
-  if (def.kind === "profitMax") return `${fmt(it.p / 1000)}k / ${fmt(it.n / 1000)}k`;
+  if (def.kind === "profitMax") return `${moneyShort(it.p)} / ${moneyShort(it.n)}`;
   if (def.kind === "rating") return `${(Math.round(it.p * 10) / 10).toFixed(1).replace(".", ",")} / ${String(it.n).replace(".", ",")}`;
   return `${Math.floor(it.p)} / ${it.n}`;
 }

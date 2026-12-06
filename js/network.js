@@ -131,9 +131,9 @@ function hashStr(s) { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt
 function mgrCandidates(key) {
   const R = mulberry(hashStr(key));
   const shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-  const names = shuffle(MGR_NAMES), traits = shuffle(MGR_TRAITS), icons = shuffle(MGR_ICONS);
+  const names = shuffle(MGR_NAMES), traits = shuffle(MGR_TRAITS), icons = { f: shuffle(MGR_ICONS_BY.f), m: shuffle(MGR_ICONS_BY.m) };
   const skills = [2 + Math.floor(R() * 2), 3 + Math.floor(R() * 2), 4 + Math.floor(R() * 2)];
-  return skills.map((sk, i) => ({ n: names[i], ic: icons[i], t: traits[i].id, sk }));
+  return skills.map((sk, i) => ({ n: names[i], ic: icons[MGR_FEMALE.includes(names[i]) ? "f" : "m"][i], t: traits[i].id, sk }));
 }
 const mgrStars = (sk) => "★".repeat(sk) + "☆".repeat(5 - sk);
 const defaultSpecFor = (distId) => {

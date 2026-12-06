@@ -221,11 +221,11 @@ const frScreens = {
         </div>
         <div class="panel">
           <h3>📊 Оценка сети</h3>
-          ${calc.parts.map((p) => `<div class="kv fr-part"><span>${p.icon} ${p.name}<small class="muted"> · ${p.note}</small></span><b>${p.v.toFixed(1)}</b></div>`).join("")}
-          <div class="kv"><span class="muted">Сумма</span><b>${calc.base.toFixed(1)}</b></div>
+          ${calc.parts.map((p) => `<div class="kv fr-part"><span>${p.icon} ${p.name}<small class="muted"> · ${p.note}</small></span><b>${dec(p.v)}</b></div>`).join("")}
+          <div class="kv"><span class="muted">Сумма</span><b>${dec(calc.base)}</b></div>
           ${calc.full ? "" : `<div class="kv"><span class="muted">Меньше ${FRANCHISE.fullPoints} точек</span><b class="neg">×${FRANCHISE.reducedMul}</b></div>`}
           ${calc.city.starMul !== 1 ? `<div class="kv"><span class="muted">Город ${calc.city.name}</span><b class="pos">×${calc.city.starMul}</b></div>` : ""}
-          ${calc.sold ? `<div class="kv"><span class="muted">Повторная продажа здесь</span><b class="neg">×${calc.rep.toFixed(2)}</b></div>` : ""}
+          ${calc.sold ? `<div class="kv"><span class="muted">Повторная продажа здесь</span><b class="neg">×${dec(calc.rep, 2)}</b></div>` : ""}
           <div class="kv fr-total"><span>Получишь</span><b class="gold">${starsText(calc.stars)}</b></div>
           <div class="kv"><span class="muted">Покупатель даёт за сеть ≈</span><b>${money(calc.value)}</b></div>
           <p class="muted">${can ? `Часть этих денег (${money(calc.carry)}) станет стартовым капиталом в новом городе, остальное уйдёт покупателю-управляющему. Полная награда — от ${FRANCHISE.fullPoints} точек.` : `Продажа откроется, когда в сети будет ${FRANCHISE.minPoints}+ точек — ещё ${need}. С ${FRANCHISE.fullPoints} точек награда полная, раньше — ×${FRANCHISE.reducedMul}.`}</p>
@@ -271,7 +271,7 @@ const frScreens = {
         </div>
         <div class="panel fr-lose">
           <h3>⚠️ Что потеряешь</h3>
-          <ul class="fr-list"><li>💰 деньги, налоговая копилка, долги</li><li>🎖️ уровень кофейни (начнёшь заново${frFx("startLvl") ? `, но с ${1 + frFx("startLvl")}-го` : ""})</li><li>🏙️ все ${calc.g.points} точек и управляющие</li><li>🛠️ улучшения, декор, меню и цены, цели этого круга</li></ul>
+          <ul class="fr-list"><li>💰 деньги, налоговая копилка, долги</li><li>🎖️ уровень кофейни (начнёшь заново${frFx("startLvl") ? `, но с ${1 + frFx("startLvl")}-го` : ""})</li><li>🏙️ все ${calc.g.points} ${plural(calc.g.points, "точка", "точки", "точек")} и управляющие</li><li>🛠️ улучшения, декор, меню и цены, цели этого круга</li></ul>
         </div>
         <div class="panel fr-keep">
           <h3>✅ Что останется</h3>

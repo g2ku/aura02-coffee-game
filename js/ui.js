@@ -59,7 +59,7 @@ function shopHud(dayNum = state.dayNum, cash = state.cash, ratings = state.ratin
     <div class="hud">
       <div><small>${dayLabel}</small><b>${dayNum}</b></div>
       <div><small>Деньги</small><b class="${cash < 0 ? "neg" : "gold"}">${money(cash)}</b></div>
-      <div><small>Рейтинг</small><b>${r ? `★ ${r.toFixed(1)}` : "—"}</b></div>
+      <div><small>Рейтинг</small><b>${r ? `★ ${dec(r)}` : "—"}</b></div>
     </div>`;
 }
 
@@ -90,7 +90,7 @@ function chartDays(list) {
       ${bars}${zero}
       <polyline points="${pts}" class="c-line"/>
       <text x="${pad}" y="11" class="c-txt">☕ до ${maxC}</text>
-      <text x="${W - pad}" y="11" text-anchor="end" class="c-txt">прибыль до ${fmt(pMax / 1000)}k</text>
+      <text x="${W - pad}" y="11" text-anchor="end" class="c-txt">прибыль до ${moneyShort(pMax)}</text>
       <text x="${pad}" y="${H - 4}" class="c-txt">день ${list[0].day}</text>
       <text x="${W - pad}" y="${H - 4}" text-anchor="end" class="c-txt">день ${list[n - 1].day}</text>
     </svg>
@@ -123,7 +123,7 @@ function dailyCard() {
     <div class="daily">
       <div class="kv"><b>🎁 Бонус за вход</b><span class="muted">серия ${daysWord(p.streak)}</span></div>
       <div class="daily-row">
-        ${DAILY.rewards.map((r, i) => `<span class="dd ${i < pos ? "got" : i === pos ? "now" : ""}"><small>${i + 1}</small>${i === DAILY.rewards.length - 1 ? "🎁" : `${r / 1000}k`}</span>`).join("")}
+        ${DAILY.rewards.map((r, i) => `<span class="dd ${i < pos ? "got" : i === pos ? "now" : ""}"><small>${i + 1}</small>${i === DAILY.rewards.length - 1 ? "🎁" : `${r / 1000}<br/>тыс.`}</span>`).join("")}
       </div>
       <button class="btn small primary" data-action="claim-daily">Забрать ${money(p.reward)}</button>
       <p class="muted">Заходи каждый день — награда растёт. Пропустишь день — серия начнётся заново.</p>
@@ -144,8 +144,8 @@ function rivalPanel() {
       <span class="meter ${r.health < 34 ? "low" : ""}"><i style="width:${r.health}%"></i></span>
       <p class="muted">Если твой рейтинг выше их, они теряют гостей и могут закрыться.</p>
       <div class="row wrap">
-        ${!r.scouted ? `<button class="btn small ghost" data-action="rival-scout" ${state.cash < RIVAL.scoutCost ? "disabled" : ""}>🕵️ Разведка · ${money(RIVAL.scoutCost)}</button>` : ""}
-        <button class="btn small ghost" data-action="rival-counter" ${countering || state.cash < RIVAL.counterCost ? "disabled" : ""}>${countering ? `📣 Акция идёт до дня ${r.counterUntil}` : `📣 Ответная акция · ${money(RIVAL.counterCost)}`}</button>
+        ${!r.scouted ? `<button class="btn small ghost" data-action="rival-scout" ${state.cash < RIVAL.scoutCost ? `disabled data-why="Не хватает ${money(RIVAL.scoutCost - state.cash)}"` : ""}>🕵️ Разведка · ${money(RIVAL.scoutCost)}</button>` : ""}
+        <button class="btn small ghost" data-action="rival-counter" ${countering ? 'disabled data-why="Акция уже идёт"' : state.cash < RIVAL.counterCost ? `disabled data-why="Не хватает ${money(RIVAL.counterCost - state.cash)}"` : ""}>${countering ? `📣 Акция идёт до дня ${r.counterUntil}` : `📣 Ответная акция · ${money(RIVAL.counterCost)}`}</button>
       </div>
     </div>`;
 }
@@ -160,7 +160,7 @@ function goalsPanel() {
       <div class="kv"><h3>🏆 Цели</h3><span class="muted">${done.size}/${GOALS.length}</span></div>
       ${open.map((x) => {
         const [cur, max] = x.progress(g);
-        return `<div class="goal"><div class="kv"><span>${x.icon} ${x.name}</span><b class="muted">${cur}/${max}${x.reward ? ` · +${fmt(x.reward / 1000)}k` : ""}</b></div>
+        return `<div class="goal"><div class="kv"><span>${x.icon} ${x.name}</span><b class="muted">${cur}/${max}${x.reward ? ` · +${moneyShort(x.reward)}` : ""}</b></div>
           <span class="meter"><i style="width:${clamp(cur / max * 100, 0, 100)}%"></i></span></div>`;
       }).join("")}
     </div>`;
@@ -257,9 +257,10 @@ const screens = {
     return `
       <section class="screen">
         <p class="step">Шаг 2 из 2</p>
-        <h2>Как тебя зовут?</h2>
+        <h2>Имя и сложность</h2>
         <p class="muted">${c.emoji} ${c.title}</p>
         <input id="nameInput" class="input" maxlength="20" placeholder="Твоё имя" value="${esc(state.name || tgName())}" autocomplete="off" />
+        <p class="note bad name-hint" id="nameHint" hidden>Впиши имя — так тебя будут называть гости.</p>
         <h3>Сложность</h3>
         <div class="list">
           ${Object.entries(DIFFICULTY).map(([id, d]) => `
@@ -506,7 +507,7 @@ const screens = {
                       <span class="cost">${done ? "✅ Максимум" : `${price ? money(price) : "Без вложений"}${u.monthly ? ` · +${money(u.monthly)}/мес` : ""}`}${max > 1 ? ` · ур. ${lvl}/${max}` : ""}</span>
                     </div>
                   </div>
-                  ${done ? "" : `<button class="btn small ${blocked || poor ? "ghost" : "primary"}" data-action="buy-upgrade" data-id="${u.id}" ${blocked || poor ? "disabled" : ""}>
+                  ${done ? "" : `<button class="btn small ${blocked || poor ? "ghost" : "primary"}" data-action="buy-upgrade" data-id="${u.id}" ${blocked || poor ? (blocked ? "disabled" : `disabled data-why="Не хватает ${money(price - state.cash)}"`) : ""}>
                     ${blocked || (poor ? "Не хватает денег" : lvl ? "Улучшить" : "Купить")}</button>`}
                 </div>`;
             }).join("")}
@@ -546,16 +547,19 @@ const screens = {
           return `
             <div class="drink ${mi.on ? "" : "off"}">
               <div class="drink-top">
-                <button class="switch ${mi.on ? "on" : ""}" data-action="menu-toggle" data-id="${it.id}" aria-label="Включить ${it.name}" ${mi.on && onCount <= 1 ? "disabled" : ""}><i></i></button>
                 <button class="drink-name cup-open" data-action="cup-open" data-id="${it.id}" aria-expanded="${state.cupSel === it.id}"><b>${drinkIco(it)} ${it.name}</b>${tag}</button>
+                <button class="switch ${mi.on ? "on" : ""}" data-action="menu-toggle" data-id="${it.id}" aria-label="Включить ${it.name}" ${mi.on && onCount <= 1 ? "disabled" : ""}><i></i></button>
+              </div>
+              <div class="drink-mid">
                 <div class="stepper">
-                  <button class="pm" data-action="menu-price" data-id="${it.id}" data-d="-1" ${!mi.on || mi.price <= MENU_PRICE_STEP * 3 ? "disabled" : ""}>−</button>
+                  <button class="pm" data-action="menu-price" data-id="${it.id}" data-d="-1" aria-label="Цена ниже" ${!mi.on || mi.price <= MENU_PRICE_STEP * 3 ? "disabled" : ""}>−</button>
                   <b class="${ratio > 1.15 ? "neg" : ratio < 0.9 ? "pos" : ""}">${fmt(mi.price)}</b>
-                  <button class="pm" data-action="menu-price" data-id="${it.id}" data-d="1" ${!mi.on ? "disabled" : ""}>+</button>
+                  <button class="pm" data-action="menu-price" data-id="${it.id}" data-d="1" aria-label="Цена выше" ${!mi.on ? "disabled" : ""}>+</button>
                 </div>
+                <span class="drink-cost">себест. ${fmt(cost)} · <b class="${shareClass(cost / mi.price * 100)}">${Math.round(cost / mi.price * 100)}%</b><br/>с чашки ${fmt(mi.price - cost)}</span>
               </div>
               <div class="drink-info">
-                <span>себест. ${fmt(cost)} · <b class="${shareClass(cost / mi.price * 100)}">${Math.round(cost / mi.price * 100)}%</b> · с чашки ${fmt(mi.price - cost)} · ждут ~${fmt(exp)}</span>
+                <span>ждут ~${fmt(exp)}</span>
                 <span class="meter thin"><i style="width:${popW}%"></i></span>
               </div>
               ${state.cupSel === it.id ? cupCard(it, mi.price) : ""}
@@ -589,17 +593,17 @@ const screens = {
           <div class="meter big"><i style="width:${state.taxOwed ? clamp(state.taxReserve / state.taxOwed * 100, 0, 100) : 100}%"></i></div>
           <p class="muted">Налог не списывается сам. В день оплаты деньги возьмутся из копилки, а если там не хватит — со счёта. Если и там нет — пеня 20%.</p>
           <div class="row wrap">
-            ${steps.map((v) => `<button class="btn small ghost" data-action="reserve" data-v="${v}" ${state.cash < v ? "disabled" : ""}>Отложить ${money(v)}</button>`).join("")}
-            <button class="btn small primary" data-action="reserve" data-v="${Math.ceil(short)}" ${!short || state.cash < short ? "disabled" : ""}>Отложить недостающее</button>
+            ${steps.map((v) => `<button class="btn small ghost" data-action="reserve" data-v="${v}" ${state.cash < v ? `disabled data-why="Не хватает ${money(v - state.cash)}"` : ""}>Отложить ${money(v)}</button>`).join("")}
+            <button class="btn small primary" data-action="reserve" data-v="${Math.ceil(short)}" ${!short ? 'disabled data-why="Уже всё отложено"' : state.cash < short ? `disabled data-why="Не хватает ${money(short - state.cash)}"` : ""}>Отложить недостающее</button>
           </div>
           <p class="muted">Откладывать каждый день автоматически:</p>
           <div class="row wrap">
-            ${[[0, "Нет"], [0.5, "Половину"], [1, "Весь налог"]].map(([v, n]) => `<button class="btn small ${state.taxAuto === v ? "primary" : "ghost"}" data-action="tax-auto" data-v="${v}">${n}</button>`).join("")}
+            ${[[0, "Нет"], [0.5, "Половину"], [1, "Весь налог"]].map(([v, n]) => `<button class="btn small ${state.taxAuto === v ? "sel" : "ghost"}" data-action="tax-auto" data-v="${v}" aria-pressed="${state.taxAuto === v}">${state.taxAuto === v ? "✓ " : ""}${n}</button>`).join("")}
           </div>
           ${taxWarnText() ? `<p class="note bad">${taxWarnText()}</p>` : ""}
           <div class="row wrap">
-            <button class="btn small ghost" data-action="withdraw" data-v="50000" ${state.taxReserve < 50_000 ? "disabled" : ""}>Вернуть 50 000 ₸</button>
-            <button class="btn small ghost" data-action="withdraw" data-v="${state.taxReserve}" ${!state.taxReserve ? "disabled" : ""}>Вернуть всё на развитие</button>
+            <button class="btn small ghost" data-action="withdraw" data-v="50000" ${state.taxReserve < 50_000 ? 'disabled data-why="В копилке меньше 50 000 ₸"' : ""}>Вернуть 50 000 ₸</button>
+            <button class="btn small ghost" data-action="withdraw" data-v="${state.taxReserve}" ${!state.taxReserve ? 'disabled data-why="Копилка пуста"' : ""}>Вернуть всё на развитие</button>
           </div>
         </div>
 
@@ -622,7 +626,7 @@ const screens = {
             <div class="up">
               <div class="kv"><span>${l.icon} ${l.title}</span><b class="neg">${money(l.monthly * l.monthsLeft)}</b></div>
               <div class="kv"><span class="muted">${money(l.monthly)}/мес · осталось ${l.monthsLeft} мес.</span></div>
-              <button class="btn small ghost" data-action="repay" data-id="${l.id}" ${state.cash < l.monthly * l.monthsLeft ? "disabled" : ""}>Погасить досрочно</button>
+              <button class="btn small ghost" data-action="repay" data-id="${l.id}" ${state.cash < l.monthly * l.monthsLeft ? `disabled data-why="Не хватает ${money(l.monthly * l.monthsLeft - state.cash)}"` : ""}>Погасить досрочно</button>
             </div>`).join("") || `<p class="muted">Долгов нет.</p>`}
           <button class="btn small ghost" data-action="open-loans">Взять в долг</button>
         </div>
@@ -656,7 +660,7 @@ const screens = {
         ${state.reports.length ? state.reports.slice().reverse().map((r) => `
           <div class="panel compact">
             <div class="kv"><span><b>Месяц ${r.month}</b> · дни ${r.from}–${r.to}</span><b class="${statement(r).net >= 0 ? "pos" : "neg"}">${signMoney(statement(r).net)}</b></div>
-            <div class="kv"><span class="muted">Выручка ${money(r.revenue)} · ☕ ${r.served} · ★ ${r.avgRating.toFixed(1)}</span></div>
+            <div class="kv"><span class="muted">Выручка ${money(r.revenue)} · ☕ ${r.served} · ★ ${dec(r.avgRating)}</span></div>
           </div>`).join("") : `<p class="note">Первый месячный отчёт будет на ${CONFIG.monthDays}-й день.</p>`}
         <div class="panel">
           <h3>По дням</h3>
@@ -731,8 +735,8 @@ const screens = {
           <div class="kv"><span>Пришло гостей</span><b>${t.guests}</b></div>
           <div class="kv"><span>Ушли из-за очереди</span><b class="${t.lost ? "neg" : ""}">${t.lost}</b></div>
           <div class="kv"><span>Продано выпечки</span><b>${t.pastry}</b></div>
-          ${d.top?.length ? `<div class="kv"><span>Хиты дня</span><b class="wrap">${d.top.filter((x) => x.n && MENU_ITEMS.some((i) => i.id === x.id)).slice(0, 3).map((x) => { const it = MENU_ITEMS.find((i) => i.id === x.id); return `${it.icon} ${it.name} ${x.n}`; }).join(" · ")}</b></div>` : ""}
-          <div class="kv"><span>Оценка гостей за день</span><b class="gold">${stars(d.rating)} ${d.rating}</b></div>
+          ${d.top?.length ? `<div class="kv stack"><span>Хиты дня</span><b class="wrap">${d.top.filter((x) => x.n && MENU_ITEMS.some((i) => i.id === x.id)).slice(0, 3).map((x) => { const it = MENU_ITEMS.find((i) => i.id === x.id); return `${it.icon} ${it.name} ${x.n}`; }).join(" · ")}</b></div>` : ""}
+          <div class="kv"><span>Оценка гостей за день</span><b class="gold">${stars(d.rating)} ${String(d.rating).replace(".", ",")}</b></div>
           ${(d.peaks || []).map((x) => `<div class="kv"><span>🔥 Час пик ${x.hour}:00 · верно ${x.correct}/${x.total} · серия ${x.best}</span><b class="${x.revBonus + x.tips >= 0 ? "pos" : "neg"}">${signMoney(x.revBonus + x.tips)}</b></div>`).join("")}
           ${regDayLine(d)}
           ${d.hero ? `<div class="kv"><span>🙌 Ты за стойкой: удержал ${d.hero.saved}, допродал ${d.hero.upsold}</span><b class="pos">+${money(d.hero.profit)}</b></div>` : ""}
@@ -775,7 +779,7 @@ const screens = {
           <div class="kv"><span>Продано чашек</span><b>${r.served}</b></div>
           <div class="kv"><span>В среднем в день</span><b>${Math.round(r.served / Math.max(1, r.days))}</b></div>
           <div class="kv"><span>Ушли из-за очереди</span><b class="${r.lost ? "neg" : ""}">${r.lost}</b></div>
-          <div class="kv"><span>Средняя оценка</span><b class="gold">★ ${r.avgRating.toFixed(1)}</b></div>
+          <div class="kv"><span>Средняя оценка</span><b class="gold">★ ${dec(r.avgRating)}</b></div>
           ${r.best ? `<div class="kv"><span>Лучший день</span><b>день ${r.best.day} · ${signMoney(r.best.profit)}</b></div>` : ""}
           ${r.worst ? `<div class="kv"><span>Худший день</span><b>день ${r.worst.day} · ${signMoney(r.worst.profit)}</b></div>` : ""}
         </div>
@@ -971,12 +975,12 @@ const screens = {
             <div class="up">
               <div class="kv"><span><b>${moodFace(m.mood)} ${m.name}</b>${m.pay ? ` · опытный, +${m.pay}% к окладу` : ""}</span><b class="${m.mood < 35 ? "neg" : ""}">${m.mood}/100</b></div>
               <span class="meter ${m.mood < 35 ? "low" : ""}"><i style="width:${m.mood}%"></i></span>
-              <button class="btn small ghost" data-action="staff-bonus" data-idx="${i}" ${state.cash < TEAM.bonusCost || m.mood >= 100 ? "disabled" : ""}>🎁 Премия ${money(TEAM.bonusCost)} · +${TEAM.bonusMood}</button>
+              <button class="btn small ghost" data-action="staff-bonus" data-idx="${i}" ${m.mood >= 100 ? 'disabled data-why="Настроение уже максимум"' : state.cash < TEAM.bonusCost ? `disabled data-why="Не хватает ${money(TEAM.bonusCost - state.cash)}"` : ""}>🎁 Премия ${money(TEAM.bonusCost)} · +${TEAM.bonusMood}</button>
             </div>`).join("")}
           <div class="panel">
             <h3>Для всей команды</h3>
-            <button class="btn small ghost" data-action="team-pizza" ${state.cash < TEAM.pizzaCost * team.length ? "disabled" : ""}>🍕 Пицца-вечер · ${money(TEAM.pizzaCost * team.length)} · +${TEAM.pizzaMood} всем</button>
-            <button class="btn small ghost" data-action="team-dayoff" ${offToday ? "disabled" : ""}>🛌 Выходной по очереди · бесплатно · +${TEAM.dayOffMood} всем, завтра −20% скорости</button>
+            <button class="btn small ghost" data-action="team-pizza" ${state.cash < TEAM.pizzaCost * team.length ? `disabled data-why="Не хватает ${money(TEAM.pizzaCost * team.length - state.cash)}"` : ""}>🍕 Пицца-вечер · ${money(TEAM.pizzaCost * team.length)} · +${TEAM.pizzaMood} всем</button>
+            <button class="btn small ghost" data-action="team-dayoff" ${offToday ? 'disabled data-why="Сегодня уже был выходной"' : ""}>🛌 Выходной по очереди · бесплатно · +${TEAM.dayOffMood} всем, завтра −20% скорости</button>
           </div>` : `<p class="note">Ты работаешь один. Нанять бариста можно в «Развитии».</p>`}
       </section>
       ${bar(backBtn())}`;
@@ -1039,7 +1043,7 @@ const screens = {
         <div class="panel" style="width:100%;max-width:340px;text-align:left">
           <div class="kv"><span>Точек в сети</span><b>${pointCount()} / ${BRANCH.max + 1}</b></div>
           <div class="kv"><span>Выручка сети за месяц</span><b>${money(netMonthRevenue())}</b></div>
-          <div class="kv"><span>Средний рейтинг</span><b>★ ${avgRating().toFixed(1)}</b></div>
+          <div class="kv"><span>Средний рейтинг</span><b>★ ${dec(avgRating())}</b></div>
           <div class="kv"><span>Целей выполнено</span><b>${(state.goalsDone || []).length}/${GOALS.length}</b></div>
         </div>
         <p class="muted">Игра продолжается: впереди ещё районы, бонусы сети и новые цели.</p>

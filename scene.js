@@ -312,7 +312,11 @@ class CafeScene {
   // Бариста стиля: стоит у стойки, дышит и покачивается
   styleBarista(S, i) {
     const b = S.def.barista, bob = Math.sin(this.t / 250 + i) * 0.6, sway = Math.sin(this.t / 700 + i * 1.3) * 0.03;
-    return this.spr(`st_${S.def.id}_barista`, b.x + i * 30, b.y + bob, b.h, false, { rot: sway });
+    // clip — линия, ниже которой спрайт не рисуется: бариста «за стойкой» без отдельного слоя передней панели (его даст этап 19б)
+    const c = this.ctx; if (b.clip) { c.save(); c.beginPath(); c.rect(0, 0, this.W, b.clip); c.clip(); }
+    const ok = this.spr(`st_${S.def.id}_barista`, b.x + i * 30, b.y + bob, b.h, false, { rot: sway });
+    if (b.clip) c.restore();
+    return ok;
   }
 
   // Статичный фон (стена, кирпичики, пол) кладём в offscreen — не перерисовываем 150 прямоугольников каждый кадр

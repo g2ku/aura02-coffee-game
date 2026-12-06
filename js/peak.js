@@ -84,7 +84,7 @@ function peakSection(d) {
         <div class="kv"><span class="muted">Верно ${x.correct} из ${x.total}</span><b>лучшая серия ${x.best}</b></div>
         <div class="kv"><span>💰 Чаевые</span><b class="pos">+${money(x.tips)}</b></div>
         <div class="kv"><span>${x.revBonus >= 0 ? "📈 Бонус к выручке часа" : "📉 Минус к выручке часа"}</span><b class="${x.revBonus >= 0 ? "pos" : "neg"}">${signMoney(x.revBonus)}</b></div>
-        <div class="kv"><span>⭐ Оценка дня</span><b class="${x.rating >= 0 ? "pos" : "neg"}">${x.rating > 0 ? "+" : ""}${x.rating.toFixed(2)}</b></div>
+        <div class="kv"><span>⭐ Оценка дня</span><b class="${x.rating >= 0 ? "pos" : "neg"}">${x.rating > 0 ? "+" : ""}${dec(x.rating, 2)}</b></div>
         <div class="kv"><span>🎓 Опыт</span><b class="gold">+${Math.round(x.xp)} XP</b></div>
         ${x.reg ? `<div class="kv"><span>⭐ ${regById(x.reg.id).icon} ${esc(firstName(regById(x.reg.id)))}</span><b class="${x.reg.ok ? "pos" : ""}">${x.reg.ok ? `дружба ${x.reg.fr}/${GUESTS.friendMax}` : "ушёл недовольный"}</b></div>` : ""}
       </div>`;

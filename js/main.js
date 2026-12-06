@@ -5,6 +5,22 @@
 
 // ---------- Рендер ----------
 let dayTimer = null;
+// Причина рядом с неактивной кнопкой: у кнопки data-why="…" — после отрисовки подпись ставится под ней (этап 18.5, №11)
+function addWhy() {
+  app.querySelectorAll("button[disabled][data-why]").forEach((b) => {
+    if (!b.dataset.why || b.nextElementSibling?.classList.contains("why")) return;
+    const s = document.createElement("small"); s.className = "why"; s.textContent = b.dataset.why; b.after(s);
+  });
+}
+// Типографика текста на экране: неразрывный пробел перед тире и ₸, настоящий минус вместо дефиса перед числом (этап 18.5)
+function typoPass(root) {
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n = w.nextNode(); n; n = w.nextNode()) {
+    const t = n.nodeValue; if (!t || !/[—₸]|-\d/.test(t)) continue;
+    const r = t.replace(/ —/g, "\u00a0—").replace(/(\d) ₸/g, "$1\u00a0₸").replace(/(^|[\s(«])-(?=\d)/g, "$1−");
+    if (r !== t) n.nodeValue = r;
+  }
+}
 let lastScreen = null;
 let lastDecisionScrolled = -1;
 function render() {
@@ -20,6 +36,8 @@ function render() {
   if (state.screen === "name") {
     document.getElementById("nameInput").addEventListener("keydown", (e) => e.key === "Enter" && actions["confirm-name"]());
   }
+  addWhy();
+  typoPass(app);
   setupScene();
   updateBackButton();
   if (state.screen === "day") { catchUpDayXp(); regularTick(); }
@@ -167,8 +185,16 @@ const keepScroll = (patch) => { const y = window.scrollY; go(patch); window.scro
 
 // ---------- Действия ----------
 const actions = {
-  start: () => { state = { ...freshState(), screen: "choose" }; save(); render(); },
-  pick: (el) => { haptic(); go({ characterId: el.dataset.id }); document.getElementById("charPanel")?.scrollIntoView({ behavior: "smooth", block: "nearest" }); },
+  start: () => { const st = state.style; state = { ...freshState(), style: st, screen: "choose" }; save(); render(); },
+  pick: (el) => {
+    haptic(); go({ characterId: el.dataset.id });
+    // Показать описание, но не уводить выбранную карточку за верх экрана (этап 18.5)
+    const card = document.querySelector(".opt.active"), panel = document.getElementById("charPanel");
+    if (!card || !panel) return;
+    const needPanel = panel.getBoundingClientRect().bottom - (window.innerHeight - 90), keepCard = card.getBoundingClientRect().top - 70;
+    const dy = Math.min(needPanel, keepCard);
+    if (dy > 0) window.scrollBy({ top: dy, behavior: "smooth" });
+  },
   confirm: () => { haptic("medium"); go({ screen: "name" }); },
   "stat-plus": (el) => changeStat(el.dataset.key, CUSTOM.step),
   "stat-minus": (el) => changeStat(el.dataset.key, -CUSTOM.step),
@@ -181,7 +207,7 @@ const actions = {
   "confirm-name": () => {
     const input = document.getElementById("nameInput");
     const name = input.value.trim();
-    if (!name) { input.classList.add("shake"); haptic("heavy"); setTimeout(() => input.classList.remove("shake"), 400); return; }
+    if (!name) { input.classList.add("shake"); const hn = document.getElementById("nameHint"); if (hn) { hn.hidden = false; hn.scrollIntoView({ block: "nearest" }); } input.focus(); haptic("heavy"); setTimeout(() => input.classList.remove("shake"), 400); return; }
     go({ name, screen: "story", storyStep: 0 });
   },
   "next-story": () => { haptic(); go({ storyStep: state.storyStep + 1 }); },
@@ -215,7 +241,7 @@ const actions = {
   // Быстрый старт и «Рекомендуемый набор» (этап 8)
   "quick-start": () => {
     haptic("medium");
-    state = { ...freshState(), characterId: "barista", name: tgName() || "Бариста", difficulty: "normal", screen: "setup" };
+    state = { ...freshState(), style: state.style, characterId: "barista", name: tgName() || "Бариста", difficulty: "normal", screen: "setup" };
     state.choices = recommendedChoices();
     openDoors();
   },
@@ -400,7 +426,7 @@ const actions = {
   },
   "share-month": () => {
     const r = state.report;
-    shareText(`📊 Месяц ${r.month} в моей кофейне Aura02 Coffee: ${signMoney(statement(r).net)}, ☕ ${fmt(r.served)} чашек, ★ ${r.avgRating.toFixed(1)}. Попробуй открыть свою!`);
+    shareText(`📊 Месяц ${r.month} в моей кофейне Aura02 Coffee: ${signMoney(statement(r).net)}, ☕ ${fmt(r.served)} чашек, ★ ${dec(r.avgRating)}. Попробуй открыть свою!`);
   },
   "share-win": () => shareText(`👑 Моя сеть Aura02 Coffee: ${pointCount()} кофеен за ${daysWord(state.dayNum)}, выручка сети ${money(netMonthRevenue())} в месяц! Сможешь быстрее?`),
   "day-results": () => { window.scrollTo(0, 0); state.day.profit >= 0 ? Sound.good() : Sound.bad(); finishDayXp(); go({ screen: "results" }); },
