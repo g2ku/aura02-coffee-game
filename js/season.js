@@ -149,7 +149,7 @@ const passScreens = {
         <span class="meter big"><i style="width:${p.pts / (max * PASS.stepPts) * 100}%"></i></span>
         ${passMult(p.day) > 1 ? `<p class="note">🔥 Последняя неделя: все очки ×2!</p>` : `<p class="muted">С ${PASS.doubleFrom}-го дня сезона (сейчас ${p.day}-й) все очки удваиваются.</p>`}
         ${p.rest > 0 ? `<p class="note">💪 Свежие силы: следующие ${p.rest} очков придут вдвойне.</p>` : ""}
-        <div class="chips"><span class="chip">${drink.icon} в меню: ${esc(drink.name)}</span><span class="chip">${guest.icon} гость: ${esc(firstName(guest))}</span></div>
+        <div class="chips"><span class="chip">${drink.icon} в меню: ${esc(drink.name)}</span><span class="chip">${regIco(guest, "inl")} гость: ${esc(firstName(guest))}</span></div>
         <div class="panel">
           <h3>Как набрать очки</h3>
           <div class="kv"><span>📋 Задания дня</span><b>${Object.values(PASS.quest).join(" / ")}</b></div>

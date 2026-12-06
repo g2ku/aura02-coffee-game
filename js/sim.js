@@ -339,7 +339,7 @@ function proceed() {
 
 // ---------- События между днями ----------
 function nextEvent() {
-  if (state.dayNum === 1) return EVENTS.find((e) => e.id === "bad_review");
+  if (state.dayNum === 1) return EVENTS.find((e) => e.id === "first_review");
   const due = opsEvent(); // этап 16: индексация аренды и просьба о прибавке
   if (due) return due;
   if ((state.team || []).some((m) => m.mood < TEAM.quitBelow) && state.dayNum - (state.lastQuitDay ?? -99) >= TEAM.quitCooldown && roll(45)) {
@@ -393,9 +393,10 @@ function nextEvent() {
   if (!roll(NIGHT_EVENT_CHANCE * (0.7 + 0.3 * diff().badEvents))) return null;
   const blocked = new Set([...state.effects.map((e) => e.source), ...(state.recentEvents || [])]);
   const pool = EVENTS.filter((e) => !blocked.has(e.id) && !e.requires || (e.requires === "brotherLoan" && hasLoan("brother") && !blocked.has(e.id)));
-  if (!pool.length) return null;
+  const soft = state.dayNum <= SOFT_DAYS ? pool.filter((e) => e.type === "good") : pool; // мягкая первая неделя (этап 20)
+  if (!soft.length) return null;
   const luck = bonus("luck");
-  return pickWeighted(pool, (e) => e.type === "good" ? e.weight * (1 + luck / 40) : e.weight * diff().badEvents);
+  return pickWeighted(soft, (e) => e.type === "good" ? e.weight * (1 + luck / 40) : e.weight * diff().badEvents);
 }
 
 // Событие из цепочки: собираем шаг (или развязку) в обычный вид события

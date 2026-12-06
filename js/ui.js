@@ -58,7 +58,7 @@ function shopHud(dayNum = state.dayNum, cash = state.cash, ratings = state.ratin
   return `
     <div class="hud">
       <div><small>${dayLabel}</small><b>${dayNum}</b></div>
-      <div><small>Деньги</small><b class="${cash < 0 ? "neg" : "gold"}">${money(cash)}</b></div>
+      <div><small>Деньги</small><b id="hudCash" class="${cash < 0 ? "neg" : "gold"}" data-count="hud" data-v="${Math.round(cash)}">${money(cash)}</b></div>
       <div><small>Рейтинг</small><b>${r ? `★ ${dec(r)}` : "—"}</b></div>
     </div>`;
 }
@@ -168,6 +168,7 @@ function goalsPanel() {
 
 // Работа за стойкой: итог тапов или подсказка, как играть
 function heroBox(d) {
+  if (state.firstGuest === "wait") return `<p class="tap-hint first-hint">${FIRST_GUEST.hint}</p>`;
   const icon = upsellItem().icon;
   const star = d.reg?.st === "here" ? `<p class="tap-hint star">⭐ Зашёл постоянный гость — тапни по нему!</p>` : "";
   if (d.hero) return star + `<div class="hero-box"><span>🙌 Удержал <b>${d.hero.saved}</b></span><span>${icon} Допродал <b>${d.hero.upsold}</b></span><b class="pos">+${money(d.hero.profit)}</b></div>`;
@@ -275,14 +276,23 @@ function reportScreen(r, barHtml) {
 
 // ---------- Экраны ----------
 const screens = {
+  // этап 20: заставка — картинка на весь экран, логотип и одна кнопка; «выбрать самому» — тихой ссылкой
   intro() {
+    const art = `assets/${ASSETS.splash_c.path}`;
     return `
-      <section class="screen intro">
-        <div class="cup">☕</div>
-        <h1 class="logo">Aura02<br/><small>coffee</small></h1>
-        <p class="lead">Открой свою кофейню.<br/>Начни с накоплений и мечты.</p>
-        <button class="btn primary" data-action="quick-start">⚡ Быстрый старт</button>
-        <button class="btn ghost" data-action="start">Новая игра — выбрать всё самому</button>
+      <section class="screen splash">
+        <div class="splash-art">
+          <picture><source srcset="${art}.webp?v=${ASSET_VER}" type="image/webp"><img src="${art}.png?v=${ASSET_VER}" alt="Бариста машет из-за стойки" draggable="false"></picture>
+          <span class="splash-steam" aria-hidden="true"><i></i><i></i><i></i></span>
+        </div>
+        <div class="splash-head">
+          <h1 class="logo">Aura02<br/><small>coffee</small></h1>
+          <p class="splash-lead">${SPLASH.lead}</p>
+        </div>
+        <div class="splash-foot">
+          <button class="btn primary splash-go" data-action="quick-start">${SPLASH.button}</button>
+          <button class="splash-link" data-action="start">${SPLASH.choose}</button>
+        </div>
       </section>`;
   },
 
@@ -335,13 +345,16 @@ const screens = {
 
   story() {
     const c = character();
-    const slides = [c.story[0], STORY_FINALE[0].replace("{money}", `<b class="gold">${money(startMoney())}</b>`)]; // коротко: одна фраза о герое и деньги на счету
+    // этап 20: у каждого шага своя картинка — фраза о герое, деньги на счету, «пора открыть своё»
+    const slides = [c.story[0], STORY_FINALE[0].replace("{money}", `<b class="gold">${money(startMoney())}</b>`), STORY_FINALE[1]];
+    const pics = [["splash_c", "story-pic hero"], ["story_savings", "story-pic"], ["story_open", "story-pic"]];
     const i = Math.min(state.storyStep, slides.length - 1);
     const last = i === slides.length - 1;
     return `
       <section class="screen story" ${last ? "" : 'data-action="next-story"'}>
         <div class="dots">${slides.map((_, k) => `<span class="${k <= i ? "on" : ""}"></span>`).join("")}</div>
         <p class="step">${c.emoji} ${esc(state.name)} · ${c.title}</p>
+        ${aimg(pics[i][0], "☕", pics[i][1])}
         <div class="story-text">${slides[i]}</div>
         ${last ? "" : `<p class="muted">Нажми, чтобы продолжить →</p>`}
       </section>
@@ -398,16 +411,19 @@ const screens = {
         <p class="step">Всё готово</p>
         <h2>Твоя кофейня</h2>
         <p class="muted">${c.emoji} ${esc(state.name)} · ${c.title}</p>
-        ${budgetBar()}
-        <div class="panel">
+        <div class="scene-slot"></div>
+        <div class="hud sum-nums">
+          <div><small>Деньги</small><b class="${b.left < 0 ? "neg" : "gold"}">${moneyShort(b.left)}</b></div>
+          <div><small>Аренда в месяц</small><b>${moneyShort(monthlyBills().rent)}</b></div>
+          <div><small>Цель</small><b>2-я точка</b></div>
+        </div>
+        <details class="panel">
+          <summary>Подробнее: показатели и выбор</summary>
           <div class="kv"><span>☕ Качество кофе</span><b>${s.quality}/100</b></div>
           <div class="kv"><span>⚡ Чашек в час (макс.)</span><b>${s.capacity}</b></div>
           <div class="kv"><span>💸 Себестоимость чашки</span><b>${money(s.cupCost)}</b></div>
           <div class="kv"><span>🏷️ Средний чек / ожидание гостей</span><b>${money(s.price)} / ~${money(s.expected)}</b></div>
           <div class="kv"><span>✨ Привлекательность</span><b>+${s.attract + s.promo}%</b></div>
-        </div>
-        <details class="panel">
-          <summary>Что выбрано</summary>
           ${allGroups().map((g) => `<div class="kv"><span class="muted">${g.title}</span><b>${chosen(g.key).name}</b></div>`).join("")}
         </details>
         <p class="note">Аренда, зарплаты и коммуналка платятся раз в ${CONFIG.monthDays} дней. Первый месяц аренды уже входит в стоимость помещения.</p>
@@ -433,7 +449,7 @@ const screens = {
       <section class="screen">
         <div class="hub-line">
           <b class="hl-day">День ${state.dayNum + 1}</b>
-          <b class="hl-cash ${state.cash < 0 ? "neg" : "gold"}">${money(state.cash)}</b>
+          <b class="hl-cash ${state.cash < 0 ? "neg" : "gold"}" data-count="cash" data-v="${Math.round(state.cash)}">${money(state.cash)}</b>
           <button class="hl-lvl" data-action="open-levels" aria-label="Уровень кофейни ${curLevel()}"><i>${curLevel()}</i>ур.</button>
         </div>
         ${pointTabs()}
@@ -706,17 +722,18 @@ const screens = {
     const d = state.day;
     const shown = d.hours.slice(0, state.dayShown);
     const done = state.dayShown >= d.hours.length;
-    const run = shown.reduce((a, h) => ({ served: a.served + h.served, revenue: a.revenue + h.revenue }), { served: 0, revenue: 0 });
+    const first = state.firstGuest === "wait";
+    const run = shown.reduce((a, h) => ({ served: a.served + h.served, revenue: a.revenue + h.revenue }), { served: d.firstRev ? 1 : 0, revenue: d.firstRev || 0 });
     const now = shown.length ? shown[shown.length - 1].h + 1 : OPEN_HOUR;
     return `
       <section class="screen">
-        ${shopHud(d.dayNum, d.cashBefore, state.ratings.slice(0, -1))}
+        ${shopHud(d.dayNum, d.cashBefore + (d.handCash || 0), state.ratings.slice(0, -1))}
         <div class="day-head">
           <div><p class="step">День ${d.dayNum} · ${WEEKDAYS[d.weekday ?? 0]}${d.at && d.at !== "main" ? ` · ${esc(d.atName)}` : ""}</p><h2>${now}:00</h2></div>
           <div class="weather">${d.weather.icon}<small>${d.weather.name}${d.weather.traffic ? ` · ${d.weather.traffic > 0 ? "+" : ""}${d.weather.traffic}% гостей` : ""}</small></div>
         </div>
         <div class="progress"><span style="width:${(shown.length / d.hours.length) * 100}%"></span></div>
-        ${d.peak ? "" : xpBar()}
+        ${d.peak || first ? "" : xpBar()}
         <div class="scene-slot"></div>
         <div id="heroBox">${d.peak ? "" : heroBox(d)}</div>
         ${peakSection(d)}
@@ -724,7 +741,7 @@ const screens = {
         ${effectChips(d.effectsToday)}
         <div class="hud two">
           <div><small>Продано чашек</small><b>${run.served}</b></div>
-          <div><small>Выручка</small><b class="gold">${money(run.revenue)}</b></div>
+          <div><small>Выручка</small><b id="dayRev" class="gold" data-count="rev" data-v="${Math.round(run.revenue)}">${money(run.revenue)}</b></div>
         </div>
         <div class="log">
           ${shown.map((h) => `
@@ -734,7 +751,9 @@ const screens = {
             </div>`).reverse().join("")}
         </div>
       </section>
-      ${d.peak ? peakBar() : bar(decisionWaiting(d)
+      ${d.peak ? peakBar() : bar(first
+        ? `<button class="btn primary" data-action="serve-first">${FIRST_GUEST.button}</button>`
+        : decisionWaiting(d)
         ? `<button class="btn ghost" disabled>Сначала реши ситуацию ☝️</button>`
         : done
         ? `<button class="btn primary" data-action="day-results">Итоги дня</button>`
@@ -936,6 +955,8 @@ const screens = {
         ${state.toast ? `<p class="note">${state.toast}</p>` : ""}
         <div class="panel">
           <div class="kv"><span>🔊 Звук</span><button class="switch ${state.sound ? "on" : ""}" data-action="toggle-sound" aria-label="Звук"><i></i></button></div>
+          <div class="kv"><span>🎧 Фон кофейни</span><button class="switch ${state.ambient !== false && state.sound !== false ? "on" : ""}" data-action="toggle-ambient" aria-label="Фоновый шум кофейни" ${state.sound === false ? "disabled" : ""}><i></i></button></div>
+          <div class="kv"><span>📳 Вибрация</span><button class="switch ${state.vibro !== false ? "on" : ""}" data-action="toggle-vibro" aria-label="Вибрация"><i></i></button></div>
           ${TEST_MODE ? `<div class="style-pick"><div class="kv"><span>🎨 Вид кофейни</span><b class="muted">${curStyle() ? `стиль ${curStyle().name}` : "как сейчас"}</b></div>
             <div class="chips style-chips" role="group" aria-label="Вид кофейни">${VIS_STYLES.map((v) => `<button class="chip ${(state.style || "") === v.id ? "active" : ""}" data-action="set-style" data-id="${v.id}" aria-pressed="${(state.style || "") === v.id}">${v.name}</button>`).join("")}</div>
             <p class="muted">${(VIS_STYLES.find((v) => v.id === (state.style || "")) || VIS_STYLES[0]).note}. Картинки стиля подгружаются, только когда он выбран.</p></div>` : ""}

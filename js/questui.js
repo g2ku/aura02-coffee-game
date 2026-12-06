@@ -67,7 +67,7 @@ function eventCard() {
       <p class="muted">${esc(ev.text)}</p>
       <div class="chips">
         <span class="chip">${drinkIco(MENU_ITEMS.find((x) => x.id === ev.drink))} в меню: ${esc(MENU_ITEMS.find((x) => x.id === ev.drink).name)}</span>
-        <span class="chip">${regById(ev.guest).icon} в альбоме: ${esc(firstName(regById(ev.guest)))}</span>
+        <span class="chip">${regIco(regById(ev.guest), "inl")} в альбоме: ${esc(firstName(regById(ev.guest)))}</span>
         ${ev.fx?.trafficPct ? `<span class="chip">+${ev.fx.trafficPct}% гостей</span>` : ""}
       </div>
       <h3>Задания события</h3>

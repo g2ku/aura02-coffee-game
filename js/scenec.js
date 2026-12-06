@@ -34,8 +34,18 @@ const SC = {
   stepMs: 166,                          // смена кадра ходьбы: шаг ↔ ноги вместе (≈3 раза в секунду)
   queue: (i) => ({ x: 338 + i * 16, y: 448 + i * 18 }),
   peakSlot: (i) => ({ x: 345 + i * 125, y: 462 + i * 14 }),   // гости часа пик стоят шире — над каждым пузырь заказа
-  // Куда садятся: рядом со столами. Для каждой ступени свои места; y — линия ног
-  seats: (stage) => [[640, 470], [640, 548], [906, 552]].concat(stage >= 3 ? [[330, 552]] : []),
+  // Куда садятся — стулья, нарисованные на ступени. x, sit — середина и верх сиденья; floor — линия пола у стула (порядок по глубине);
+  // dir — куда смотрит сидящий (1 вправо, −1 влево: картинка зеркалится); at — откуда гость подходит и куда встаёт.
+  seats: (stage) => [
+    { x: 710, sit: 462, floor: 531, dir: 1, at: [640, 540] },
+    { x: 884, sit: 461, floor: 540, dir: -1, at: [908, 552] },
+  ].concat(stage >= 3 ? [
+    { x: 405, sit: 463, floor: 541, dir: 1, at: [342, 552] },
+    { x: 562, sit: 463, floor: 541, dir: -1, at: [632, 552] },
+  ] : []),
+  sitH: 0.88,                            // высота сидящего относительно стоящего
+  sitAnchor: [0.34, 0.71],               // где на картинке guest_N_sit низ бёдер (доли ширины и высоты)
+  tutorSpot: { x: 468, y: 505 },         // первый гость быстрого старта
   // Препятствия для маршрута: столы, стулья и растения (x0, y0, x1, y1 — по линии ног)
   obstacles: (stage) => [[664, 404, 880, 548]].concat(stage >= 3 ? [[362, 404, 612, 552]] : []),
 };
@@ -111,6 +121,19 @@ const SC_K = 360 / SC.w;
   };
   const _clear = P.clear;
   P.clear = function () { _clear.call(this); this.peakIds = null; };
+
+  // первый гость быстрого старта (этап 20): подходит, ждёт с пузырём «капучино», пока его не обслужат
+  P.addTutor = function () {
+    if (this.guests.some((g) => g.tutor)) return;
+    const g = _addGuest.call(this, false, 0, 1);
+    Object.assign(g, { x: 430, y: 600, cx: true, path: [], dest: null, walkT: 0, flip: false, state: "tutorIn", tutor: true });
+  };
+  P.tutorServed = function () {
+    const g = this.guests.find((x) => x.tutor);
+    if (!g) return;
+    g.tutor = false; g.cup = true; g.say = "Спасибо!"; g.sayUntil = this.t + 1600; g.dest = null;
+    g.seat = SC.seats(this.stageC())[0]; g.state = "toTable"; g.stay = 14000;
+  };
 
   // путь в обход препятствий: прямая, если чисто; иначе через углы прямоугольников (кратчайший по узлам)
   P.route = function (x0, y0, x1, y1) {
@@ -211,32 +234,35 @@ const SC_K = 360 / SC.w;
             g.cup = true; g.timer = 0; g.upsell = false;
             this.onServe?.();
             this.floatText("+" + Math.round(g.value || cfg.price).toLocaleString("ru-RU").replace(/,/g, " ") + " ₸", 345, 310);
-            const free = seats.find((s) => !this.guests.some((o) => o.seat === s));
+            const free = seats.find((s) => !this.guests.some((o) => o.seat?.x === s.x));
             if (free && Math.random() < 0.55) { g.state = "toTable"; g.seat = free; g.dest = null; }
             else { g.state = "leave"; g.dest = null; }
           }
         }
       } else if (g.state === "toTable") {
-        this.goTo(g, g.seat[0], g.seat[1]);
-        if (this.stepGuest(g, dt)) { g.state = "sit"; g.timer = 3000 + Math.random() * 5000; g.flip = g.seat[0] > 700; }
+        this.goTo(g, g.seat.at[0], g.seat.at[1]);
+        if (this.stepGuest(g, dt)) { this.sitDown(g, "sit"); g.timer = g.stay || 5000 + Math.random() * 6000; }
       } else if (g.state === "sit") {
         g.timer -= dt;
-        if (g.timer <= 0) { g.state = "leave"; g.seat = null; g.dest = null; }
+        if (g.timer <= 0) this.standUp(g);
       } else if (g.state === "leave") {
         this.goTo(g, 380 + (g.phase * 7 % 90), 640);
         if (this.stepGuest(g, dt) || g.y > 612) g.dead = true;
       } else if (g.state === "regIn") {
-        if (!g.seat) g.seat = seats.find((s) => !this.guests.some((o) => o !== g && o.seat === s)) || seats[0];
-        this.goTo(g, g.seat[0], g.seat[1]);
-        if (this.stepGuest(g, dt)) { g.state = "regSit"; g.flip = g.seat[0] > 700; }
+        if (!g.seat) g.seat = seats.find((s) => !this.guests.some((o) => o !== g && o.seat?.x === s.x)) || seats[0];
+        this.goTo(g, g.seat.at[0], g.seat.at[1]);
+        if (this.stepGuest(g, dt)) this.sitDown(g, "regSit");
       } else if (g.state === "regSit") {
         if (g.regDone || !cfg.regHold) g.timer -= dt;
-        if (g.timer <= 0) { g.state = "leave"; g.seat = null; g.dest = null; }
+        if (g.timer <= 0) this.standUp(g);
       } else if (g.state === "peek") {
         this.goTo(g, 470, 520);
         if (this.stepGuest(g, dt)) { g.state = "angry"; g.timer = cfg.interactive ? 1500 : 900; g.say = "!"; g.sayUntil = this.t + g.timer + 900; }
       } else if (g.state === "angry") {
         g.timer -= dt; if (g.timer <= 0) { g.state = "leave"; g.dest = null; }
+      } else if (g.state === "tutorIn") {
+        this.goTo(g, SC.tutorSpot.x, SC.tutorSpot.y);
+        if (this.stepGuest(g, dt)) g.flip = true;
       } else if (g.state === "peakIn") {
         const i = peakG.indexOf(g), s = SC.peakSlot(Math.max(0, i));
         this.goTo(g, s.x, s.y);
@@ -247,6 +273,16 @@ const SC_K = 360 / SC.w;
     this.guests = this.guests.filter((g) => !g.dead);
     this.floats = this.floats.filter((f) => this.t - f.born < f.life);
     this.updateWeatherC(dt);
+  };
+
+  // сесть на стул / встать со стула
+  P.sitDown = function (g, state) {
+    g.state = state; g.moving = false; g.path = []; g.dest = null;
+    g.x = g.seat.x; g.y = g.seat.floor; g.flip = g.seat.dir < 0;
+  };
+  P.standUp = function (g) {
+    if (g.seat) { g.x = g.seat.at[0]; g.y = g.seat.at[1]; }
+    g.state = "leave"; g.seat = null; g.dest = null; g.stay = 0;
   };
 
   // ---------- погода за окном ----------
@@ -435,6 +471,7 @@ const SC_K = 360 / SC.w;
       g.spr = pool[(Math.random() * pool.length) | 0];
     }
     if (!g.spr) return;
+    if ((g.state === "sit" || g.state === "regSit") && g.seat && this.sitterC(g)) return;
     const walking = g.moving, p = walking ? ((g.walkT || 0) / (SC.stepMs * 2)) % 1 : 0;
     const key = `guest_${g.spr}${walking && p < 0.5 ? "" : "_stand"}`, img = Assets.get(key) || Assets.get(`guest_${g.spr}`);
     if (!img) return;
@@ -459,8 +496,26 @@ const SC_K = 360 / SC.w;
       c.fillStyle = "#fffaf3"; c.strokeStyle = "#3a2619"; c.lineWidth = 2.4;
       c.beginPath(); c.moveTo(cx - 9, cy - 14); c.lineTo(cx + 9, cy - 14); c.lineTo(cx + 6, cy + 8); c.lineTo(cx - 6, cy + 8); c.closePath(); c.fill(); c.stroke();
       c.fillStyle = "#c96f4a"; c.fillRect(cx - 8, cy - 8, 16, 7);
-      if ((g.state === "sit" || g.state === "regSit") && !REDUCED) { const ph = (this.t / 1100 + g.phase) % 1; c.fillStyle = `rgba(255,250,243,${0.5 * (1 - ph)})`; c.beginPath(); c.arc(cx + Math.sin(this.t / 300) * 3, cy - 22 - ph * 22, 4 + ph * 3, 0, 7); c.fill(); }
     }
+  };
+
+  // сидящий гость: низ бёдер — на сиденье стула сцены; нет картинки — стоит рядом, как раньше
+  P.sitterC = function (g) {
+    const img = Assets.get(`guest_${g.spr}_sit`);
+    if (!img) return false;
+    const c = this.ctx, s = g.seat, hh = SC.gh * this.perspC(s.floor) * SC.sitH, w = hh * img.naturalWidth / img.naturalHeight;
+    const [ax, ay] = SC.sitAnchor, breath = REDUCED ? 1 : 1 + 0.007 * Math.sin(this.t / 700 + g.phase);
+    g.sw = w; g.sh = g.y - (s.sit - hh * ay); // для пузырей и касаний
+    c.save(); c.translate(s.x, s.sit); c.scale(s.dir, breath); c.drawImage(img, -w * ax, -hh * ay, w, hh); c.restore();
+    if (!REDUCED) { // пар над стаканом
+      const cx = s.x + s.dir * w * (0.8 - ax), cy = s.sit - hh * (ay - 0.37);
+      for (let j = 0; j < 2; j++) {
+        const ph = (this.t / 1700 + j / 2 + g.phase) % 1;
+        c.fillStyle = `rgba(255,250,243,${0.7 * Math.sin(ph * Math.PI)})`;
+        c.beginPath(); c.arc(cx + Math.sin(this.t / 360 + j * 3) * 3, cy - ph * 24, 2.5 + ph * 3.5, 0, 7); c.fill();
+      }
+    }
+    return true;
   };
 
   // пузырь над головой: заказ часа пик, допродажа, постоянный гость, реплика
@@ -488,6 +543,13 @@ const SC_K = 360 / SC.w;
       drinkIcon(pk.order, g.x, cy, 64);
       return;
     }
+    if (g.tutor && g.state === "tutorIn") { // «налей мне капучино»: пузырь и кольцо-приглашение под ногами
+      const q = (this.t % 900) / 900, cy = top - 46 + Math.sin(this.t / 260) * 4;
+      c.strokeStyle = `rgba(201,111,74,${0.95 - q * 0.75})`; c.lineWidth = 5; c.beginPath(); c.ellipse(g.x, g.y, g.sw * (0.36 + q * 0.34), g.sw * (0.1 + q * 0.09), 0, 0, 7); c.stroke();
+      bubble(g.x, cy, 52, "#fffaf3");
+      drinkIcon("cappuccino", g.x, cy, 70);
+      return;
+    }
     if (g.upsell && !(g.say && this.t < g.sayUntil)) {
       const p = 1 + Math.sin(this.t / 160) * 0.07; c.save(); c.translate(g.x, top - 22); c.scale(p, p); bubble(0, 0, 26, "#f0c766");
       c.fillStyle = "#3a2619"; c.font = "800 26px Manrope, sans-serif"; c.textAlign = "center"; c.fillText("+", 0, 9); c.restore(); c.textAlign = "start";
@@ -513,6 +575,9 @@ const SC_K = 360 / SC.w;
     const x = (e.clientX - r.left) / k, y = (e.clientY - r.top) / k;
     const hit = (g, pad = 0) => g.sw && Math.abs(g.x - x) < g.sw * 0.5 + pad && y > g.y - g.sh - pad && y < g.y + 12;
     if (this.cfg.interactive) {
+      // первый гость: попасть легко — по нему самому или по пузырю над головой
+      const first = this.guests.find((g) => g.tutor && g.sw && Math.abs(g.x - x) < g.sw * 0.5 + 50 && y > g.y - g.sh - 130 && y < g.y + 40);
+      if (first) { this.onFirst?.(); return; }
       const star = this.guests.find((g) => g.reg && !g.regDone && hit(g, 30));
       if (star) { this.onRegular?.(star.reg.id); return; }
       const lost = this.guests.find((g) => g.lost && hit(g, 12));

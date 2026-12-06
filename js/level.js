@@ -127,7 +127,7 @@ const dayXpTotal = (d) => d.xp ? Object.values(d.xp).reduce((a, b) => a + b, 0) 
 // Уровень по прожитым дням: считаем опыт по истории дней (чашки, оценки), плюс цели и истории.
 // Ничего не отнимаем: купленное и включённое остаётся доступным (см. isUnlocked).
 function migrateXp() {
-  if (state.xpVer === 1) return;
+  if (state.xpVer === 1) { if (!(state.lvlSeen >= 1)) state.lvlSeen = curLevel(); return; } // старое сохранение без lvlSeen не перепоказывает карточки уровней
   if (!PLAYING.includes(state.screen)) return; // ещё в подготовке — уровни включатся при открытии дверей
   if (!(state.dayNum > 0)) { state.xpVer = 1; state.xp = 0; state.level = 1; state.lvlSeen = 1; return; }
   const hist = state.history || [];
@@ -185,72 +185,95 @@ function popText(text, kind = "xp") {
   slot.appendChild(el);
   setTimeout(() => el.remove(), 1900);
 }
-// Монетки летят со сцены в счётчик денег
-function flyCoins(n = 3) {
-  const slot = document.querySelector(".scene-slot"), target = document.querySelector(".hl-cash, .hud b.gold");
-  if (!slot || !target || !slot.animate) return;
-  const a = slot.getBoundingClientRect(), b = target.getBoundingClientRect();
+// Монетки летят со сцены (или из нажатой кнопки — from) в счётчик денег
+function flyCoins(n = 3, from = null) {
+  const src = from || document.querySelector(".scene-slot"), target = document.querySelector(".hl-cash, #dayRev, .hud b.gold");
+  if (!src || !target || !document.body.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const a = from?.rect || src.getBoundingClientRect(), b = target.getBoundingClientRect();
   for (let i = 0; i < n; i++) {
     const c = document.createElement("span");
     c.className = "coin-fly";
-    c.textContent = "🪙";
-    const x0 = a.left + a.width * 0.36 + (Math.random() - 0.5) * 24, y0 = a.top + a.height * 0.5;
+    const x0 = a.left + a.width * (from ? 0.5 : 0.36) + (Math.random() - 0.5) * 34, y0 = a.top + a.height * 0.5;
     const x1 = b.left + b.width / 2, y1 = b.top + b.height / 2;
     c.style.left = x0 + "px"; c.style.top = y0 + "px";
     document.body.appendChild(c);
     c.animate([
       { transform: "translate(0,0) scale(.7)", opacity: 0 },
-      { transform: `translate(${(Math.random() - 0.5) * 30}px,-26px) scale(1.15)`, opacity: 1, offset: 0.25 },
+      { transform: `translate(${(Math.random() - 0.5) * 44}px,-30px) scale(1.15)`, opacity: 1, offset: 0.25 },
       { transform: `translate(${x1 - x0}px,${y1 - y0}px) scale(.55)`, opacity: 0.9 },
-    ], { duration: 750 + Math.random() * 200, delay: i * 90, easing: "cubic-bezier(.4,0,.6,1)", fill: "both" }).onfinish = () => c.remove();
+    ], { duration: 700 + Math.random() * 200, delay: i * 70, easing: "cubic-bezier(.4,0,.6,1)", fill: "both" }).onfinish = () => { c.remove(); target.classList.remove("bump-num"); void target.offsetWidth; target.classList.add("bump-num"); };
   }
 }
 let serveCount = 0;
 function serveFx() { if (++serveCount % 4 === 0) flyCoins(1); }
 
+// Сумма «накручивается»: у элемента data-count="ключ" data-v="число" — если значение выросло с прошлой отрисовки, считаем от старого к новому за 0,6 с
+const CountUp = { last: {} };
+function countUps() {
+  document.querySelectorAll("[data-count]").forEach((el) => {
+    const key = el.dataset.count, to = +el.dataset.v, from = CountUp.last[key];
+    CountUp.last[key] = to;
+    if (!(to > from) || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const t0 = performance.now();
+    const step = (now) => {
+      if (!el.isConnected || +el.dataset.v !== to) return;
+      const k = Math.min(1, (now - t0) / 600);
+      el.textContent = money(from + (to - from) * (1 - (1 - k) ** 3));
+      if (k < 1) requestAnimationFrame(step);
+    };
+    el.textContent = money(from);
+    requestAnimationFrame(step);
+    setTimeout(() => { if (el.isConnected && +el.dataset.v === to) el.textContent = money(to); }, 700); // если кадры не идут (вкладка в фоне)
+  });
+}
+
 // ---------- Экран «Новый уровень!» ----------
-const LevelFx = { open: false, raf: 0, el: null };
+const LevelFx = { open: false, raf: 0, el: null, played: false }; // played — уже проверяли уровни после запуска игры
 
 function maybeShowLevelUp() {
   if (LevelFx.open || RegFx.open || !state.xpVer || !PLAYING.includes(state.screen)) return;
   if (state.xpWelcome) return showLevelCard(curLevel(), true);
-  if ((state.lvlSeen || 1) < curLevel()) showLevelCard((state.lvlSeen || 1) + 1);
+  const seen = state.lvlSeen || curLevel();
+  const back = !LevelFx.played; LevelFx.played = true; // первая проверка после запуска — игрок вернулся после перерыва
+  if (curLevel() - seen >= 2) return showLevelCard(curLevel(), false, seen, back); // накопилось несколько уровней — одно окно
+  if (seen < curLevel()) showLevelCard(seen + 1);
 }
 
-function showLevelCard(n, welcome = false) {
+// n — показываемый уровень; since — последний виденный (тогда это сводка «+N уровней» за уровни since+1 … n)
+function showLevelCard(n, welcome = false, since = 0, back = false) {
   const L = LEVELS[n - 1];
-  const cards = (L.unlock || []).map(unlockCard);
-  const lookAt = state.screen === "hub" && !welcome ? cards.find((c) => c.where) : null;
+  const rows = since ? LEVELS.slice(since, n) : [L];
+  const cards = rows.flatMap((x) => x.unlock || []).map(unlockCard);
+  const cash = rows.reduce((s, x) => s + (x.cash || 0), 0);
+  const hero = cards.find((c) => !c.perk) || cards[0];
+  const rest = cards.filter((c) => c !== hero);
+  const added = n - since;
   const el = document.createElement("div");
   el.className = "lvl-overlay";
+  const bg = Assets.url("scene_c_" + (typeof scene !== "undefined" && scene.isC() ? scene.stageC() : n >= 15 ? 4 : n >= 10 ? 3 : n >= 5 ? 2 : 1));
   el.innerHTML = `
+    ${bg ? `<div class="lvl-bg" style="background-image:url('${bg}')"></div>` : ""}
     <canvas class="lvl-confetti"></canvas>
     <div class="lvl-card" role="dialog" aria-label="Новый уровень">
-      <div class="lvl-kicker">${welcome ? "Теперь у кофейни есть уровни" : "Новый уровень!"}</div>
+      <div class="lvl-kicker">${welcome ? "Теперь у кофейни есть уровни" : since ? (back ? "Пока тебя не было" : "Сразу несколько уровней!") : "Новый уровень!"}</div>
       <div class="lvl-num" data-abg="ui_level">${n}</div>
-      <h2>${esc(L.title)}</h2>
-      <p class="muted">${welcome ? "Мы посчитали твой путь: дни работы, цели и истории. Всё, что ты уже купил и включил, осталось с тобой." : esc(L.text)}</p>
-      ${!welcome && L.cash ? `<div class="lvl-reward">🎁 Награда: +${money(L.cash)}</div>` : ""}
-      ${!welcome && cards.length ? `<h3>Что открылось</h3>
-      <div class="lvl-unlocks">${cards.map((c, i) => `
-        <div class="lvl-unlock ${c.perk ? "perk" : ""}" style="animation-delay:${0.35 + i * 0.12}s">
-          <span class="ico">${c.icon}</span><div><b>${esc(c.name)}</b><small>${esc(c.kind)}</small></div>
-        </div>`).join("")}</div>` : ""}
-      <div class="lvl-btns">
-        ${lookAt ? `<button class="btn primary" data-look="${lookAt.where}">Посмотреть</button><button class="btn ghost" data-close>Дальше</button>` : `<button class="btn primary" data-close>${welcome ? "Отлично" : "Дальше"}</button>`}
-      </div>
+      <h2>${since ? `+${added} ${plural(added, "уровень", "уровня", "уровней")}` : esc(L.title)}</h2>
+      <p class="muted">${welcome ? "Мы посчитали твой путь: дни работы, цели и истории. Всё, что ты уже купил и включил, осталось с тобой." : since ? `Теперь ты — «${esc(L.title)}».` : esc(L.text)}</p>
+      ${!welcome && cash ? `<div class="lvl-reward">Награда: +${money(cash)}</div>` : ""}
+      ${!welcome && hero ? `<div class="lvl-hero"><span class="lvl-hero-ico">${hero.icon}</span><b>${esc(hero.name)}</b><small class="muted">${esc(hero.kind)}</small></div>` : ""}
+      ${!welcome && rest.length ? `<div class="lvl-more">${rest.slice(0, since ? 11 : 6).map((c, i) => `
+        <span class="lvl-chip" style="animation-delay:${0.4 + i * 0.07}s"><span class="ico">${c.icon}</span>${esc(c.name)}</span>`).join("")}${rest.length > (since ? 11 : 6) ? `<span class="lvl-chip">ещё ${rest.length - (since ? 11 : 6)}</span>` : ""}</div>` : ""}
+      <div class="lvl-btns"><button class="btn primary" data-close>${welcome ? "Отлично" : "Дальше"}</button></div>
     </div>`;
   document.body.appendChild(el);
   LevelFx.open = true; LevelFx.el = el;
-  haptic("heavy");
+  notify("success"); haptic("heavy");
   if (!welcome) Sound.levelUp();
   if (!matchMedia("(prefers-reduced-motion: reduce)").matches) startConfetti(el.querySelector("canvas"));
   el.addEventListener("click", (e) => {
     Sound.unlock();
-    const look = e.target.closest("[data-look]")?.dataset.look;
-    if (!look && !e.target.closest("[data-close]")) return;
+    if (!e.target.closest("[data-close]")) return;
     closeLevelCard(n, welcome);
-    if (look && state.screen === "hub") actions[look]?.();
   });
 }
 
@@ -262,14 +285,14 @@ function closeLevelCard(n, welcome) {
   else state.lvlSeen = Math.max(state.lvlSeen || 1, n);
   save();
   if (state.screen === "hub") render(); // обновить замочки на главном экране
-  setTimeout(maybeShowLevelUp, 200); // если накопилось несколько уровней — покажем следующий
+  setTimeout(maybeShowLevelUp, 200); // если накопился ещё уровень — покажем следующий
 }
 
 function startConfetti(canvas) {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const W = (canvas.width = Math.round(innerWidth * dpr)), H = (canvas.height = Math.round(innerHeight * dpr));
   const ctx = canvas.getContext("2d");
-  const colors = ["#f0c766", "#d4a373", "#8fd18a", "#ef8a7a", "#f6ece2", "#7fb4f0", "#c79cf0"];
+  const colors = ["#f0c766", "#d4a373", "#c96f4a", "#8fae7e", "#fffaf3", "#e8a06a"]; // палитра стиля C
   const pick = () => colors[(Math.random() * colors.length) | 0];
   const parts = [];
   // салют из двух нижних углов + дождь сверху

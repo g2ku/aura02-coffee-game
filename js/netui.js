@@ -373,9 +373,8 @@ function showChest() {
     questEvent("chest", 1);
     Sound.good(); notify("success");
     el.remove(); ChestFx.open = false; ChestFx.el = null;
-    render();
-    flyCoinsFrom(ico, 14);
     keepScroll({ toast: `💰 Выручка сети: +${money(sum)}` });
+    flyCoins(12, { rect: ico });
   });
 }
 // Монетки выпрыгивают из сундучка
@@ -385,7 +384,6 @@ function burstCoins(anchor, n) {
   for (let i = 0; i < n; i++) {
     const c = document.createElement("span");
     c.className = "coin-fly";
-    c.textContent = "🪙";
     c.style.left = r.left + r.width / 2 + "px"; c.style.top = r.top + r.height / 3 + "px";
     document.body.appendChild(c);
     const a = (-Math.PI / 2) + (Math.random() - 0.5) * 2.4, v = 60 + Math.random() * 90;
@@ -394,26 +392,6 @@ function burstCoins(anchor, n) {
       { transform: `translate(${Math.cos(a) * v}px,${Math.sin(a) * v}px) scale(1.1)`, opacity: 1, offset: 0.45 },
       { transform: `translate(${Math.cos(a) * v * 1.2}px,${Math.sin(a) * v * 0.6 + 70}px) scale(.9)`, opacity: 0 },
     ], { duration: 1100 + Math.random() * 400, delay: i * 60, easing: "ease-out", fill: "both" }).onfinish = () => c.remove();
-  }
-}
-// Монетки летят из точки на экране в счётчик денег
-function flyCoinsFrom(rect, n) {
-  const target = document.querySelector(".hud b.gold");
-  if (!target || !rect) return;
-  const b = target.getBoundingClientRect();
-  for (let i = 0; i < n; i++) {
-    const c = document.createElement("span");
-    c.className = "coin-fly";
-    c.textContent = "🪙";
-    const x0 = rect.left + rect.width / 2 + (Math.random() - 0.5) * 30, y0 = rect.top + rect.height / 2;
-    const x1 = b.left + b.width / 2, y1 = b.top + b.height / 2;
-    c.style.left = x0 + "px"; c.style.top = y0 + "px";
-    document.body.appendChild(c);
-    c.animate([
-      { transform: "translate(0,0) scale(.8)", opacity: 0 },
-      { transform: `translate(${(Math.random() - 0.5) * 50}px,-30px) scale(1.2)`, opacity: 1, offset: 0.25 },
-      { transform: `translate(${x1 - x0}px,${y1 - y0}px) scale(.55)`, opacity: 0.9 },
-    ], { duration: 800 + Math.random() * 250, delay: i * 70, easing: "cubic-bezier(.4,0,.6,1)", fill: "both" }).onfinish = () => c.remove();
   }
 }
 // Приветствие после переезда старой сети на карту

@@ -205,7 +205,7 @@ function dayCardData() {
     cups: fmt(t.served), rating: `★ ${d.rating}`,
     combo: Math.max(0, ...(d.peaks || []).map((x) => x.best)),
     best: state.bestCombo || 0,
-    guest: reg ? { icon: reg.icon, name: reg.name } : { icon: "🙂", name: `${fmt(t.guests)} ${plural(t.guests, "гость", "гостя", "гостей")} за день` },
+    guest: reg ? { icon: reg.icon, img: Assets.get("regular_" + reg.id), name: reg.name } : { icon: "🙂", name: `${fmt(t.guests)} ${plural(t.guests, "гость", "гостя", "гостей")} за день` },
   };
 }
 function drawDayCard(x) {
@@ -235,7 +235,8 @@ function drawDayCard(x) {
   box(90, 790, 430, "Комбо дня", x.combo ? `×${x.combo}` : "—");
   box(560, 790, 430, "Рекорд комбо", x.best ? `×${x.best}` : "—");
   text("Гость дня", 1060, 32, "#b3a091");
-  text(x.guest.icon, 1160, 90);
+  if (x.guest.img) { g.save(); g.beginPath(); g.arc(W / 2, 1135, 58, 0, 7); g.clip(); g.drawImage(x.guest.img, W / 2 - 58, 1077, 116, 116); g.restore(); }
+  else text(x.guest.icon, 1160, 90);
   text(x.guest.name, 1230, 40);
   text("Aura02 Coffee — открой свою кофейню", 1290, 28, "#d4a373");
   return c;

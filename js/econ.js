@@ -48,7 +48,7 @@ function gapCard(need, dm) {
 function softCard() {
   if (state.hintsOff || state.dayNum >= COSTS.grace.days || state.dayNum < 1 || state.dayNum > state.graceUntil || state.realNews) return "";
   const tip = SOFT_TIPS[Math.min(SOFT_TIPS.length - 1, Math.floor(state.dayNum / 7))];
-  return `<div class="panel accountant"><b>${ACCOUNTANT.icon} ${ACCOUNTANT.name}</b><p>«${tip}»</p>
+  return `<div class="panel accountant"><b>${aimg("ui_accountant", ACCOUNTANT.icon, "inl")} ${ACCOUNTANT.name}</b><p>«${tip}»</p>
     <p class="muted">Первый месяц мягкий: аренда за полцены и техника не ломается. С дня ${state.graceUntil + 1} — как в жизни.</p></div>`;
 }
 function realNewsCard() {

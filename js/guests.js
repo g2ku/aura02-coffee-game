@@ -152,8 +152,8 @@ function regDayLine(d) {
   if (!R || R.st === "pending") return "";
   const r = regById(R.id);
   if (!r) return "";
-  if (R.st === "done" && R.res) return `<div class="kv"><span>⭐ ${r.icon} ${esc(firstName(r))} ${R.res.ok ? "— верно!" : "— напиток не угадан"}</span><b class="${R.res.ok ? "pos" : ""}">${R.res.ok ? `дружба ${R.res.fr}/${GUESTS.friendMax}` : "в другой раз"}</b></div>`;
-  return `<div class="kv"><span class="muted">⭐ ${r.icon} ${esc(firstName(r))} заходил, пока ты был занят</span><b class="muted">без штрафа</b></div>`;
+  if (R.st === "done" && R.res) return `<div class="kv"><span>⭐ ${regIco(r, "inl")} ${esc(firstName(r))} ${R.res.ok ? "— верно!" : "— напиток не угадан"}</span><b class="${R.res.ok ? "pos" : ""}">${R.res.ok ? `дружба ${R.res.fr}/${GUESTS.friendMax}` : "в другой раз"}</b></div>`;
+  return `<div class="kv"><span class="muted">⭐ ${regIco(r, "inl")} ${esc(firstName(r))} заходил, пока ты был занят</span><b class="muted">без штрафа</b></div>`;
 }
 
 // ---------- Дружба ----------

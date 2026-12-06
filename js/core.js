@@ -32,8 +32,9 @@ if (tg) {
 }
 applyTheme();
 try { matchMedia?.("(prefers-color-scheme: dark)").addEventListener?.("change", applyTheme); } catch (_) {}
-const haptic = (type = "light") => { try { tg?.HapticFeedback?.impactOccurred(type); } catch (_) {} };
-const notify = (type) => { try { tg?.HapticFeedback?.notificationOccurred(type); } catch (_) {} };
+// Вибрация Telegram выключается отдельным переключателем в настройках (этап 20)
+const haptic = (type = "light") => { try { if (state.vibro !== false) tg?.HapticFeedback?.impactOccurred(type); } catch (_) {} };
+const notify = (type) => { try { if (state.vibro !== false) tg?.HapticFeedback?.notificationOccurred(type); } catch (_) {} };
 const tgName = () => tg?.initDataUnsafe?.user?.first_name || "";
 
 // ---------- Состояние ----------
@@ -140,7 +141,10 @@ const freshState = () => ({
   // --- уровень кофейни (js/level.js) ---
   bestCombo: 0, peakPlayed: 0, // час пик (js/peak.js)
   xpVer: 0,           // 1 — опыт включён (с открытия дверей или после миграции старого сохранения)
-  xp: 0, level: 1, lvlSeen: 1, xpWelcome: false, heroTaps: 0,
+  xp: 0, level: 1, lvlSeen: 0, xpWelcome: false, heroTaps: 0, // lvlSeen: 0 — не записан (старое сохранение), см. migrateXp
+  // --- этап 20 ---
+  vibro: true, ambient: true,  // вибрация и фоновый шум кофейни
+  firstGuest: "",              // "wait" — день 1 быстрого старта ждёт, пока игрок обслужит первого гостя
   // --- постоянные гости и альбом (js/guests.js) ---
   regs: {},           // id гостя -> { fr: дружба, m: промахов подряд, n: ответов, last: день }
   regLast: 0,         // день, на который выпал последний гость

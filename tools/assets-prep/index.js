@@ -61,7 +61,7 @@ function slotJob(file, slots) {
   const key = path.basename(file).replace(/\.(png|webp|jpe?g)$/i, "");
   const s = slots[key];
   if (!s) return { unknown: key };
-  const big = s.group === "bg" || s.group === "map" || s.group === "scene";
+  const big = s.group === "bg" || s.group === "map" || s.group === "scene" || s.group === "story";
   // этап 19б: ступени сцены — обрезать тёмную рамку, зелёное стекло окна вырезать в прозрачность (alpha-канал), размер не вписывается в рамку слота
   if (/^scene_c_\d$/.test(key)) return { name: key, out: path.join(ASSETS_DIR, s.path), w: s.w, h: s.h, alpha: false, cover: false, budget: 360 * KB, crop: SCENE_CROP, glass: true, fitW: s.w };
   // гость и его «стоячий» кадр режем одним общим прямоугольником, чтобы ноги и корпус не прыгали при смене кадров

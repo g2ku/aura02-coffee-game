@@ -56,7 +56,9 @@ function render() {
   }
   addWhy();
   typoPass(app);
+  countUps();
   setupScene();
+  syncAmbient();
   updateBackButton();
   if (state.screen === "day") { catchUpDayXp(); regularTick(); }
   maybeShowLevelUp();
@@ -68,7 +70,7 @@ function render() {
     Sound.alert();
     setTimeout(() => document.querySelector(".decision")?.scrollIntoView({ behavior: "smooth", block: "center" }), 50);
   }
-  if (state.screen === "day" && state.dayShown < state.day.hours.length && !decisionWaiting(state.day) && !state.day.peak) {
+  if (state.screen === "day" && state.dayShown < state.day.hours.length && !decisionWaiting(state.day) && !state.day.peak && state.firstGuest !== "wait") {
     const tick = () => {
       if (LevelFx.open || RegFx.open) { dayTimer = setTimeout(tick, 300); return; } // пока открыт экран уровня или диалог гостя — день на паузе
       const h = state.day.hours[state.dayShown];
@@ -80,6 +82,10 @@ function render() {
     dayTimer = setTimeout(tick, state.dayShown === 0 ? 400 : HOUR_MS);
   }
 }
+
+// Тихий шум кофейни — только там, где видно кофейню (этап 20)
+const AMBIENT_SCREENS = ["hub", "day", "style", "summary"];
+function syncAmbient() { Sound.ambient(state.ambient !== false && !document.hidden && AMBIENT_SCREENS.includes(state.screen)); }
 
 // ---------- Системная кнопка «Назад» в Telegram ----------
 const BACK_SELECTOR = '.bar [data-action="to-hub"], .bar [data-action="open-quests"], .bar [data-action="open-finance"], .bar [data-action="setup-back"], .bar [data-action="back-choose"], .bar [data-action="summary-back"], .bar [data-action="open-network"], .bar [data-action="open-franchise"], .bar [data-action="fr-perks-back"], .bar [data-action="open-more"], .bar [data-action="open-reports"], .bar [data-action="open-menu-price"]';
@@ -98,7 +104,7 @@ function sceneHour() {
   const q = TEST_MODE ? /[?&]hour=(\d{1,2}(?:\.\d)?)/.exec(location.search) : null;
   if (q) return +q[1];
   if (state.screen === "day") return OPEN_HOUR + Math.min(state.dayShown, 13);
-  if (state.screen === "style") return 13;
+  if (state.screen === "style" || state.screen === "summary") return 13;
   const d = new Date(), h = d.getHours() + d.getMinutes() / 60;
   return h < 6 ? 22 : Math.max(8, Math.min(h, 21.5));
 }
@@ -123,9 +129,12 @@ function setupScene() {
   if (state.screen === "style") { if (scene.mode !== "style") { scene.clear(); scene.mode = "style"; } scene.idle(6); }
   if (state.screen === "hub") { if (scene.mode !== "hub") { scene.clear(); scene.mode = "hub"; } scene.idle(Math.max(4, Math.min(16, (state.pop || 40) / 8))); scene.configure({ broken: false }); }
   if (state.screen === "day") { if (scene.mode !== "day-" + state.dayNum) { scene.clear(); scene.mode = "day-" + state.dayNum; } scene.idle(0); }
+  if (state.screen === "summary") { if (scene.mode !== "summary") { scene.clear(); scene.mode = "summary"; } scene.idle(7); }
+  if (state.screen === "day" && state.firstGuest === "wait") scene.addTutor(); // первый гость быстрого старта ждёт тапа
   scene.attach(slot);
 }
-scene.onServe = () => { if (state.screen === "day") { Sound.coin(); serveFx(); } };
+scene.onServe = () => { if (state.screen === "day") { Sound.coin(); serveCount % 5 === 2 ? Sound.machine() : serveCount % 5 === 4 && Sound.cash(); serveFx(); } };
+scene.onFirst = () => serveFirst();
 scene.onEnter = () => state.screen === "day" && Sound.bell();
 scene.onSave = (n) => heroAction("save", n);
 scene.onUpsell = (n) => heroAction("upsell", n);
@@ -153,7 +162,12 @@ function heroAction(kind, n) {
   const plan = DAY_PLANS.find((p) => p.id === d.plan) || DAY_PLANS[0];
   const t = d.totals, L = state.ledger;
   let rev, cogs;
-  if (kind === "save") {
+  if (kind === "first") { // первый гость быстрого старта: обычная продажа капучино
+    const cup = menuOf().cappuccino;
+    n = 1; rev = cup?.price || s.price; cogs = s.cupCost;
+    t.served += 1; L.served += 1; d.firstRev = rev;
+    questEvent("cups", 1, { nosave: true });
+  } else if (kind === "save") {
     n = Math.min(t.lost, Math.max(1, Math.round(n * RUSH.saveShare)));
     if (n <= 0) return;
     rev = n * s.price * (1 + (plan.priceMod || 0) / 100);
@@ -169,12 +183,17 @@ function heroAction(kind, n) {
   }
   questEvent("taps", 1, { nosave: true });
   const profit = rev - cogs, tax = rev * CONFIG.taxRate;
-  const h = d.hero || { saved: 0, upsold: 0, profit: 0 };
-  d.hero = { saved: h.saved + (kind === "save" ? n : 0), upsold: h.upsold + (kind === "upsell" ? n : 0), profit: h.profit + profit };
+  if (kind !== "first") {
+    const h = d.hero || { saved: 0, upsold: 0, profit: 0 };
+    d.hero = { saved: h.saved + (kind === "save" ? n : 0), upsold: h.upsold + (kind === "upsell" ? n : 0), profit: h.profit + profit };
+  }
   t.revenue += rev; t.cogs += cogs;
   L.revenue += rev; L.cogs += cogs; L.taxAccrued += tax;
   state.cash += profit; state.taxOwed += tax;
   const fee = payFee(rev); // комиссия банка (этап 16)
+  d.handCash = (d.handCash || 0) + profit - fee;
+  const hud = document.getElementById("hudCash");
+  if (hud) { hud.dataset.v = Math.round(d.cashBefore + d.handCash); hud.textContent = money(d.cashBefore + d.handCash); countUps(); }
   d.profit += profit - fee; d.cashAfter += profit - fee; d.tax += tax;
   const last = state.history[state.history.length - 1];
   if (last) { last.served = t.served; last.profit = d.profit; }
@@ -182,13 +201,25 @@ function heroAction(kind, n) {
   state.heroTaps = (state.heroTaps || 0) + 1;
   kind === "save" ? haptic("medium") : haptic();
   Sound.coin();
-  popText(`+${money(profit)}`, "money");
-  flyCoins(kind === "save" ? 3 : 2);
+  if (kind === "first") { Sound.cash(); notify("success"); }
+  popText(`+${money(kind === "first" ? rev : profit)}`, "money");
+  flyCoins(kind === "first" ? 7 : kind === "save" ? 3 : 2);
   d.xp = { ...(d.xp || {}), taps: (d.xp?.taps || 0) + XP.tap };
   addXp(XP.tap, { float: true, nosave: true });
   save();
   const box = document.getElementById("heroBox");
   if (box) box.innerHTML = heroBox(d);
+}
+
+// Первый гость: налить капучино тапом (по гостю или кнопкой), после этого день идёт сам
+function serveFirst() {
+  if (state.screen !== "day" || state.firstGuest !== "wait" || !state.day) return;
+  state.firstGuest = "";
+  scene.tutorServed();
+  Sound.machine();
+  heroAction("first", 1);
+  state.toast = "";
+  render();
 }
 
 // ---------- Поделиться ----------
@@ -260,10 +291,15 @@ const actions = {
   // Быстрый старт и «Рекомендуемый набор» (этап 8)
   "quick-start": () => {
     haptic("medium");
-    state = { ...freshState(), style: state.style, characterId: "barista", name: tgName() || "Бариста", difficulty: "normal", screen: "setup" };
+    state = { ...freshState(), style: state.style, sound: state.sound, vibro: state.vibro, ambient: state.ambient, characterId: "barista", name: tgName() || "Бариста", difficulty: "normal", screen: "setup" };
     state.choices = recommendedChoices();
     openDoors();
+    // этап 20: быстрый старт ведёт сразу в первый день, где ждёт первый гость
+    state.firstGuest = "wait"; state.toast = "";
+    window.scrollTo(0, 0);
+    Sound.bell(); startDay();
   },
+  "serve-first": () => serveFirst(),
   "rec-all": () => { haptic("medium"); window.scrollTo(0, 0); go({ choices: recommendedChoices(), screen: "summary" }); },
   "rec-step": () => {
     haptic();
@@ -416,6 +452,8 @@ const actions = {
     keepScroll({ style: id });
   },
   "toggle-sound": () => { Sound.on = !state.sound; keepScroll({ sound: !state.sound }); if (Sound.on) Sound.good(); },
+  "toggle-vibro": () => { keepScroll({ vibro: state.vibro === false }); haptic("medium"); },
+  "toggle-ambient": () => keepScroll({ ambient: state.ambient === false }),
   "hints-off": () => keepScroll({ hintsOff: true }),
   "staff-bonus": (el) => {
     const i = +el.dataset.idx;
@@ -468,11 +506,14 @@ const actions = {
 app.addEventListener("toggle", (e) => { const k = e.target?.dataset?.fold; if (k) UI_OPEN[k] = e.target.open; }, true);
 app.addEventListener("click", (e) => {
   Sound.unlock();
+  setTimeout(syncAmbient, 150); // звук разрешается только после первого касания
   const el = e.target.closest("[data-action]");
   const name = el?.dataset.action;
   if (!name || !actions[name] || el.disabled) return;
   e.stopPropagation();
+  const rect = name.includes("claim") ? el.getBoundingClientRect() : null, cash = state.cash;
   actions[name](el);
+  if (rect && state.cash > cash) flyCoins(8, { rect }); // награда: монеты летят из кнопки в счётчик
 });
 
 Object.assign(screens, navScreens, opsScreens, netScreens, questScreens, frScreens, growthScreens, devScreens, socScreens, passScreens, contentScreens);
@@ -502,6 +543,7 @@ function boot() {
   setTimeout(socSync, CLOUD ? 3000 : 300); // после облака, чтобы награда за друга не перебила более свежее сохранение
   // Вернулся в игру из фона — филиалы могли накопить выручку
   document.addEventListener("visibilitychange", () => {
+    syncAmbient();
     if (document.hidden) { if (state.screen === "hub") save(); return; }
     if (state.screen === "hub") { netCheck(); checkDaily(); render(); }
   });

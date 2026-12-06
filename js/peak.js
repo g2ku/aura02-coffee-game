@@ -18,6 +18,24 @@ function peakDrinks() {
   return (on.length >= 3 ? on : MENU_ITEMS.slice(0, 3)).slice(0, 4);
 }
 const peakMult = (combo) => PEAK.combo.filter((n) => combo >= n).length;
+const peakTraining = () => !state.peakPlayed; // самый первый час пик — без штрафов и медленнее
+
+// Подсказка по ходу тренировки: какой напиток ждёт самый нетерпеливый гость и где он стоит
+function peakCoach() {
+  const r = Peak.run;
+  if (!r?.training) return;
+  const el = document.getElementById("peakHint");
+  if (!el) return;
+  const list = [...r.guests].sort((a, b) => a.id - b.id), g = [...list].sort((a, b) => a.left - b.left)[0];
+  let text = PEAK.text.wait;
+  if (g) {
+    const i = list.indexOf(g), who = list.length < 2 ? "гость" : i === 0 ? "гость слева" : i === list.length - 1 ? "гость справа" : "гость посередине";
+    text = PEAK.text.tap.replace("{drink}", peakIcon(g.order).name).replace("{who}", who);
+  }
+  if (r.elapsed < (r.praiseUntil || 0)) text = PEAK.text.streak.replace("{m}", peakMult(r.combo));
+  if (el.textContent !== text) el.textContent = text;
+  document.querySelectorAll(".peak-btn").forEach((b) => b.classList.toggle("want", !!g && b.dataset.id === g.order));
+}
 
 // «Перемотать» останавливается перед ближайшим часом пик, чтобы не пропустить его случайно
 function nextPeakStop(d) {
@@ -63,9 +81,7 @@ function peakSection(d) {
     return `
       <div class="peak ask" id="peakBox">
         <div class="kv"><b>🔥 Час пик · ${time}</b><span class="muted">${Math.round(PEAK.duration / 1000)} сек</span></div>
-        <p>В кофейне толпа! Над гостями — заказ, внизу — кнопки напитков. Верные заказы подряд дают комбо и больше чаевых.</p>
-        <p class="muted">🧐 критик — оценка ×3 · 🎒 школьник — терпеливый, но платит мало · 💼 VIP — платит много, ждать не любит.</p>
-        <p class="muted">Хорошая игра — заметно больше выручки, плохая — чуть меньше. «Бариста справятся сами» — как обычно, без бонусов и штрафа.</p>
+        <p>${peakTraining() ? PEAK.text.trainAsk : PEAK.text.ask}</p>
       </div>`;
   }
   if (pk.stage === "play" && Peak.run) {
@@ -75,7 +91,8 @@ function peakSection(d) {
         <div class="kv"><b>🔥 Час пик · ${time}</b><span class="muted" id="peakTime">${Math.ceil((PEAK.duration - r.elapsed) / 1000)} с</span></div>
         <div class="peak-timebar"><i id="peakBar" style="width:${clamp((1 - r.elapsed / PEAK.duration) * 100, 0, 100)}%"></i></div>
         <div class="peak-combo" id="peakCombo">${peakComboHtml(r)}</div>
-        ${peakOnScene() ? `<p class="muted peak-hint">Заказ — пузырём над головой гостя. Нажми напиток внизу — самый нетерпеливый гость с таким заказом получит его.</p>` : `<div class="peak-guests" id="peakGuests">${r.guests.map(peakCard).join("")}</div>`}
+        <p class="${r.training ? "peak-hint coach" : "muted peak-hint"}" id="peakHint">${r.training ? PEAK.text.wait : PEAK.text.normal}</p>
+        ${peakOnScene() ? "" : `<div class="peak-guests" id="peakGuests">${r.guests.map(peakCard).join("")}</div>`}
       </div>`;
   }
   if (pk.stage === "result" && pk.res) {
@@ -84,11 +101,12 @@ function peakSection(d) {
       <div class="peak result" id="peakBox">
         <div class="kv"><b>🔥 Час пик · ${time} — итог</b><b class="${x.q >= 0.6 ? "pos" : x.q >= 0.3 ? "gold" : "neg"}">${Math.round(x.q * 100)}% довольных</b></div>
         <div class="kv"><span class="muted">Верно ${x.correct} из ${x.total}</span><b>лучшая серия ${x.best}</b></div>
+        ${x.training ? `<p class="muted">${PEAK.text.trainDone}</p>` : ""}
         <div class="kv"><span>💰 Чаевые</span><b class="pos">+${money(x.tips)}</b></div>
         <div class="kv"><span>${x.revBonus >= 0 ? "📈 Бонус к выручке часа" : "📉 Минус к выручке часа"}</span><b class="${x.revBonus >= 0 ? "pos" : "neg"}">${signMoney(x.revBonus)}</b></div>
         <div class="kv"><span>⭐ Оценка дня</span><b class="${x.rating >= 0 ? "pos" : "neg"}">${x.rating > 0 ? "+" : ""}${dec(x.rating, 2)}</b></div>
         <div class="kv"><span>🎓 Опыт</span><b class="gold">+${Math.round(x.xp)} XP</b></div>
-        ${x.reg ? `<div class="kv"><span>⭐ ${regById(x.reg.id).icon} ${esc(firstName(regById(x.reg.id)))}</span><b class="${x.reg.ok ? "pos" : ""}">${x.reg.ok ? `дружба ${x.reg.fr}/${GUESTS.friendMax}` : "ушёл недовольный"}</b></div>` : ""}
+        ${x.reg ? `<div class="kv"><span>⭐ ${regIco(regById(x.reg.id), "inl")} ${esc(firstName(regById(x.reg.id)))}</span><b class="${x.reg.ok ? "pos" : ""}">${x.reg.ok ? `дружба ${x.reg.fr}/${GUESTS.friendMax}` : "ушёл недовольный"}</b></div>` : ""}
       </div>`;
   }
   return "";
@@ -109,9 +127,9 @@ function peakStart() {
   if (!d?.peak || Peak.run) return;
   Sound.unlock();
   Peak.run = { hour: d.peak.hour, drinks: peakDrinks(), elapsed: 0, last: performance.now(), nextAt: 500, uid: 0, guests: [], correct: 0, angry: 0, combo: 0, shield: Math.round(frFx("comboSave")), best: 0, tips: 0, ratingSum: 0, ended: false, timer: 0,
-    tipScale: clamp(d.hours[d.peak.hour].served / PEAK.refGuests, PEAK.tipScale[0], PEAK.tipScale[1]) * (1 + regFx("tipsPct") / 100) };
+    tipScale: clamp(d.hours[d.peak.hour].served / PEAK.refGuests, PEAK.tipScale[0], PEAK.tipScale[1]) * (1 + regFx("tipsPct") / 100), training: peakTraining() };
   const drinks = Peak.run.drinks;
-  if (Math.random() < PEAK.reg.chance) { Peak.run.regPick = regPeakPick(drinks); Peak.run.regAt = rand(0.15, 0.5) * PEAK.duration; }
+  if (!Peak.run.training && Math.random() < PEAK.reg.chance) { Peak.run.regPick = regPeakPick(drinks); Peak.run.regAt = rand(0.15, 0.5) * PEAK.duration; }
   d.peak.stage = "play";
   haptic("medium"); Sound.bell();
   go({});
@@ -131,13 +149,13 @@ function peakSkip() {
 
 function peakNewGuest(r) {
   const t = clamp(r.elapsed / PEAK.duration, 0, 1);
-  const kind = pickWeighted(PEAK.kinds);
+  const kind = r.training ? PEAK.kinds[0] : pickWeighted(PEAK.kinds);
   const drink = pickWeighted(r.drinks, (x) => x.pop);
   const taken = new Set(r.guests.map((g) => g.order));
   // чтобы не было двух гостей с одним заказом подряд — пробуем выбрать другой
   const free = r.drinks.filter((x) => !taken.has(x.id));
   const it = free.length && Math.random() < 0.7 ? pickWeighted(free, (x) => x.pop) : drink;
-  const pat = 1 + regFx("patience") / 100;
+  const pat = (1 + regFx("patience") / 100) * (r.training ? PEAK.train.patience : 1);
   let patience = lerp(PEAK.patience[0], PEAK.patience[1], t) * kind.patience * pat;
   let g = { id: ++r.uid, kind, order: it.id, face: kind.face || PEAK.faces[randInt(0, PEAK.faces.length - 1)], patience, left: patience };
   if (r.regPick && !r.regSpawned && r.elapsed >= r.regAt) { // постоянный гость с ⭐
@@ -149,7 +167,7 @@ function peakNewGuest(r) {
   r.guests.push(g);
   if (!peakOnScene()) document.getElementById("peakGuests")?.insertAdjacentHTML("beforeend", peakCard(g));
   Sound.tone("peakIn", [880], { type: "sine", vol: 0.025, len: 0.06, throttle: 150 });
-  r.nextAt = r.elapsed + lerp(PEAK.arrive[0], PEAK.arrive[1], t) * rand(0.8, 1.2);
+  r.nextAt = r.elapsed + lerp(PEAK.arrive[0], PEAK.arrive[1], t) * rand(0.8, 1.2) * (r.training ? PEAK.train.arrive : 1);
 }
 
 function peakRemoveCard(g, cls) {
@@ -195,6 +213,7 @@ function peakServe(g) {
   peakFloat(`+${fmt(tip)} ₸`, g, g.kind.id === "vip" ? "vip" : "");
   if (g.reg) { r.regRes = regPeakWin(g.reg); peakFloat(`❤️ дружба ${r.regRes.fr}/${GUESTS.friendMax}`, null, "vip"); }
   peakCombo(r);
+  if (r.training && mult > before) r.praiseUntil = r.elapsed + 1500;
   if (mult > before && (mult === 3 || mult === 5)) { Sound.combo(mult); haptic("heavy"); document.getElementById("peakCombo")?.classList.add("shake-big"); }
   else { Sound.coin(); haptic(); }
 }
@@ -243,10 +262,11 @@ function peakTick() {
   r.last = now;
   r.elapsed += dt;
   for (const g of [...r.guests]) { g.left -= dt; if (g.left <= 0) peakAngry(g); }
-  if (r.elapsed < PEAK.duration && r.guests.length < PEAK.maxQueue && r.elapsed >= r.nextAt) peakNewGuest(r);
+  if (r.elapsed < PEAK.duration && r.guests.length < (r.training ? PEAK.train.maxQueue : PEAK.maxQueue) && r.elapsed >= r.nextAt) peakNewGuest(r);
   const t = document.getElementById("peakTime"), b = document.getElementById("peakBar");
   if (t) t.textContent = `${Math.max(0, Math.ceil((PEAK.duration - r.elapsed) / 1000))} с`;
   if (b) b.style.width = clamp((1 - r.elapsed / PEAK.duration) * 100, 0, 100) + "%";
+  peakCoach();
   if (r.elapsed >= PEAK.duration && (!r.guests.length || r.elapsed >= PEAK.duration + PEAK.grace)) peakFinish();
 }
 
@@ -257,8 +277,9 @@ function peakFinish() {
   const total = r.correct + r.angry;
   const q = total ? r.correct / total : 0;
   const basis = d.hours[r.hour].revenue;
-  const revBonus = total >= PEAK.minGuests ? Math.round(basis * lerp(PEAK.revMin, PEAK.revMax, q) / 10) * 10 : 0;
-  const rating = clamp(r.ratingSum, PEAK.rating.min, PEAK.rating.max);
+  let revBonus = total >= PEAK.minGuests ? Math.round(basis * lerp(PEAK.revMin, PEAK.revMax, q) / 10) * 10 : 0;
+  let rating = clamp(r.ratingSum, PEAK.rating.min, PEAK.rating.max);
+  if (r.training) { revBonus = Math.max(0, revBonus); rating = Math.max(0, rating); }
   const money_ = revBonus + r.tips;
   const xp = r.correct * PEAK.xpOrder + (total >= PEAK.minGuests ? PEAK.xpBonus * q : 0);
 
@@ -271,7 +292,7 @@ function peakFinish() {
   const ratings = [...state.ratings]; ratings[ratings.length - 1] = d.rating;
   const history = [...state.history];
   history[history.length - 1] = { ...history[history.length - 1], profit: d.profit, rating: d.rating };
-  const res = { hour: OPEN_HOUR + r.hour, correct: r.correct, total, best: r.best, tips: r.tips, revBonus, rating, xp, q, reg: r.regRes ? { id: r.regRes.id, ok: r.regRes.ok, fr: r.regRes.fr, maxed: !!r.regRes.maxed } : null };
+  const res = { training: r.training, hour: OPEN_HOUR + r.hour, correct: r.correct, total, best: r.best, tips: r.tips, revBonus, rating, xp, q, reg: r.regRes ? { id: r.regRes.id, ok: r.regRes.ok, fr: r.regRes.fr, maxed: !!r.regRes.maxed } : null };
   logPeak(true, OPEN_HOUR + r.hour, Math.round(q * 100), r.best);
   d.peaks = [...(d.peaks || []), res];
   d.peaksDone = { ...(d.peaksDone || {}), [r.hour]: "done" };
