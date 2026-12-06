@@ -16,12 +16,13 @@ const SC = {
   machine2: [178, 262, 268, 342],
   showcase: [226, 280, 312, 350],
   cups: [228, 326, 314, 352],
-  // где стоят бариста: x — по центру, foot — линия ног, h — высота (px картинки), key — картинка
-  baristaSlots: [
-    { x: 205, foot: 420, h: 204, stage1: true },
-    { x: 78, foot: 406, h: 214 },
-    { x: 296, foot: 424, h: 212 },
-  ],
+  // где стоят бариста: x — по центру, top — макушка, h — высота фигуры (px картинки). Талия ≈ 55% высоты.
+  // Бариста стоят ТОЛЬКО там, где перед торсом нет высокого предмета: на ступени 1 — между кофемолкой и краем стойки
+  // (столешница режет фигуру по талии), с ступени 2 свободного места нет, поэтому фигуры «подняты» за машинами:
+  // видны голова, плечи, грудь и фартук до верхнего края машины/витрины. Меньше бариста, чем мест — лишние места пустые.
+  baristaSlotsFor: (stage) => stage >= 2
+    ? [{ x: 222, top: 176, h: 196 }, { x: 96, top: 156, h: 196 }, { x: 288, top: 176, h: 184 }]
+    : [{ x: 222, top: 238, h: 192 }, { x: 286, top: 246, h: 180 }],
   baristaKeys: ["st_c_barista", "barista_c_2", "barista_c_3"],
   lamps: [[159, 150], [205, 158], [243, 180], [718, 182], [745, 185], [815, 160], [855, 145]],
   steam: [[103, 330], [252, 337]],      // кофемашина 1 и чашки на стойке (вторая машина — в steam2)
@@ -353,13 +354,12 @@ const SC_K = 360 / SC.w;
     c.drawImage(im, 0, 0, SC.w, SC.h);
 
     // бариста за стойкой
-    const nb = Math.min(3, Math.max(1, cfg.baristas));
-    const slots = st >= 2 ? [SC.baristaSlots[1], SC.baristaSlots[0], SC.baristaSlots[2]] : [SC.baristaSlots[0], SC.baristaSlots[1], SC.baristaSlots[2]];
+    const slots = SC.baristaSlotsFor(st), nb = Math.min(slots.length, Math.max(1, cfg.baristas));
     for (let i = 0; i < nb; i++) {
       const sl = slots[i], img = Assets.get(SC.baristaKeys[i]);
       if (!img) continue;
-      const hh = sl.h, w = hh * img.naturalWidth / img.naturalHeight, bob = Math.sin(this.t / 420 + i * 1.7) * 1.6, sway = Math.sin(this.t / 900 + i * 1.3) * 0.012;
-      c.save(); c.translate(sl.x, sl.foot); c.rotate(REDUCED ? 0 : sway); c.drawImage(img, -w / 2, -hh + (REDUCED ? 0 : bob), w, hh); c.restore();
+      const hh = sl.h, w = hh * img.naturalWidth / img.naturalHeight, bob = Math.sin(this.t / 420 + i * 1.7) * 1.2, sway = Math.sin(this.t / 900 + i * 1.3) * 0.012;
+      c.save(); c.translate(sl.x, sl.top + hh * 0.55); c.rotate(REDUCED ? 0 : sway); c.drawImage(img, -w / 2, -hh * 0.55 + (REDUCED ? 0 : bob), w, hh); c.restore();
     }
     this.fgC(im, k);   // стойка и машины — поверх бариста
 

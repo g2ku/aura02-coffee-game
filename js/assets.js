@@ -15,6 +15,7 @@ const Assets = (() => {
   const cache = {};
   const listeners = [];
   const FORCE = typeof TEST_MODE !== "undefined" && TEST_MODE && /[?&]assets\b/.test(location.search); // ?test&assets — проверяем всё заново
+  const ABSENT = new Set(typeof ASSET_ABSENT !== "undefined" ? ASSET_ABSENT : []);
   const MISS_KEY = "aura02_asset_miss_v" + ASSET_VER;
   let miss = {};
   try {
@@ -39,7 +40,7 @@ const Assets = (() => {
     if (e) return e;
     e = cache[key] = { st: "load", img: null, url: "" };
     if (!ASSETS[key]) { e.st = "fail"; return e; }
-    if (miss[key]) { e.st = "fail"; return e; }
+    if (miss[key] || (!FORCE && ABSENT.has(key))) { e.st = "fail"; return e; } // файла заведомо нет (assets/absent.js) — не стучимся
     const go = (n = 0) => {
       const im = new Image();
       const next = () => (n + 1 < EXTS.length ? go(n + 1) : fail(e, key)); // не нашли .webp — пробуем .png

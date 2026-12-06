@@ -195,6 +195,7 @@ async function prepOne(sharp, file, job, dry) {
     } catch (e) { warn++; console.log(`✗  ${rel}: ${e.message}`); }
   }
   console.log(`\nГотово: ${ok} ок, ${warn} с замечаниями, ${skip} пропущено. Итого webp: ${(total / KB).toFixed(0)} КБ.`);
+  if (!args.dry) { const n = require("../assets-absent")().length; console.log(`Слотов без картинки: ${n} (assets/absent.js обновлён).`); }
   if (!args.dry) console.log("Дальше: подними ASSET_VER в data.js на 1 (чтобы игра перепроверила файлы) и открой ?test&assets.");
 })().catch((e) => { console.error(e); process.exit(1); });
 
