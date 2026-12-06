@@ -21,6 +21,21 @@ function typoPass(root) {
     if (r !== t) n.nodeValue = r;
   }
 }
+// Панель вкладок: у экранов с вкладками кнопка «← На главную» не нужна (её роль у вкладок и у «Назад» Telegram) — прячем, но оставляем в DOM для BACK_SELECTOR
+function tabsLayout() {
+  const on = !!tabOfScreen();
+  app.classList.toggle("has-tabs", on);
+  if (!on) { app.classList.remove("no-bar"); return; }
+  const to = state.screen === "supply" ? "open-menu-price" : tabOfScreen() === "more" && state.screen !== "more" ? "open-more" : ""; // «Назад» ведёт на уровень выше: из «Ещё»-разделов — в «Ещё», со склада — в «Меню»
+  app.querySelectorAll(".bar").forEach((b) => {
+    const btns = b.querySelectorAll("button");
+    if (btns.length === 1 && btns[0].dataset.action === "to-hub") {
+      if (to) btns[0].dataset.action = to;
+      b.classList.add("back-only");
+    }
+  });
+  app.classList.toggle("no-bar", !app.querySelector(".bar:not(.back-only)"));
+}
 let lastScreen = null;
 let lastDecisionScrolled = -1;
 function render() {
@@ -32,7 +47,8 @@ function render() {
   logScreen();
   if (state.screen === "day") preparePeak();
   if (state.screen === "hub") { questTick(); socClaim(); }
-  app.innerHTML = (screens[state.screen] || screens.intro)();
+  app.innerHTML = (screens[state.screen] || screens.intro)() + tabBar();
+  tabsLayout();
   if (state.screen === "name") {
     document.getElementById("nameInput").addEventListener("keydown", (e) => e.key === "Enter" && actions["confirm-name"]());
   }
@@ -64,7 +80,7 @@ function render() {
 }
 
 // ---------- Системная кнопка «Назад» в Telegram ----------
-const BACK_SELECTOR = '.bar [data-action="to-hub"], .bar [data-action="open-quests"], .bar [data-action="open-finance"], .bar [data-action="setup-back"], .bar [data-action="back-choose"], .bar [data-action="summary-back"], .bar [data-action="open-network"], .bar [data-action="open-franchise"], .bar [data-action="fr-perks-back"]';
+const BACK_SELECTOR = '.bar [data-action="to-hub"], .bar [data-action="open-quests"], .bar [data-action="open-finance"], .bar [data-action="setup-back"], .bar [data-action="back-choose"], .bar [data-action="summary-back"], .bar [data-action="open-network"], .bar [data-action="open-franchise"], .bar [data-action="fr-perks-back"], .bar [data-action="open-more"], .bar [data-action="open-reports"], .bar [data-action="open-menu-price"]';
 const tgBack = tg?.BackButton && tg.isVersionAtLeast?.("6.1") ? tg.BackButton : null;
 tgBack?.onClick(() => app.querySelector(BACK_SELECTOR)?.click());
 function updateBackButton() {
@@ -95,7 +111,7 @@ function setupScene() {
     baristas: Math.min(4, s.baristas), machines: 1 + upLevel("machine_up"), pastry: s.pastry.rate > 0,
     plants: furn === "design" ? 2 : furn === "cozy" ? 1 : 0 + (upLevel("terrace") ? 1 : 0),
     lights: furn === "design" || upLevel("terrace") > 0, price: Math.min(...Object.values(menuOf()).filter((m) => m.on).map((m) => m.price)), weather: weatherId || "cloud",
-    dim: state.screen === "hub",
+    dim: state.screen === "hub" && !(state.style === "c"),
     theme: ptTheme(), decor: atMain() ? { ...(state.decor || {}), ...cosmDecor(), ...flagDecor(), ...projDecor() } : {},
     event: activeEvent()?.deco || "",
     level: curLevel(), hour: sceneHour(), style: state.style || "",
@@ -345,7 +361,7 @@ const actions = {
     const box = document.getElementById("importBox");
     try {
       state = importCode(box.value);
-      migrateEcon(); migrateOps(); migrateReal(); migrateXp(); migrateNet(); migrateQuests(); migrateFr(); migrateLate(); migrateSoc(); migratePass(); migrateContent();
+      migrateStyle(); migrateEcon(); migrateOps(); migrateReal(); migrateXp(); migrateNet(); migrateQuests(); migrateFr(); migrateLate(); migrateSoc(); migratePass(); migrateContent();
       save(); notify("success"); Sound.good();
       window.scrollTo(0, 0);
       go({ toast: `✅ Прогресс загружен: день ${state.dayNum}, ${money(state.cash)}.` });
@@ -424,8 +440,8 @@ const actions = {
     const rec = isRecordDay(d) ? " Это мой рекорд!" : "";
     shareText(`☕ Моя кофейня Aura02 Coffee, день ${d.dayNum}: ${t.served} чашек, ★ ${d.rating}, ${signMoney(d.profit)} за день.${rec} Сможешь лучше?`);
   },
-  "share-month": () => {
-    const r = state.report;
+  "share-month": (el) => {
+    const r = (el?.dataset.month && (state.reports || []).find((x) => x.month === +el.dataset.month)) || state.report;
     shareText(`📊 Месяц ${r.month} в моей кофейне Aura02 Coffee: ${signMoney(statement(r).net)}, ☕ ${fmt(r.served)} чашек, ★ ${dec(r.avgRating)}. Попробуй открыть свою!`);
   },
   "share-win": () => shareText(`👑 Моя сеть Aura02 Coffee: ${pointCount()} кофеен за ${daysWord(state.dayNum)}, выручка сети ${money(netMonthRevenue())} в месяц! Сможешь быстрее?`),
@@ -445,6 +461,8 @@ const actions = {
   reset: () => resetGame(),
 };
 
+// Свёрнутые блоки запоминают, открыты они или нет (между перерисовками экрана)
+app.addEventListener("toggle", (e) => { const k = e.target?.dataset?.fold; if (k) UI_OPEN[k] = e.target.open; }, true);
 app.addEventListener("click", (e) => {
   Sound.unlock();
   const el = e.target.closest("[data-action]");
@@ -454,8 +472,8 @@ app.addEventListener("click", (e) => {
   actions[name](el);
 });
 
-Object.assign(screens, opsScreens, netScreens, questScreens, frScreens, growthScreens, devScreens, socScreens, passScreens, contentScreens);
-Object.assign(actions, opsActions, netActions, questActions, frActions, growthActions, devActions, socActions, passActions, contentActions);
+Object.assign(screens, navScreens, opsScreens, netScreens, questScreens, frScreens, growthScreens, devScreens, socScreens, passScreens, contentScreens);
+Object.assign(actions, navActions, opsActions, netActions, questActions, frActions, growthActions, devActions, socActions, passActions, contentActions);
 
 function boot() {
   Sound.on = state.sound !== false;

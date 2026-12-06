@@ -1,4 +1,4 @@
-# Промпты для картинок Aura02 Coffee (Gemini)
+# Промпты для картинок Aura02 Coffee (Gemini) — стиль C «Сочный вектор»
 
 Всё в игре **необязательно**: нет картинки — игра рисует по-старому. Каждая готовая картинка просто «встаёт» на своё место. Сколько осталось — смотри на странице проверки `index.html?test&assets` (открой игру с таким хвостом в адресе).
 
@@ -26,12 +26,60 @@
 ## Стиль-якорь (уже вставлен в начало каждого промпта ниже)
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark.
 ```
 
 Общий ракурс сцены игры: **плоский вид «прямо в лоб»** (как театральная сцена): задняя стена, внизу пол, горизонт пола на 68% высоты картинки. Персонажи и мебель — тоже строго спереди/сбоку, без перспективы и изометрии. Тогда всё из разных картинок складывается в одну сцену.
 
 > Для «зелёного фона» (прозрачные картинки) к каждому промпту уже добавлено: `isolated on a flat solid #00ff00 green background, no shadow on the background`.
+
+## Стиль C: как делать картинки (читать перед началом)
+Выбран стиль **C «Сочный вектор»** (правила и палитра — в `STYLE.md`). Главное отличие от старого подхода: **сцена кофейни — одна целая картинка** со стойкой, столами и окном (а не набор слотов «стена + предметы»). Растёт кофейня — правим предыдущую картинку в Gemini («add a second espresso machine…»), а не рисуем заново.
+
+Порядок работы:
+1. Сцена целиком (ступень 1) → сохранить как референс.
+2. Передняя панель стойки отдельным слоем (бариста стоят «за» ней).
+3. Бариста (с референсом сцены) → гости → иконки напитков (с референсом капучино) → окна → ступени сцены → карта города.
+4. Для каждой следующей картинки прикладывай референс и пиши: «Keep exactly the same art style, line quality, palette and lighting as the attached image.»
+
+Готовые промпты для нового подхода (подставь `[STYLE]` = якорь выше):
+
+**Заставка (вертикальная):**
+```text
+[STYLE] Vertical phone splash screen 9:19.5: the same cozy coffee shop seen straight from the front, morning light, the young Kazakh barista woman with a dark bun and caramel apron waving hello behind the counter (visible from the waist up, counter in front of her), steam rising from a cappuccino on the counter, snowy Almaty mountains in the big window. Keep the top 30% calm and empty (soft cream wall) for the game logo and the bottom 20% calm (wooden floor) for a button.
+```
+
+**Передняя панель стойки (отдельный слой):**
+```text
+[STYLE] Only the front wooden panel of the coffee counter from the attached scene, exactly the same shape, colors and position, everything else removed. Isolated on a flat solid #00ff00 green background, no shadow on the background. Wide image, same width as the scene.
+```
+
+**Гости (по одному на картинку, 6–8 штук):**
+```text
+[STYLE] A cute chibi coffee shop guest, [young Kazakh man in a puffer jacket and beanie / office woman with a laptop bag / student with a backpack / grandfather in a flat cap / mom with a stroller / IT guy with headphones], full body, standing, three-quarter view facing left, big head and small body, same proportions as the attached barista. Isolated on a flat solid #00ff00 green background, no shadow on the background. Tall 3:4 image.
+```
+
+**Иконки напитков (прикладывать капучино C):**
+```text
+[STYLE] A single [latte in a tall glass / americano in a white cup / raf with whipped foam in a glass / espresso in a small cup / matcha latte / cocoa with marshmallows / iced latte with ice cubes / black tea in a glass with a saucer], game item icon, three-quarter view from slightly above, same size and lighting as the attached cappuccino. Isolated on a flat solid #00ff00 green background, no shadow on the background. Square 1:1 image.
+```
+
+**Окно (4 варианта, правка сцены):**
+```text
+[STYLE] Edit the attached coffee shop scene: change only the view in the big window to [evening with a pink-orange sky and city lights turning on / night with dark blue sky, stars and glowing city windows / rainy day with grey clouds and rain streaks on the glass / heavy snowfall]. Keep everything else exactly the same.
+```
+
+**Ступень сцены (правка предыдущей картинки):**
+```text
+[STYLE] Edit the attached coffee shop scene: add a second espresso machine on the counter, a glass pastry showcase with croissants, and a glowing neon sign shape on the back wall (no letters). Keep everything else exactly the same: camera, furniture positions, colors, lighting.
+```
+
+**Карта города:**
+```text
+[STYLE] Top-down illustrated map of a cozy stylized city at the foot of snowy mountains (Almaty), 8 small distinct districts as cute building clusters: IT park with glass towers, university campus, business center, old central square with a theater, railway station, residential blocks, shopping mall, riverside embankment with a promenade. Soft paths connect the districts, mountains along the top edge, a river along the bottom. Vertical 3:4 image, calm areas around each district for labels.
+```
+
+> Слоты ниже (фоны, предметы, бариста, гости, портреты…) остались от прежней раскладки «стена + предметы»; якорь в них уже заменён на стиль C, и они работают как раньше. Когда сцена целиком (этап 19б) заменит их, лишние слоты уберём.
 
 ## 1. Фоны интерьера (9 шт.) — папка `assets/bg/`
 Только **стена и пол**. Окно, дверь, меню-доска, стойка, столы, люди рисуются игрой поверх, поэтому на картинке их быть **не должно**. Следи, чтобы линия, где стена переходит в пол, была на ~68% высоты (примерно 300 px из 440).
@@ -42,7 +90,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Empty cafe interior, straight-on flat front view. The back wall fills the top 68% of the image: dark warm brown wall with subtle brick pattern, medium-brown wooden plank floor. The floor fills the bottom 32% with a straight horizontal floor line (no perspective). A thin darker baseboard where wall meets floor. NO windows, NO doors, NO furniture, NO plants, NO people, NO signs or pictures — only wall and floor. Aspect ratio 720:440 (about 16:10).
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Empty cafe interior, straight-on flat front view. The back wall fills the top 68% of the image: dark warm brown wall with subtle brick pattern, medium-brown wooden plank floor. The floor fills the bottom 32% with a straight horizontal floor line (no perspective). A thin darker baseboard where wall meets floor. NO windows, NO doors, NO furniture, NO plants, NO people, NO signs or pictures — only wall and floor. Aspect ratio 720:440 (about 16:10).
 ```
 
 #### `bg/bg_scandi.png` — Скандинавский
@@ -51,7 +99,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Empty cafe interior, straight-on flat front view. The back wall fills the top 68% of the image: light beige-white plaster wall with soft texture, light honey-colored oak floor. The floor fills the bottom 32% with a straight horizontal floor line (no perspective). A thin darker baseboard where wall meets floor. NO windows, NO doors, NO furniture, NO plants, NO people, NO signs or pictures — only wall and floor. Aspect ratio 720:440 (about 16:10).
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Empty cafe interior, straight-on flat front view. The back wall fills the top 68% of the image: light beige-white plaster wall with soft texture, light honey-colored oak floor. The floor fills the bottom 32% with a straight horizontal floor line (no perspective). A thin darker baseboard where wall meets floor. NO windows, NO doors, NO furniture, NO plants, NO people, NO signs or pictures — only wall and floor. Aspect ratio 720:440 (about 16:10).
 ```
 
 #### `bg/bg_loft.png` — Лофт
@@ -60,7 +108,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Empty cafe interior, straight-on flat front view. The back wall fills the top 68% of the image: dark grey concrete and raw brick wall in graphite tones, dark polished concrete floor. The floor fills the bottom 32% with a straight horizontal floor line (no perspective). A thin darker baseboard where wall meets floor. NO windows, NO doors, NO furniture, NO plants, NO people, NO signs or pictures — only wall and floor. Aspect ratio 720:440 (about 16:10).
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Empty cafe interior, straight-on flat front view. The back wall fills the top 68% of the image: dark grey concrete and raw brick wall in graphite tones, dark polished concrete floor. The floor fills the bottom 32% with a straight horizontal floor line (no perspective). A thin darker baseboard where wall meets floor. NO windows, NO doors, NO furniture, NO plants, NO people, NO signs or pictures — only wall and floor. Aspect ratio 720:440 (about 16:10).
 ```
 
 #### `bg/bg_emerald.png` — Изумруд
@@ -69,7 +117,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Empty cafe interior, straight-on flat front view. The back wall fills the top 68% of the image: deep emerald-green painted wall with fine wainscoting, warm wooden floor. The floor fills the bottom 32% with a straight horizontal floor line (no perspective). A thin darker baseboard where wall meets floor. NO windows, NO doors, NO furniture, NO plants, NO people, NO signs or pictures — only wall and floor. Aspect ratio 720:440 (about 16:10).
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Empty cafe interior, straight-on flat front view. The back wall fills the top 68% of the image: deep emerald-green painted wall with fine wainscoting, warm wooden floor. The floor fills the bottom 32% with a straight horizontal floor line (no perspective). A thin darker baseboard where wall meets floor. NO windows, NO doors, NO furniture, NO plants, NO people, NO signs or pictures — only wall and floor. Aspect ratio 720:440 (about 16:10).
 ```
 
 #### `bg/bg_terra.png` — Терракота
@@ -78,7 +126,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Empty cafe interior, straight-on flat front view. The back wall fills the top 68% of the image: warm terracotta-orange stucco wall, dark wood-plank floor. The floor fills the bottom 32% with a straight horizontal floor line (no perspective). A thin darker baseboard where wall meets floor. NO windows, NO doors, NO furniture, NO plants, NO people, NO signs or pictures — only wall and floor. Aspect ratio 720:440 (about 16:10).
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Empty cafe interior, straight-on flat front view. The back wall fills the top 68% of the image: warm terracotta-orange stucco wall, dark wood-plank floor. The floor fills the bottom 32% with a straight horizontal floor line (no perspective). A thin darker baseboard where wall meets floor. NO windows, NO doors, NO furniture, NO plants, NO people, NO signs or pictures — only wall and floor. Aspect ratio 720:440 (about 16:10).
 ```
 
 #### `bg/bg_night.png` — Ночной город
@@ -87,7 +135,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Empty cafe interior, straight-on flat front view. The back wall fills the top 68% of the image: deep midnight-blue navy wall with tiny faint star-like speckles, dark blue-grey floor, moody cozy night feeling. The floor fills the bottom 32% with a straight horizontal floor line (no perspective). A thin darker baseboard where wall meets floor. NO windows, NO doors, NO furniture, NO plants, NO people, NO signs or pictures — only wall and floor. Aspect ratio 720:440 (about 16:10).
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Empty cafe interior, straight-on flat front view. The back wall fills the top 68% of the image: deep midnight-blue navy wall with tiny faint star-like speckles, dark blue-grey floor, moody cozy night feeling. The floor fills the bottom 32% with a straight horizontal floor line (no perspective). A thin darker baseboard where wall meets floor. NO windows, NO doors, NO furniture, NO plants, NO people, NO signs or pictures — only wall and floor. Aspect ratio 720:440 (about 16:10).
 ```
 
 #### `bg/bg_sakura.png` — Сакура
@@ -96,7 +144,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Empty cafe interior, straight-on flat front view. The back wall fills the top 68% of the image: soft pink wall with a faint cherry-blossom branch pattern, light warm wooden floor. The floor fills the bottom 32% with a straight horizontal floor line (no perspective). A thin darker baseboard where wall meets floor. NO windows, NO doors, NO furniture, NO plants, NO people, NO signs or pictures — only wall and floor. Aspect ratio 720:440 (about 16:10).
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Empty cafe interior, straight-on flat front view. The back wall fills the top 68% of the image: soft pink wall with a faint cherry-blossom branch pattern, light warm wooden floor. The floor fills the bottom 32% with a straight horizontal floor line (no perspective). A thin darker baseboard where wall meets floor. NO windows, NO doors, NO furniture, NO plants, NO people, NO signs or pictures — only wall and floor. Aspect ratio 720:440 (about 16:10).
 ```
 
 #### `bg/bg_steppe.png` — Степь
@@ -105,7 +153,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Empty cafe interior, straight-on flat front view. The back wall fills the top 68% of the image: olive-green wall with a subtle kazakh-steppe ornament pattern, warm brown wooden floor. The floor fills the bottom 32% with a straight horizontal floor line (no perspective). A thin darker baseboard where wall meets floor. NO windows, NO doors, NO furniture, NO plants, NO people, NO signs or pictures — only wall and floor. Aspect ratio 720:440 (about 16:10).
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Empty cafe interior, straight-on flat front view. The back wall fills the top 68% of the image: olive-green wall with a subtle kazakh-steppe ornament pattern, warm brown wooden floor. The floor fills the bottom 32% with a straight horizontal floor line (no perspective). A thin darker baseboard where wall meets floor. NO windows, NO doors, NO furniture, NO plants, NO people, NO signs or pictures — only wall and floor. Aspect ratio 720:440 (about 16:10).
 ```
 
 #### `bg/bg_gold.png` — Золотой век
@@ -114,7 +162,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Empty cafe interior, straight-on flat front view. The back wall fills the top 68% of the image: rich golden-brown art-deco wall with thin gold lines, dark parquet floor. The floor fills the bottom 32% with a straight horizontal floor line (no perspective). A thin darker baseboard where wall meets floor. NO windows, NO doors, NO furniture, NO plants, NO people, NO signs or pictures — only wall and floor. Aspect ratio 720:440 (about 16:10).
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Empty cafe interior, straight-on flat front view. The back wall fills the top 68% of the image: rich golden-brown art-deco wall with thin gold lines, dark parquet floor. The floor fills the bottom 32% with a straight horizontal floor line (no perspective). A thin darker baseboard where wall meets floor. NO windows, NO doors, NO furniture, NO plants, NO people, NO signs or pictures — only wall and floor. Aspect ratio 720:440 (about 16:10).
 ```
 
 ### Вид из окна (3 шт.)
@@ -126,7 +174,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. View out of a window during a sunny day, no window frame: bright blue sky with a few soft white clouds, simple stylized city skyline of rounded mid-rise buildings in soft blue-grey, a little green trees at the bottom. Straight-on flat view. Aspect ratio 11:9.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. View out of a window during a sunny day, no window frame: bright blue sky with a few soft white clouds, simple stylized city skyline of rounded mid-rise buildings in soft blue-grey, a little green trees at the bottom. Straight-on flat view. Aspect ratio 11:9.
 ```
 
 #### `bg/bg_window_evening.png` — Вечер
@@ -135,7 +183,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. View out of a window at sunset, no window frame: warm orange-pink-purple gradient sky, soft clouds lit gold, the same stylized city skyline as a darker bluish silhouette with a few warm lit windows. Straight-on flat view. Aspect ratio 11:9.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. View out of a window at sunset, no window frame: warm orange-pink-purple gradient sky, soft clouds lit gold, the same stylized city skyline as a darker bluish silhouette with a few warm lit windows. Straight-on flat view. Aspect ratio 11:9.
 ```
 
 #### `bg/bg_window_night.png` — Ночь
@@ -144,7 +192,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. View out of a window at night, no window frame: deep navy sky with soft stars and a crescent moon, the same stylized city skyline as dark silhouettes with many warm yellow lit windows. Straight-on flat view. Aspect ratio 11:9.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. View out of a window at night, no window frame: deep navy sky with soft stars and a crescent moon, the same stylized city skyline as dark silhouettes with many warm yellow lit windows. Straight-on flat view. Aspect ratio 11:9.
 ```
 
 ## 2. Предметы сцены (5 шт.) — папка `assets/props/`
@@ -156,7 +204,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. A cafe service counter seen straight from the front, very wide and low: warm wooden top edge slab in caramel color, dark espresso-brown front panel with vertical wooden slats. Fills the entire image width, top edge of the counter at the very top of the image, bottom at the very bottom. Aspect ratio 576:176 (wide, about 3.3:1). Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. A cafe service counter seen straight from the front, very wide and low: warm wooden top edge slab in caramel color, dark espresso-brown front panel with vertical wooden slats. Fills the entire image width, top edge of the counter at the very top of the image, bottom at the very bottom. Aspect ratio 576:176 (wide, about 3.3:1). Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
 ```
 
 #### `props/prop_table.png` — Столик
@@ -165,7 +213,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. A small round cafe table on a single pedestal leg, side elevation, light caramel wooden round top seen almost edge-on (very slight top view), dark brown leg and small round base. Centered. Aspect ratio 6:5. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. A small round cafe table on a single pedestal leg, side elevation, light caramel wooden round top seen almost edge-on (very slight top view), dark brown leg and small round base. Centered. Aspect ratio 6:5. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
 ```
 
 #### `props/prop_machine.png` — Кофемашина
@@ -174,7 +222,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. A professional two-group espresso machine seen straight from the front: brushed steel and cream body, two portafilter groups, small gauges, a tiny green indicator light on the right, drip tray at the bottom. Centered. Aspect ratio 4:3. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. A professional two-group espresso machine seen straight from the front: brushed steel and cream body, two portafilter groups, small gauges, a tiny green indicator light on the right, drip tray at the bottom. Centered. Aspect ratio 4:3. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
 ```
 
 #### `props/prop_plant.png` — Растение в горшке
@@ -183,7 +231,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. A leafy indoor plant (like a ficus or monstera) in a terracotta pot, side elevation, full plant visible, pot at the bottom. Tall and narrow composition. Aspect ratio 5:8. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. A leafy indoor plant (like a ficus or monstera) in a terracotta pot, side elevation, full plant visible, pot at the bottom. Tall and narrow composition. Aspect ratio 5:8. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
 ```
 
 #### `props/prop_showcase.png` — Витрина с выпечкой
@@ -192,7 +240,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. A small glass pastry display case seen straight from the front: wooden base, transparent glass with soft highlights, croissants, buns and a small cake inside. Aspect ratio 2:1. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. A small glass pastry display case seen straight from the front: wooden base, transparent glass with soft highlights, croissants, buns and a small cake inside. Aspect ratio 2:1. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
 ```
 
 ## 3. Бариста (5 шт.) — папка `assets/barista/`
@@ -204,7 +252,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Waist-up portrait of a friendly barista, facing the viewer, symmetrical front view, young woman with a brown ponytail, friendly smile, cream t-shirt, dark brown apron, caramel cap. Chunky simple shapes, expressive face, hands not visible. Aspect ratio 3:4. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Waist-up portrait of a friendly barista, facing the viewer, symmetrical front view, young woman with a brown ponytail, friendly smile, cream t-shirt, dark brown apron, caramel cap. Chunky simple shapes, expressive face, hands not visible. Aspect ratio 3:4. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
 ```
 
 #### `barista/barista_2.png` — Бариста 2
@@ -213,7 +261,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Waist-up portrait of a friendly barista, facing the viewer, symmetrical front view, young man with short black hair and a light beard, big smile, cream t-shirt, dark brown apron, brown cap. Chunky simple shapes, expressive face, hands not visible. Aspect ratio 3:4. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Waist-up portrait of a friendly barista, facing the viewer, symmetrical front view, young man with short black hair and a light beard, big smile, cream t-shirt, dark brown apron, brown cap. Chunky simple shapes, expressive face, hands not visible. Aspect ratio 3:4. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
 ```
 
 #### `barista/barista_3.png` — Бариста 3
@@ -222,7 +270,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Waist-up portrait of a friendly barista, facing the viewer, symmetrical front view, woman with curly dark hair and round glasses, cheerful, cream t-shirt, dark apron, no cap. Chunky simple shapes, expressive face, hands not visible. Aspect ratio 3:4. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Waist-up portrait of a friendly barista, facing the viewer, symmetrical front view, woman with curly dark hair and round glasses, cheerful, cream t-shirt, dark apron, no cap. Chunky simple shapes, expressive face, hands not visible. Aspect ratio 3:4. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
 ```
 
 #### `barista/barista_4.png` — Бариста 4
@@ -231,7 +279,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Waist-up portrait of a friendly barista, facing the viewer, symmetrical front view, young man with tanned skin, short wavy hair and a headband, relaxed smile, cream t-shirt, dark apron. Chunky simple shapes, expressive face, hands not visible. Aspect ratio 3:4. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Waist-up portrait of a friendly barista, facing the viewer, symmetrical front view, young man with tanned skin, short wavy hair and a headband, relaxed smile, cream t-shirt, dark apron. Chunky simple shapes, expressive face, hands not visible. Aspect ratio 3:4. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
 ```
 
 #### `barista/barista_5.png` — Бариста 5
@@ -240,7 +288,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Waist-up portrait of a friendly barista, facing the viewer, symmetrical front view, older woman with grey-streaked bun hair, warm kind smile, cream t-shirt, dark brown apron, small gold earrings. Chunky simple shapes, expressive face, hands not visible. Aspect ratio 3:4. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Waist-up portrait of a friendly barista, facing the viewer, symmetrical front view, older woman with grey-streaked bun hair, warm kind smile, cream t-shirt, dark brown apron, small gold earrings. Chunky simple shapes, expressive face, hands not visible. Aspect ratio 3:4. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
 ```
 
 ## 4. Гости (8 шт.) — папка `assets/guests/`
@@ -252,7 +300,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Full-body side view of a cafe guest walking pose (neutral), facing RIGHT, student guy with a backpack, hoodie and sneakers. Head about one fifth of body height, feet at the very bottom of the image. Tall and narrow composition. Aspect ratio 5:8. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Full-body side view of a cafe guest walking pose (neutral), facing RIGHT, student guy with a backpack, hoodie and sneakers. Head about one fifth of body height, feet at the very bottom of the image. Tall and narrow composition. Aspect ratio 5:8. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
 ```
 
 #### `guests/guest_2.png` — Гость 2
@@ -261,7 +309,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Full-body side view of a cafe guest walking pose (neutral), facing RIGHT, office woman in a blazer and skirt holding a small bag. Head about one fifth of body height, feet at the very bottom of the image. Tall and narrow composition. Aspect ratio 5:8. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Full-body side view of a cafe guest walking pose (neutral), facing RIGHT, office woman in a blazer and skirt holding a small bag. Head about one fifth of body height, feet at the very bottom of the image. Tall and narrow composition. Aspect ratio 5:8. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
 ```
 
 #### `guests/guest_3.png` — Гость 3
@@ -270,7 +318,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Full-body side view of a cafe guest walking pose (neutral), facing RIGHT, elderly man with a walking cap, cardigan and a cane. Head about one fifth of body height, feet at the very bottom of the image. Tall and narrow composition. Aspect ratio 5:8. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Full-body side view of a cafe guest walking pose (neutral), facing RIGHT, elderly man with a walking cap, cardigan and a cane. Head about one fifth of body height, feet at the very bottom of the image. Tall and narrow composition. Aspect ratio 5:8. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
 ```
 
 #### `guests/guest_4.png` — Гость 4
@@ -279,7 +327,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Full-body side view of a cafe guest walking pose (neutral), facing RIGHT, teenage girl with pigtails, colorful jacket and jeans. Head about one fifth of body height, feet at the very bottom of the image. Tall and narrow composition. Aspect ratio 5:8. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Full-body side view of a cafe guest walking pose (neutral), facing RIGHT, teenage girl with pigtails, colorful jacket and jeans. Head about one fifth of body height, feet at the very bottom of the image. Tall and narrow composition. Aspect ratio 5:8. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
 ```
 
 #### `guests/guest_5.png` — Гость 5
@@ -288,7 +336,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Full-body side view of a cafe guest walking pose (neutral), facing RIGHT, young man in a business suit with a laptop bag. Head about one fifth of body height, feet at the very bottom of the image. Tall and narrow composition. Aspect ratio 5:8. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Full-body side view of a cafe guest walking pose (neutral), facing RIGHT, young man in a business suit with a laptop bag. Head about one fifth of body height, feet at the very bottom of the image. Tall and narrow composition. Aspect ratio 5:8. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
 ```
 
 #### `guests/guest_6.png` — Гость 6
@@ -297,7 +345,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Full-body side view of a cafe guest walking pose (neutral), facing RIGHT, mother in a casual coat with a tote bag. Head about one fifth of body height, feet at the very bottom of the image. Tall and narrow composition. Aspect ratio 5:8. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Full-body side view of a cafe guest walking pose (neutral), facing RIGHT, mother in a casual coat with a tote bag. Head about one fifth of body height, feet at the very bottom of the image. Tall and narrow composition. Aspect ratio 5:8. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
 ```
 
 #### `guests/guest_7.png` — Гость 7
@@ -306,7 +354,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Full-body side view of a cafe guest walking pose (neutral), facing RIGHT, tourist in a bright shirt and shorts with a camera around the neck. Head about one fifth of body height, feet at the very bottom of the image. Tall and narrow composition. Aspect ratio 5:8. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Full-body side view of a cafe guest walking pose (neutral), facing RIGHT, tourist in a bright shirt and shorts with a camera around the neck. Head about one fifth of body height, feet at the very bottom of the image. Tall and narrow composition. Aspect ratio 5:8. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
 ```
 
 #### `guests/guest_8.png` — Гость 8
@@ -315,7 +363,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Full-body side view of a cafe guest walking pose (neutral), facing RIGHT, bearded man in a denim jacket and beanie. Head about one fifth of body height, feet at the very bottom of the image. Tall and narrow composition. Aspect ratio 5:8. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Full-body side view of a cafe guest walking pose (neutral), facing RIGHT, bearded man in a denim jacket and beanie. Head about one fifth of body height, feet at the very bottom of the image. Tall and narrow composition. Aspect ratio 5:8. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
 ```
 
 ## 5. Портреты постоянных гостей (40 шт.) — папка `assets/regulars/`
@@ -327,7 +375,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, kind Kazakh schoolteacher in her 40s, hair in a neat bun, cardigan, a small chalk-dust smudge, holding a notebook. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, kind Kazakh schoolteacher in her 40s, hair in a neat bun, cardigan, a small chalk-dust smudge, holding a notebook. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
 ```
 
 #### `regulars/regular_erlan.png` — Ерлан
@@ -336,7 +384,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, young Kazakh freelance programmer, messy black hair, hoodie, headphones around the neck, laptop sticker vibes. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, young Kazakh freelance programmer, messy black hair, hoodie, headphones around the neck, laptop sticker vibes. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
 ```
 
 #### `regulars/regular_raya.png` — Бабушка Рая
@@ -345,7 +393,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, cheerful grandmother with a white headscarf and rosy cheeks, knitted shawl, warm smile. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, cheerful grandmother with a white headscarf and rosy cheeks, knitted shawl, warm smile. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
 ```
 
 #### `regulars/regular_bakhyt.png` — Бахытжан
@@ -354,7 +402,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, middle-aged taxi driver with a mustache, flat cap, checkered shirt, friendly tired smile. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, middle-aged taxi driver with a mustache, flat cap, checkered shirt, friendly tired smile. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
 ```
 
 #### `regulars/regular_dinara.png` — Динара
@@ -363,7 +411,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, female medical student with a ponytail, white coat, stethoscope, stacks of notes, sleepy but cheerful. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, female medical student with a ponytail, white coat, stethoscope, stacks of notes, sleepy but cheerful. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
 ```
 
 #### `regulars/regular_vadim.png` — Вадим
@@ -372,7 +420,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, car mechanic with short hair, blue work jacket, a smudge of grease on the cheek, thumbs-up smile. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, car mechanic with short hair, blue work jacket, a smudge of grease on the cheek, thumbs-up smile. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
 ```
 
 #### `regulars/regular_gulmira.png` — Гульмира
@@ -381,7 +429,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, nurse after a night shift, medical scrub cap, tired kind eyes, light-blue scrubs, soft smile. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, nurse after a night shift, medical scrub cap, tired kind eyes, light-blue scrubs, soft smile. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
 ```
 
 #### `regulars/regular_arman.png` — Арман
@@ -390,7 +438,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, bike courier with a cycling cap and a delivery backpack, sporty, energetic grin. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, bike courier with a cycling cap and a delivery backpack, sporty, energetic grin. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
 ```
 
 #### `regulars/regular_kolya.png` — Дядя Коля
@@ -399,7 +447,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, elderly village gardener with a straw hat and a basket of apples, weathered happy face. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, elderly village gardener with a straw hat and a basket of apples, weathered happy face. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
 ```
 
 #### `regulars/regular_serik.png` — Серик
@@ -408,7 +456,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, chef in a white double-breasted jacket and tall hat, big jolly smile, small mustache. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, chef in a white double-breasted jacket and tall hat, big jolly smile, small mustache. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
 ```
 
 #### `regulars/regular_elvira.png` — Эльвира
@@ -417,7 +465,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, illustrator woman with a colorful scarf, paint on her fingers, pencil behind the ear, creative smile. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, illustrator woman with a colorful scarf, paint on her fingers, pencil behind the ear, creative smile. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
 ```
 
 #### `regulars/regular_zhanar.png` — Жанар
@@ -426,7 +474,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, schoolgirl straight-A student with braids and round glasses, school uniform, proud smile. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, schoolgirl straight-A student with braids and round glasses, school uniform, proud smile. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
 ```
 
 #### `regulars/regular_aibek.png` — Айбек
@@ -435,7 +483,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, rock guitarist with long hair, leather jacket, a guitar neck behind his shoulder, cool smirk. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, rock guitarist with long hair, leather jacket, a guitar neck behind his shoulder, cool smirk. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
 ```
 
 #### `regulars/regular_timur.png` — Тимур
@@ -444,7 +492,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, ski instructor with a sunburned face, goggles on the forehead, puffy jacket, wide smile. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, ski instructor with a sunburned face, goggles on the forehead, puffy jacket, wide smile. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
 ```
 
 #### `regulars/regular_lena.png` — Лена
@@ -453,7 +501,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, food blogger woman with a trendy outfit, a ring-light reflection in her eyes, phone in hand, glamorous smile. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, food blogger woman with a trendy outfit, a ring-light reflection in her eyes, phone in hand, glamorous smile. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
 ```
 
 #### `regulars/regular_nurlan.png` — Нурлан Маратович
@@ -462,7 +510,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, banker in a sharp dark suit and tie, neat hair, serious but polite expression. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, banker in a sharp dark suit and tie, neat hair, serious but polite expression. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
 ```
 
 #### `regulars/regular_alfiya.png` — Альфия
@@ -471,7 +519,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, cat lady with a cat on her shoulder, oversized sweater with cat-fur, gentle smile. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, cat lady with a cat on her shoulder, oversized sweater with cat-fur, gentle smile. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
 ```
 
 #### `regulars/regular_anvar.png` — Анвар
@@ -480,7 +528,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, chemist in a lab coat and safety glasses, strict perfectionist look, raised eyebrow. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, chemist in a lab coat and safety glasses, strict perfectionist look, raised eyebrow. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
 ```
 
 #### `regulars/regular_zarina.png` — Зарина
@@ -489,7 +537,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, radio host woman with big headphones and a microphone in front, expressive cheerful face. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, radio host woman with big headphones and a microphone in front, expressive cheerful face. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
 ```
 
 #### `regulars/regular_ilyas.png` — Ильяс
@@ -498,7 +546,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, poet in a dark turtleneck with a scarf, tousled hair, dreamy eyes, a notebook, rain droplets on the shoulders. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, poet in a dark turtleneck with a scarf, tousled hair, dreamy eyes, a notebook, rain droplets on the shoulders. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
 ```
 
 #### `regulars/regular_serikbai.png` — Серикбай-ага
@@ -507,7 +555,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, elderly retired food critic, grey hair, thick eyebrows, monocle-like round glasses, bow tie, intimidating stern look. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, elderly retired food critic, grey hair, thick eyebrows, monocle-like round glasses, bow tie, intimidating stern look. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
 ```
 
 #### `regulars/regular_kamila.png` — Камила
@@ -516,7 +564,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, glamorous actress with wavy hair, sunglasses pushed up, elegant scarf, star-like confident smile. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, glamorous actress with wavy hair, sunglasses pushed up, elegant scarf, star-like confident smile. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
 ```
 
 #### `regulars/regular_kenzhe.png` — Кенжебай-ата
@@ -525,7 +573,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, wise elderly Kazakh aksakal with a white beard, traditional kalpak hat, deep kind wrinkles. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, wise elderly Kazakh aksakal with a white beard, traditional kalpak hat, deep kind wrinkles. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
 ```
 
 #### `regulars/regular_rustem.png` — Рустем
@@ -534,7 +582,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, mysterious incognito businessman with sunglasses, cap pulled low and a raised collar, subtle smile. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, mysterious incognito businessman with sunglasses, cap pulled low and a raised collar, subtle smile. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
 ```
 
 #### `regulars/regular_ayaz.png` — Аяз Ата (событие)
@@ -543,7 +591,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, Kazakh winter Santa (Ayaz Ata) with a white beard, blue fur-trimmed coat and hat, snowflakes, jolly. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, Kazakh winter Santa (Ayaz Ata) with a white beard, blue fur-trimmed coat and hat, snowflakes, jolly. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
 ```
 
 #### `regulars/regular_nurzhan.png` — Нуржан-ага (событие)
@@ -552,7 +600,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, elderly dombra player in a traditional Kazakh chapan and tubeteika hat, holding a dombra, gentle smile. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, elderly dombra player in a traditional Kazakh chapan and tubeteika hat, holding a dombra, gentle smile. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
 ```
 
 #### `regulars/regular_madina.png` — Мадина (событие)
@@ -561,7 +609,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, young florist woman with a flower crown and a bouquet, spring dress, bright happy smile. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, young florist woman with a flower crown and a bouquet, spring dress, bright happy smile. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
 ```
 
 #### `regulars/regular_jack.png` — Джек (событие)
@@ -570,7 +618,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, person in a big pumpkin-head costume with a carved smile, playful spooky-cute, orange tones, tiny bat accessory. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, person in a big pumpkin-head costume with a carved smile, playful spooky-cute, orange tones, tiny bat accessory. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
 ```
 
 #### `regulars/regular_madiyar.png` — Мадияр Ержанович (Астана)
@@ -579,7 +627,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, middle-aged Kazakh man in a neat grey suit and tie with a ministry lanyard badge, calm formal expression, short dark hair. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, middle-aged Kazakh man in a neat grey suit and tie with a ministry lanyard badge, calm formal expression, short dark hair. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
 ```
 
 #### `regulars/regular_zhanel.png` — Жанель (Астана)
@@ -588,7 +636,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, young Kazakh woman student with headphones around her neck and an English textbook, long dark hair, friendly curious smile. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, young Kazakh woman student with headphones around her neck and an English textbook, long dark hair, friendly curious smile. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
 ```
 
 #### `regulars/regular_ilya.png` — Илья (Астана)
@@ -597,7 +645,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, young courier in a thick puffy jacket and a frosty scarf, fur ushanka hat with frost, rosy cheeks, delivery backpack straps, shivering but cheerful. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, young courier in a thick puffy jacket and a frosty scarf, fur ushanka hat with frost, rosy cheeks, delivery backpack straps, shivering but cheerful. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
 ```
 
 #### `regulars/regular_tolegen.png` — Төлеген-аға (Астана)
@@ -606,7 +654,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, elderly Kazakh architect with silver hair and round glasses, tubular blueprint roll under his arm, tiny sketch of a tower in his pocket, wise warm smile. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, elderly Kazakh architect with silver hair and round glasses, tubular blueprint roll under his arm, tiny sketch of a tower in his pocket, wise warm smile. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
 ```
 
 #### `regulars/regular_gulnara.png` — Гүлнар-апа (Шымкент)
@@ -615,7 +663,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, friendly middle-aged woman in a bright headscarf and apron, holding a plate of golden baursaki, warm motherly smile. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, friendly middle-aged woman in a bright headscarf and apron, holding a plate of golden baursaki, warm motherly smile. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
 ```
 
 #### `regulars/regular_azamat.png` — Азамат (Шымкент)
@@ -624,7 +672,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, young delivery guy in a helmet with a thermal delivery bag, sweaty and tired but grinning, hot summer vibe. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, young delivery guy in a helmet with a thermal delivery bag, sweaty and tired but grinning, hot summer vibe. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
 ```
 
 #### `regulars/regular_dilnoza.png` — Дильноза (Шымкент)
@@ -633,7 +681,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, glamorous singer in a sparkly stage dress holding a microphone, bold earrings, big cheerful smile. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, glamorous singer in a sparkly stage dress holding a microphone, bold earrings, big cheerful smile. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
 ```
 
 #### `regulars/regular_samat.png` — Самат-ага (Шымкент)
@@ -642,7 +690,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, older bazaar craftsman with a mustache and a skullcap (tubeteika), leather apron, sly bargaining smile, a measuring tape around his neck. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, older bazaar craftsman with a mustache and a skullcap (tubeteika), leather apron, sly bargaining smile, a measuring tape around his neck. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
 ```
 
 #### `regulars/regular_khalid.png` — Халид (Дубай)
@@ -651,7 +699,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, Emirati businessman in a white kandura and white ghutra headdress, small bowl of dates, calm dignified smile. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, Emirati businessman in a white kandura and white ghutra headdress, small bowl of dates, calm dignified smile. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
 ```
 
 #### `regulars/regular_irina.png` — Ирина (Дубай)
@@ -660,7 +708,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, smart realtor woman in a blazer with a keychain of apartment keys and a tablet, blonde hair in a bun, professional friendly smile. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, smart realtor woman in a blazer with a keychain of apartment keys and a tablet, blonde hair in a bun, professional friendly smile. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
 ```
 
 #### `regulars/regular_tom.png` — Том (Дубай)
@@ -669,7 +717,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, young tourist in a bright Hawaiian shirt with sunglasses on his head, smartphone photographing an iced coffee, sunburned nose, wide smile. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, young tourist in a bright Hawaiian shirt with sunglasses on his head, smartphone photographing an iced coffee, sunburned nose, wide smile. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
 ```
 
 #### `regulars/regular_rashid.png` — Шейх Рашид (Дубай)
@@ -678,7 +726,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, dignified elderly sheikh in an elegant white kandura and golden-trimmed bisht cloak, neat grey beard, subtle proud smile, tiny tower pin on the chest. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Square shoulders-up character portrait, facing the viewer, slight three-quarter angle, centered face with margin around, dignified elderly sheikh in an elegant white kandura and golden-trimmed bisht cloak, neat grey beard, subtle proud smile, tiny tower pin on the chest. Simple soft warm cream-to-peach gradient background (no frame, no border, no text). Same framing and scale as all other portraits in the series. Aspect ratio 1:1.
 ```
 
 ## 6. Иконки напитков (14 шт.) — папка `assets/drinks/`
@@ -690,7 +738,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Game icon of a small white espresso cup with thick golden crema on a saucer. Slightly top-down three-quarter view, centered, large with comfortable margins. Aspect ratio 1:1. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Game icon of a small white espresso cup with thick golden crema on a saucer. Slightly top-down three-quarter view, centered, large with comfortable margins. Aspect ratio 1:1. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
 ```
 
 #### `drinks/drink_americano.png` — Американо
@@ -699,7 +747,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Game icon of a tall white cup of black americano coffee with light steam. Slightly top-down three-quarter view, centered, large with comfortable margins. Aspect ratio 1:1. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Game icon of a tall white cup of black americano coffee with light steam. Slightly top-down three-quarter view, centered, large with comfortable margins. Aspect ratio 1:1. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
 ```
 
 #### `drinks/drink_cappuccino.png` — Капучино
@@ -708,7 +756,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Game icon of a wide cappuccino cup with a milk-foam heart latte art on a saucer. Slightly top-down three-quarter view, centered, large with comfortable margins. Aspect ratio 1:1. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Game icon of a wide cappuccino cup with a milk-foam heart latte art on a saucer. Slightly top-down three-quarter view, centered, large with comfortable margins. Aspect ratio 1:1. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
 ```
 
 #### `drinks/drink_latte.png` — Латте
@@ -717,7 +765,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Game icon of a tall clear glass of latte with layers of milk and coffee and a swirl of foam. Slightly top-down three-quarter view, centered, large with comfortable margins. Aspect ratio 1:1. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Game icon of a tall clear glass of latte with layers of milk and coffee and a swirl of foam. Slightly top-down three-quarter view, centered, large with comfortable margins. Aspect ratio 1:1. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
 ```
 
 #### `drinks/drink_flat.png` — Флэт уайт
@@ -726,7 +774,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Game icon of a small tulip-shaped flat white cup with neat white microfoam dot latte art. Slightly top-down three-quarter view, centered, large with comfortable margins. Aspect ratio 1:1. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Game icon of a small tulip-shaped flat white cup with neat white microfoam dot latte art. Slightly top-down three-quarter view, centered, large with comfortable margins. Aspect ratio 1:1. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
 ```
 
 #### `drinks/drink_raf.png` — Раф
@@ -735,7 +783,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Game icon of a glass mug of creamy raf coffee with a dusting of vanilla and a vanilla pod. Slightly top-down three-quarter view, centered, large with comfortable margins. Aspect ratio 1:1. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Game icon of a glass mug of creamy raf coffee with a dusting of vanilla and a vanilla pod. Slightly top-down three-quarter view, centered, large with comfortable margins. Aspect ratio 1:1. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
 ```
 
 #### `drinks/drink_matcha.png` — Матча-латте
@@ -744,7 +792,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Game icon of a glass of green matcha latte with white milk swirl and a bamboo whisk beside. Slightly top-down three-quarter view, centered, large with comfortable margins. Aspect ratio 1:1. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Game icon of a glass of green matcha latte with white milk swirl and a bamboo whisk beside. Slightly top-down three-quarter view, centered, large with comfortable margins. Aspect ratio 1:1. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
 ```
 
 #### `drinks/drink_cocoa.png` — Какао
@@ -753,7 +801,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Game icon of a mug of hot chocolate with whipped cream and small marshmallows. Slightly top-down three-quarter view, centered, large with comfortable margins. Aspect ratio 1:1. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Game icon of a mug of hot chocolate with whipped cream and small marshmallows. Slightly top-down three-quarter view, centered, large with comfortable margins. Aspect ratio 1:1. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
 ```
 
 #### `drinks/drink_ice_latte.png` — Айс-латте
@@ -762,7 +810,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Game icon of a tall glass of iced latte with ice cubes, milk layers and a straw. Slightly top-down three-quarter view, centered, large with comfortable margins. Aspect ratio 1:1. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Game icon of a tall glass of iced latte with ice cubes, milk layers and a straw. Slightly top-down three-quarter view, centered, large with comfortable margins. Aspect ratio 1:1. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
 ```
 
 #### `drinks/drink_tea.png` — Чай
@@ -771,7 +819,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Game icon of a glass teapot and small cup of hot tea with a lemon slice. Slightly top-down three-quarter view, centered, large with comfortable margins. Aspect ratio 1:1. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Game icon of a glass teapot and small cup of hot tea with a lemon slice. Slightly top-down three-quarter view, centered, large with comfortable margins. Aspect ratio 1:1. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
 ```
 
 #### `drinks/drink_spiced.png` — Пряный латте
@@ -780,7 +828,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Game icon of a festive spiced latte in a mug with a cinnamon stick, star anise and a tiny pine sprig. Slightly top-down three-quarter view, centered, large with comfortable margins. Aspect ratio 1:1. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Game icon of a festive spiced latte in a mug with a cinnamon stick, star anise and a tiny pine sprig. Slightly top-down three-quarter view, centered, large with comfortable margins. Aspect ratio 1:1. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
 ```
 
 #### `drinks/drink_kozhe.png` — Наурыз-коже латте
@@ -789,7 +837,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Game icon of a mug of Nauryz-kozhe latte, creamy, with a small tulip and wheat ears beside. Slightly top-down three-quarter view, centered, large with comfortable margins. Aspect ratio 1:1. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Game icon of a mug of Nauryz-kozhe latte, creamy, with a small tulip and wheat ears beside. Slightly top-down three-quarter view, centered, large with comfortable margins. Aspect ratio 1:1. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
 ```
 
 #### `drinks/drink_pinkraf.png` — Розовый раф
@@ -798,7 +846,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Game icon of a glass of pink raf coffee with rose petals and pink foam. Slightly top-down three-quarter view, centered, large with comfortable margins. Aspect ratio 1:1. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Game icon of a glass of pink raf coffee with rose petals and pink foam. Slightly top-down three-quarter view, centered, large with comfortable margins. Aspect ratio 1:1. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
 ```
 
 #### `drinks/drink_pumpkin.png` — Тыквенный латте
@@ -807,7 +855,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Game icon of a pumpkin spice latte in a mug with orange foam, cinnamon and a tiny carved pumpkin. Slightly top-down three-quarter view, centered, large with comfortable margins. Aspect ratio 1:1. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Game icon of a pumpkin spice latte in a mug with orange foam, cinnamon and a tiny carved pumpkin. Slightly top-down three-quarter view, centered, large with comfortable margins. Aspect ratio 1:1. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
 ```
 
 ## 7. Карта города (9 шт.) — папка `assets/map/`
@@ -818,7 +866,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Top-down stylized cartoon city map background, cozy and soft: green parks, a winding blue river with soft banks along the bottom, light beige blocks of small rounded houses, gentle roads, trees. Low contrast and calm, with fewer details in the center and wide empty areas so icons can be placed on top. No text, no labels, no icons, no markers. Aspect ratio 680:624 (almost square).
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Top-down stylized cartoon city map background, cozy and soft: green parks, a winding blue river with soft banks along the bottom, light beige blocks of small rounded houses, gentle roads, trees. Low contrast and calm, with fewer details in the center and wide empty areas so icons can be placed on top. No text, no labels, no icons, no markers. Aspect ratio 680:624 (almost square).
 ```
 
 #### `map/district_tech.png` — Район «IT-парк»
@@ -827,7 +875,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Cute isometric-free front-view map icon of a modern glass IT-park building with a small laptop sign and a green tree, a compact little scene on a small round grassy base. Centered with margins, readable at 40 px. Aspect ratio 1:1. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Cute isometric-free front-view map icon of a modern glass IT-park building with a small laptop sign and a green tree, a compact little scene on a small round grassy base. Centered with margins, readable at 40 px. Aspect ratio 1:1. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
 ```
 
 #### `map/district_uni.png` — Район «Студгородок»
@@ -836,7 +884,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Cute isometric-free front-view map icon of a university building with a graduation cap on top and a small clock tower, a compact little scene on a small round grassy base. Centered with margins, readable at 40 px. Aspect ratio 1:1. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Cute isometric-free front-view map icon of a university building with a graduation cap on top and a small clock tower, a compact little scene on a small round grassy base. Centered with margins, readable at 40 px. Aspect ratio 1:1. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
 ```
 
 #### `map/district_bc.png` — Район «Деловой квартал»
@@ -845,7 +893,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Cute isometric-free front-view map icon of a tall office business tower with glass facade and little windows, a compact little scene on a small round grassy base. Centered with margins, readable at 40 px. Aspect ratio 1:1. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Cute isometric-free front-view map icon of a tall office business tower with glass facade and little windows, a compact little scene on a small round grassy base. Centered with margins, readable at 40 px. Aspect ratio 1:1. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
 ```
 
 #### `map/district_center.png` — Район «Туристический центр»
@@ -854,7 +902,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Cute isometric-free front-view map icon of a historic tourist center building with columns and a small dome, a little flag, a compact little scene on a small round grassy base. Centered with margins, readable at 40 px. Aspect ratio 1:1. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Cute isometric-free front-view map icon of a historic tourist center building with columns and a small dome, a little flag, a compact little scene on a small round grassy base. Centered with margins, readable at 40 px. Aspect ratio 1:1. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
 ```
 
 #### `map/district_station.png` — Район «Вокзал»
@@ -863,7 +911,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Cute isometric-free front-view map icon of a railway station building with a clock and a small train in front, a compact little scene on a small round grassy base. Centered with margins, readable at 40 px. Aspect ratio 1:1. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Cute isometric-free front-view map icon of a railway station building with a clock and a small train in front, a compact little scene on a small round grassy base. Centered with margins, readable at 40 px. Aspect ratio 1:1. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
 ```
 
 #### `map/district_sleep.png` — Район «Спальный район»
@@ -872,7 +920,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Cute isometric-free front-view map icon of two cozy residential houses with chimneys and a tree, a compact little scene on a small round grassy base. Centered with margins, readable at 40 px. Aspect ratio 1:1. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Cute isometric-free front-view map icon of two cozy residential houses with chimneys and a tree, a compact little scene on a small round grassy base. Centered with margins, readable at 40 px. Aspect ratio 1:1. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
 ```
 
 #### `map/district_mall.png` — Район «ТРЦ «Aura Plaza»»
@@ -881,7 +929,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Cute isometric-free front-view map icon of a big shopping mall with colorful bags and a sign-less glass entrance, a compact little scene on a small round grassy base. Centered with margins, readable at 40 px. Aspect ratio 1:1. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Cute isometric-free front-view map icon of a big shopping mall with colorful bags and a sign-less glass entrance, a compact little scene on a small round grassy base. Centered with margins, readable at 40 px. Aspect ratio 1:1. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
 ```
 
 #### `map/district_embank.png` — Район «Набережная»
@@ -890,7 +938,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Cute isometric-free front-view map icon of a riverside embankment with a lamp post, small boat and gentle waves, a compact little scene on a small round grassy base. Centered with margins, readable at 40 px. Aspect ratio 1:1. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Cute isometric-free front-view map icon of a riverside embankment with a lamp post, small boat and gentle waves, a compact little scene on a small round grassy base. Centered with margins, readable at 40 px. Aspect ratio 1:1. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
 ```
 
 ## 8. Интерфейс (3 шт.) — папка `assets/ui/`
@@ -901,7 +949,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. A round golden medal badge with a laurel wreath border and a small ribbon at the top, glossy, the CENTER is an empty smooth warm-cream disc (no number, no text). Symmetrical, centered. Aspect ratio 1:1. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. A round golden medal badge with a laurel wreath border and a small ribbon at the top, glossy, the CENTER is an empty smooth warm-cream disc (no number, no text). Symmetrical, centered. Aspect ratio 1:1. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
 ```
 
 #### `ui/ui_chest.png` — Сундучок выручки
@@ -910,7 +958,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. A cute wooden treasure chest slightly open and overflowing with shiny gold coins, brass corners, coffee-bean emblem on the front, soft golden glow. Front 3/4 view, centered, margins. Aspect ratio 1:1. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. A cute wooden treasure chest slightly open and overflowing with shiny gold coins, brass corners, coffee-bean emblem on the front, soft golden glow. Front 3/4 view, centered, margins. Aspect ratio 1:1. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
 ```
 
 #### `ui/ui_beans.png` — Зёрна ✨
@@ -919,7 +967,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. A single glossy coffee bean with a golden shine and three tiny sparkles around it, simple and bold, readable at 20 px. Centered. Aspect ratio 1:1. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. A single glossy coffee bean with a golden shine and three tiny sparkles around it, simple and bold, readable at 20 px. Centered. Aspect ratio 1:1. Isolated on a flat solid #00ff00 green background, no ground shadow, nothing else in the frame.
 ```
 
 ## С каких картинок начать (максимум эффекта)
@@ -940,7 +988,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. View out of a cafe window, no window frame, a cold winter morning view of a modern capital: stylized futuristic glass towers, a golden tower with a ball on top and a big white tent-shaped dome, pale pink-blue sky, light snow, wind-swept flags. Simple stylized skyline, calm low contrast, no people, no text. Aspect ratio 220:180.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. View out of a cafe window, no window frame, a cold winter morning view of a modern capital: stylized futuristic glass towers, a golden tower with a ball on top and a big white tent-shaped dome, pale pink-blue sky, light snow, wind-swept flags. Simple stylized skyline, calm low contrast, no people, no text. Aspect ratio 220:180.
 ```
 
 #### `map/map_city_astana.png` — Фон карты: Астана
@@ -949,7 +997,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Top-down stylized cartoon city map background, cozy and soft, inspired by Астана: stylized futuristic glass towers, a golden tower with a ball on top and a big white tent-shaped dome, pale pink-blue sky, light snow, wind-swept flags. Low contrast and calm, with fewer details in the center and wide empty areas so icons can be placed on top. No text, no labels, no icons, no markers. Aspect ratio 680:624 (almost square).
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Top-down stylized cartoon city map background, cozy and soft, inspired by Астана: stylized futuristic glass towers, a golden tower with a ball on top and a big white tent-shaped dome, pale pink-blue sky, light snow, wind-swept flags. Low contrast and calm, with fewer details in the center and wide empty areas so icons can be placed on top. No text, no labels, no icons, no markers. Aspect ratio 680:624 (almost square).
 ```
 
 #### `bg/bg_window_shymkent.png` — Вид из окна: Шымкент
@@ -958,7 +1006,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. View out of a cafe window, no window frame, a hot sunny day in a southern city: low sand-coloured houses, a green tree-lined street, minarets and an old bazaar roof in the distance, strong yellow sun, hazy pale-blue sky. Simple stylized skyline, calm low contrast, no people, no text. Aspect ratio 220:180.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. View out of a cafe window, no window frame, a hot sunny day in a southern city: low sand-coloured houses, a green tree-lined street, minarets and an old bazaar roof in the distance, strong yellow sun, hazy pale-blue sky. Simple stylized skyline, calm low contrast, no people, no text. Aspect ratio 220:180.
 ```
 
 #### `map/map_city_shymkent.png` — Фон карты: Шымкент
@@ -967,7 +1015,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Top-down stylized cartoon city map background, cozy and soft, inspired by Шымкент: low sand-coloured houses, a green tree-lined street, minarets and an old bazaar roof in the distance, strong yellow sun, hazy pale-blue sky. Low contrast and calm, with fewer details in the center and wide empty areas so icons can be placed on top. No text, no labels, no icons, no markers. Aspect ratio 680:624 (almost square).
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Top-down stylized cartoon city map background, cozy and soft, inspired by Шымкент: low sand-coloured houses, a green tree-lined street, minarets and an old bazaar roof in the distance, strong yellow sun, hazy pale-blue sky. Low contrast and calm, with fewer details in the center and wide empty areas so icons can be placed on top. No text, no labels, no icons, no markers. Aspect ratio 680:624 (almost square).
 ```
 
 #### `bg/bg_window_dubai.png` — Вид из окна: Дубай
@@ -976,7 +1024,7 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. View out of a cafe window, no window frame, a sunny day in a futuristic desert metropolis: an ultra-tall spired glass skyscraper and other stylized towers, palm trees, a sparkling sea strip, deep blue sky with a few thin clouds. Simple stylized skyline, calm low contrast, no people, no text. Aspect ratio 220:180.
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. View out of a cafe window, no window frame, a sunny day in a futuristic desert metropolis: an ultra-tall spired glass skyscraper and other stylized towers, palm trees, a sparkling sea strip, deep blue sky with a few thin clouds. Simple stylized skyline, calm low contrast, no people, no text. Aspect ratio 220:180.
 ```
 
 #### `map/map_city_dubai.png` — Фон карты: Дубай
@@ -985,6 +1033,6 @@ STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted f
 - **Промпт:**
 
 ```text
-STYLE: cozy 2D game illustration, soft flat shading with a gentle hand-painted feel, rounded friendly shapes, thin warm-brown outlines (#3a2619), soft ambient shadows, warm coffee-shop palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, muted sage green, dusty terracotta), cheerful and cosy mood, clean readable silhouette, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Top-down stylized cartoon city map background, cozy and soft, inspired by Дубай: an ultra-tall spired glass skyscraper and other stylized towers, palm trees, a sparkling sea strip, deep blue sky with a few thin clouds. Low contrast and calm, with fewer details in the center and wide empty areas so icons can be placed on top. No text, no labels, no icons, no markers. Aspect ratio 680:624 (almost square).
+STYLE: modern flat vector illustration, bold rounded shapes, soft gradients, subtle grain texture, thin warm-brown outlines (#3a2619), warm vibrant palette (espresso brown, caramel #d4a373, cream #f6ece2, golden yellow #f0c766, sage green, terracotta), cheerful mobile game art, clean readable silhouettes, straight-on side-elevation view with no perspective distortion, no text, no letters, no logos, no watermark. Top-down stylized cartoon city map background, cozy and soft, inspired by Дубай: an ultra-tall spired glass skyscraper and other stylized towers, palm trees, a sparkling sea strip, deep blue sky with a few thin clouds. Low contrast and calm, with fewer details in the center and wide empty areas so icons can be placed on top. No text, no labels, no icons, no markers. Aspect ratio 680:624 (almost square).
 ```
 

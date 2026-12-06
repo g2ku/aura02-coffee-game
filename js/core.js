@@ -8,15 +8,30 @@ const app = document.getElementById("app");
 const TEST_MODE = /[?&]test\b/.test(location.search); // ?test — отдельное сохранение для проверок
 const SAVE_KEY = "aura02_save_v4" + (TEST_MODE ? "_test" : "");
 
-// ---------- Telegram ----------
+// ---------- Telegram и тема ----------
+// Светлая тема стиля C по умолчанию, тёмная — когда тёмный Telegram (colorScheme) или система (prefers-color-scheme).
+// Цвета шапки, фона и нижней полосы Telegram берутся из текущей темы игры (--bg), а не зашиты.
+function applyTheme() {
+  if (typeof document === "undefined" || !document.documentElement?.style) return;
+  const root = document.documentElement, inTg = !!tg?.platform && tg.platform !== "unknown"; // вне Telegram скрипт отдаёт «light» всегда — верим только настоящему клиенту
+  const cs = inTg ? tg.colorScheme : null;
+  if (cs === "dark" || cs === "light") root.dataset.theme = cs; else delete root.dataset.theme;
+  if (!tg) return;
+  try {
+    const bg = getComputedStyle(root).getPropertyValue("--bg").trim() || "#f6ece2";
+    tg.setHeaderColor(bg); tg.setBackgroundColor(bg);
+    if (tg.isVersionAtLeast?.("7.10")) tg.setBottomBarColor(getComputedStyle(root).getPropertyValue("--card").trim() || bg); // нижняя полоса под панелью вкладок
+  } catch (_) {}
+}
 if (tg) {
   tg.ready();
   tg.expand();
-  // Игра всегда тёмная (свой стиль), поэтому цвета Telegram подгоняем под неё, а не наоборот: шапка, фон и (с 7.10) нижняя панель — на светлой теме не торчат белые полосы
-  try { tg.setHeaderColor("#17100b"); tg.setBackgroundColor("#17100b"); if (tg.isVersionAtLeast?.("7.10")) tg.setBottomBarColor("#17100b"); } catch (_) {}
   // Не закрывать игру случайным свайпом вниз, пока листаешь экран
   try { if (tg.isVersionAtLeast?.("7.7")) tg.disableVerticalSwipes(); } catch (_) {}
+  try { tg.onEvent?.("themeChanged", applyTheme); } catch (_) {}
 }
+applyTheme();
+try { matchMedia?.("(prefers-color-scheme: dark)").addEventListener?.("change", applyTheme); } catch (_) {}
 const haptic = (type = "light") => { try { tg?.HapticFeedback?.impactOccurred(type); } catch (_) {} };
 const notify = (type) => { try { tg?.HapticFeedback?.notificationOccurred(type); } catch (_) {} };
 const tgName = () => tg?.initDataUnsafe?.user?.first_name || "";
@@ -105,7 +120,7 @@ const freshState = () => ({
   team: [],           // { name, mood }
   dayOffDay: -1,
   sound: true,
-  style: "",          // визуальный стиль (этап 18): "" — как сейчас, "a" | "b" | "c" (VIS_STYLES)
+  style: "c",         // визуальный стиль (этап 18, 19а): "c" по умолчанию; "" / "a" / "b" — только в ?test (VIS_STYLES)
   hintsOff: false,
   savedAt: 0,
   rival: null,        // конкурент
@@ -236,7 +251,8 @@ function cloudLoad() {
 }
 // Этап 18: выбор стиля — одно из VIS_STYLES; старые сохранения (поля нет) и мусор → «как сейчас»
 const curStyle = () => VIS_STYLES.find((v) => v.id && v.id === state.style) || null; // выбранный стиль или null («как сейчас»)
-function migrateStyle() { if (!VIS_STYLES.some((v) => v.id === state.style)) state.style = ""; }
+// Старые сохранения и мусор → стиль C. Другие стили (A, B, «как сейчас») доступны только в ?test.
+function migrateStyle() { if (!state.style || !VIS_STYLES.some((v) => v.id === state.style) || (!TEST_MODE && state.style !== "c")) state.style = "c"; }
 function go(patch) { state = { ...state, ...patch }; save(); render(); }
 function resetGame() { const st = state.style; try { localStorage.removeItem(SAVE_KEY); } catch (_) {} state = { ...freshState(), style: st }; applyStyle(); render(); }
 
@@ -336,7 +352,7 @@ function upgradeBlocked(u) {
 
 // ---------- Ежедневный бонус (реальные дни) ----------
 const localDate = (d) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
-const PLAYING = ["hub", "day", "results", "report", "taxpaid", "event", "upgrades", "finance", "price", "reports", "team", "style", "network", "rescue", "victory", "settings", "levels", "album", "branch", "quests", "beans", "franchise", "invest", "frperks", "frsell", "frrecords", "frcities", "dev", "friends", "pass", "mydrink", "ach", "supply"];
+const PLAYING = ["hub", "day", "results", "report", "taxpaid", "event", "upgrades", "finance", "price", "reports", "team", "style", "network", "rescue", "victory", "settings", "levels", "album", "branch", "quests", "beans", "franchise", "invest", "frperks", "frsell", "frrecords", "frcities", "dev", "friends", "pass", "mydrink", "ach", "supply", "more", "mreport"];
 function checkDaily() {
   if (!PLAYING.includes(state.screen)) return;
   const now = qNow(); // в тестовом режиме дату можно подменить: ?test&date=2026-12-20

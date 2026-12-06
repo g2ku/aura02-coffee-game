@@ -187,7 +187,7 @@ function popText(text, kind = "xp") {
 }
 // Монетки летят со сцены в счётчик денег
 function flyCoins(n = 3) {
-  const slot = document.querySelector(".scene-slot"), target = document.querySelector(".hud b.gold");
+  const slot = document.querySelector(".scene-slot"), target = document.querySelector(".hl-cash, .hud b.gold");
   if (!slot || !target || !slot.animate) return;
   const a = slot.getBoundingClientRect(), b = target.getBoundingClientRect();
   for (let i = 0; i < n; i++) {

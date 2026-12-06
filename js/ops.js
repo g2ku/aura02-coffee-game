@@ -264,23 +264,26 @@ const taxWarnText = () => (daysToTax() <= COSTS.taxWarn && taxShortNow() > 0
 // ---------- Экраны ----------
 const qtyText = (kind, q) => (kind === "milk" ? `${Math.round(q)} л` : `${Math.round(q)} шт`);
 function stockCard(kind, title) {
-  const manual = state.order[kind], usual = usualOrder(kind), avg = useAvg(kind);
+  const manual = state.order[kind], usual = usualOrder(kind), avg = useAvg(kind), target = usualTarget(kind);
   const step = kind === "milk" ? COSTS.stock.milkStep : COSTS.stock.pastryStep;
-  const last = state.stock.last;
+  const last = state.stock.last, have = stockSum(state.stock[kind]);
+  const shown = manual ?? usual ?? target ?? 0; // что привезут: свой заказ или «как обычно»
+  const cap = Math.max(target || 0, have, 1);
+  const unit = kind === "milk" ? "л" : "шт";
   return `
     <div class="up">
-      <div class="kv"><span><b>${title}</b></span><b>${qtyText(kind, stockSum(state.stock[kind]))} на складе</b></div>
-      <div class="kv"><span class="muted">${kind === "milk" ? `Поставка раз в ${COSTS.stock.milkEvery} дня, годно ${COSTS.stock.milkLife} дня` : "Свежая каждое утро, вечером пропадает"}</span></div>
-      <div class="kv"><span class="muted">Расход в день за неделю</span><b>${avg == null ? "ещё считаем" : qtyText(kind, avg)}</b></div>
-      <div class="kv"><span>Заказ${kind === "milk" ? " на поставку" : " на утро"}</span><b class="${manual == null ? "pos" : "gold"}">${manual == null ? "как обычно" : qtyText(kind, manual)}</b></div>
-      ${manual == null && usual != null ? `<p class="muted">Привезут ${qtyText(kind, usual)} (с учётом остатка).</p>` : ""}
+      <div class="stock-top"><b>${title}</b><span class="muted">${manual == null ? "заказ как обычно" : "свой заказ"}</span></div>
+      <div class="stepper wide" role="group" aria-label="Заказ: ${title}">
+        <button class="pm" data-action="order-step" data-id="${kind}" data-v="${-step}" aria-label="Меньше на ${qtyText(kind, step)}" ${shown <= 0 ? "disabled" : ""}>−</button>
+        <b>${Math.round(shown)} ${unit}</b>
+        <button class="pm" data-action="order-step" data-id="${kind}" data-v="${step}" aria-label="Больше на ${qtyText(kind, step)}">+</button>
+      </div>
+      <div class="gauge" role="img" aria-label="На складе ${qtyText(kind, have)}${target ? ` из ~${qtyText(kind, target)}` : ""}"><i style="width:${clamp(have / cap * 100, 0, 100)}%"></i></div>
+      <div class="gauge-cap"><span>на складе ${qtyText(kind, have)}${target ? ` из ~${Math.round(target)}` : ""}</span><span>расход в день: ${avg == null ? "ещё считаем" : qtyText(kind, avg)}</span></div>
+      <p class="muted">${kind === "milk" ? `Поставка раз в ${COSTS.stock.milkEvery} дня, годно ${COSTS.stock.milkLife} дня.` : "Свежая каждое утро, вечером пропадает."}${manual == null && usual != null ? ` Привезут ${qtyText(kind, usual)} (с учётом остатка).` : ""}</p>
       ${last && last[kind] >= 0.5 ? `<p class="muted">Вчера списали ${qtyText(kind, last[kind])}.</p>` : ""}
       ${last?.out?.[kind] ? `<p class="note bad">Вчера не хватило — увеличь заказ.</p>` : ""}
-      <div class="row wrap">
-        <button class="btn small ghost" data-action="order-step" data-id="${kind}" data-v="${-step}">− ${qtyText(kind, step)}</button>
-        <button class="btn small ghost" data-action="order-step" data-id="${kind}" data-v="${step}">+ ${qtyText(kind, step)}</button>
-      </div>
-      <button class="btn small ${manual == null ? "ghost" : "primary"}" data-action="order-usual" data-id="${kind}" ${manual == null ? 'disabled data-why="Уже как обычно"' : ""}>Как обычно (по продажам прошлой недели)</button>
+      <button class="btn small ${manual == null ? "ghost" : "primary"}" data-action="order-usual" data-id="${kind}" ${manual == null ? 'disabled data-why="Уже как обычно — по продажам прошлой недели"' : ""}>Как обычно</button>
     </div>`;
 }
 function wearCard(id, it) {
@@ -289,9 +292,9 @@ function wearCard(id, it) {
   return `
     <div class="up">
       <div class="kv"><span><b>${it.icon} ${it.name}</b></span><b class="${bad ? "neg" : ""}">износ ${w}%</b></div>
-      <span class="meter big ${bad ? "low" : ""}"><i style="width:${w}%"></i></span>
-      <div class="kv"><span class="muted">${bad ? "Может сломаться в любой день" : `Поломки — после ${COSTS.wear.risk}%`} · ремонт ${money(repairCost(id))}</span></div>
-      <button class="btn small ${bad ? "primary" : "ghost"}" data-action="service" data-id="${id}" ${!w || state.cash < cost ? "disabled" : ""}>🛠️ Сделать ТО · ${money(cost)}</button>
+      <div class="gauge ${bad ? "hot" : ""}" role="img" aria-label="Износ ${w}%, поломки после ${COSTS.wear.risk}%"><i style="width:${w}%"></i><b class="mark" style="left:${COSTS.wear.risk}%"></b></div>
+      <div class="gauge-cap"><span>${bad ? "Может сломаться в любой день" : `черта ${COSTS.wear.risk}% — дальше поломки`}</span><span>ремонт ${money(repairCost(id))}</span></div>
+      <button class="btn small ${bad ? "primary" : "ghost"}" data-action="service" data-id="${id}" ${!w ? 'disabled data-why="Техника как новая"' : state.cash < cost ? `disabled data-why="Не хватает ${money(cost - state.cash)}"` : ""}>🛠️ Сделать ТО · ${money(cost)}</button>
     </div>`;
 }
 const opsScreens = {
@@ -311,14 +314,14 @@ const opsScreens = {
         <div class="group">
           <h3>🛠️ Оборудование</h3>
           ${wearItems().map(([id, it]) => wearCard(id, it)).join("")}
-          <button class="btn small ${state.autoTo ? "primary" : "ghost"}" data-action="auto-to">${state.autoTo ? `✅ Мастер по графику: приходит при износе ${COSTS.wear.autoAt}%` : "Мастер по графику выключен — ТО только вручную"}</button>
+          <div class="kv"><span>Мастер по графику<br/><span class="muted">приходит при износе ${COSTS.wear.autoAt}%</span></span><button class="switch ${state.autoTo ? "on" : ""}" data-action="auto-to" role="switch" aria-checked="${!!state.autoTo}" aria-label="Мастер по графику"><i></i></button></div>
         </div>
         <div class="panel">
           <h3>💳 Эквайринг</h3>
           <div class="kv"><span>Безналичные оплаты</span><b>${Math.round((1 - payMix().cash) * 100)}%</b></div>
           <div class="kv"><span>Комиссия банка от выручки</span><b>${(feeRate() * 100).toFixed(2).replace(".", ",")}%</b></div>
           <p class="muted">Акция «скидка ${COSTS.pay.promoDiscount * 100}% за Kaspi QR»: комиссия ${(feeRate(true) * 100).toFixed(2).replace(".", ",")}% вместо ${(feeRate(false) * 100).toFixed(2).replace(".", ",")}%, гостей +${COSTS.pay.promoTraffic}%, но средний чек −${((1 - kaspiPrice(true)) * 100).toFixed(0)}%.</p>
-          <button class="btn small ${state.kaspi ? "primary" : "ghost"}" data-action="kaspi">${state.kaspi ? "✅ Акция Kaspi QR идёт — выключить" : "Включить акцию Kaspi QR"}</button>
+          <div class="kv"><span>Акция Kaspi QR</span><button class="switch ${state.kaspi ? "on" : ""}" data-action="kaspi" role="switch" aria-checked="${!!state.kaspi}" aria-label="Акция Kaspi QR"><i></i></button></div>
         </div>
       </section>
       ${bar(backBtn())}`;
@@ -363,7 +366,7 @@ const opsActions = {
   "open-supply": () => { window.scrollTo(0, 0); go({ screen: "supply", toast: "" }); },
   "order-step": (el) => {
     const kind = el.dataset.id;
-    const from = state.order[kind] ?? usualTarget(kind) ?? 0; // свой заказ начинается с обычного объёма поставки
+    const from = state.order[kind] ?? usualOrder(kind) ?? usualTarget(kind) ?? 0; // свой заказ начинается с того, что привезут «как обычно»
     Sound.click();
     keepScroll({ order: { ...state.order, [kind]: Math.max(0, from + +el.dataset.v) } });
   },

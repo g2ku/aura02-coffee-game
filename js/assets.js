@@ -121,7 +121,7 @@ function applyStyle() {
 // Быстрая ссылка ?style=a|b|c (или ?style=off): выбор сохраняется в сохранении
 function urlStyle() {
   const m = /[?&]style=([a-z]*)/i.exec(location.search);
-  if (m) { const id = m[1].toLowerCase(); state.style = VIS_STYLES.some((v) => v.id === id) ? id : ""; save(); }
+  if (m && TEST_MODE) { const id = m[1].toLowerCase(); state.style = id === "off" ? "" : VIS_STYLES.some((v) => v.id === id) ? id : "c"; save(); } // переключатель стилей — только в ?test
   applyStyle();
 }
 

@@ -213,6 +213,66 @@ function decisionPanel(d) {
 const bar = (inner) => `<div class="bar"><div class="bar-in">${inner}</div></div>`;
 const backBtn = (label = "← На главную") => `<button class="btn ghost" data-action="to-hub">${label}</button>`;
 
+// Какие свёрнутые блоки открыты (живёт до перезагрузки страницы, в сохранение не пишем)
+const UI_OPEN = {};
+// Доступное улучшение: первое по порядку, которое по карману и после покупки не оставит без платежей месяца
+function affordableUpgrade(reserve) {
+  return UPGRADES.find((u) => {
+    const lvl = upLevel(u.id);
+    return lvl < u.levels.length && isUnlocked("upgrade", u.id) && !upgradeBlocked(u) && u.levels[lvl] > 0 && state.cash - u.levels[lvl] >= reserve;
+  }) || null;
+}
+// Карточка «Сейчас важно» — ровно одна: разрыв / новость / бонус / задание / подсказка / улучшение / прогноз.
+// Остальные карточки не теряются, а уходят в свёрнутый блок «Показатели».
+function nowImportant(need, dm, w) {
+  const cands = [
+    ["real", realNewsCard()], ["gap", gapCard(need, dm)], ["daily", dailyCard()],
+    ["quest", questPending() ? questMini() : ""],
+    ["hint", !state.hintsOff && HINTS[state.dayNum + 1] ? `<div class="hint"><p>${HINTS[state.dayNum + 1]}</p><button class="hint-x" data-action="hints-off" aria-label="Скрыть подсказки">✕</button></div>` : ""],
+    ["soft", softCard()],
+  ].filter((c) => c[1]);
+  const up = affordableUpgrade(need);
+  if (up && !cands.length) {
+    const price = up.levels[upLevel(up.id)];
+    cands.push(["up", `<div class="panel now-up"><div class="kv"><b>${up.icon} ${up.name}</b><b class="gold">${money(price)}</b></div><p class="muted">${up.desc}</p>
+      <button class="btn small buy" data-action="buy-upgrade" data-id="${up.id}">Купить · ${money(price)}</button></div>`]);
+  }
+  if (!cands.length) {
+    const day = state.dayNum + 1;
+    cands.push(["fc", `<div class="panel"><div class="kv"><b>${w.icon} Прогноз: ${w.name}</b><span class="muted">${WEEKDAY_NAMES[weekdayIdx(day)]}</span></div>
+      <p class="muted">${dateText(day)} · ${seasonOf(day).icon} ${seasonOf(day).name}${isWeekend(day) && state.dayNum >= 2 ? ` · выходной ${(locFx().weekend || 0) > 0 ? "+" : ""}${locFx().weekend || 0}% гостей` : ""}</p>
+      ${nextUnlockLine()}</div>`]);
+  }
+  return { main: cands[0][1], rest: cands.slice(1).map((c) => c[1]).join("") };
+}
+
+function reportScreen(r, barHtml) {
+    const st = statement(r);
+    return `
+      <section class="screen">
+        <p class="step">Отчёт · месяц ${r.month} · дни ${r.from}–${r.to}</p>
+        <h2>${st.net >= 0 ? "📈 Месяц в плюсе" : "📉 Месяц в минусе"}</h2>
+        <div class="hud two">
+          <div><small>${r.branchRevenue ? "Выручка всей сети" : "Выручка"}</small><b class="gold">${money(st.revenue)}</b>${r.branchRevenue ? `<span class="muted">из них главная ${money(r.revenue)}</span>` : ""}</div>
+          <div><small>Чистая прибыль</small><b class="${st.net >= 0 ? "pos" : "neg"}">${signMoney(st.net)}</b></div>
+        </div>
+        ${statementPanels(r)}
+        <div class="panel">${chartDays(state.history.filter((h) => h.day >= r.from && h.day <= r.to))}</div>
+        <div class="panel">
+          <h3>Гости</h3>
+          <div class="kv"><span>Продано чашек</span><b>${r.served}</b></div>
+          <div class="kv"><span>В среднем в день</span><b>${Math.round(r.served / Math.max(1, r.days))}</b></div>
+          <div class="kv"><span>Ушли из-за очереди</span><b class="${r.lost ? "neg" : ""}">${r.lost}</b></div>
+          <div class="kv"><span>Средняя оценка</span><b class="gold">★ ${dec(r.avgRating)}</b></div>
+          ${r.best ? `<div class="kv"><span>Лучший день</span><b>день ${r.best.day} · ${signMoney(r.best.profit)}</b></div>` : ""}
+          ${r.worst ? `<div class="kv"><span>Худший день</span><b>день ${r.worst.day} · ${signMoney(r.worst.profit)}</b></div>` : ""}
+        </div>
+        <button class="btn ghost small" data-action="share-month" data-month="${r.month}">📤 Поделиться итогами месяца</button>
+      </section>
+      ${barHtml}`;
+}
+
+
 // ---------- Экраны ----------
 const screens = {
   intro() {
@@ -356,162 +416,132 @@ const screens = {
       ${bar(`<button class="btn ghost" data-action="summary-back">Изменить</button><button class="btn primary" data-action="open-doors">Открыть двери!</button>`)}`;
   },
 
-  // ===== Главный экран =====
+  // ===== Главный экран (этап 19а): шапка в одну строку → сцена → одна карточка «Сейчас важно» → «Начать день»; остальное свёрнуто или по вкладкам =====
   hub() {
     syncTeam();
     const s = shopStats();
     const bills = monthlyBills();
     const w = state.nextWeather || pickWeather(state.dayNum + 1);
-    const c = character();
     const last = state.history[state.history.length - 1];
     const taxShort = Math.max(0, state.taxOwed - state.taxReserve);
     const dm = daysToMonthEnd(), dt = daysToTax();
     const vatDue = vatEstimate();
     const reserveWarn = state.cash < bills.total + vatDue; // кассовый разрыв: меньше месяца платежей
+    const now = nowImportant(bills.total + vatDue, dm, w);
+    const plan = DAY_PLANS.find((p) => p.id === state.dayPlan) || DAY_PLANS[0];
     return `
       <section class="screen">
-        <div class="hub-top">
-          <div>
-            <p class="step">${c.emoji} ${esc(state.name)} · Aura02 ${curCity().icon} ${curCity().title} · ${diff().icon}</p>
-            <h2>День ${state.dayNum + 1}</h2>
-            <p class="muted">${dateText(state.dayNum + 1)} · ${seasonOf(state.dayNum + 1).icon} ${seasonOf(state.dayNum + 1).name} · ${WEEKDAY_NAMES[weekdayIdx(state.dayNum + 1)]}${isWeekend(state.dayNum + 1) && state.dayNum >= 2 ? ` · выходной ${(locFx().weekend || 0) > 0 ? "+" : ""}${locFx().weekend || 0}% гостей` : ""}</p>
-            ${branchList().length ? `<p class="at-line">📍 ${esc(curPoint().name)}${atMain() ? " · главная" : ""}</p>` : ""}
-          </div>
-          <div class="hub-right">
-            <button class="icon-btn" data-action="toggle-sound" aria-label="Звук">${state.sound ? "🔊" : "🔇"}</button>
-            <button class="icon-btn" data-action="open-settings" aria-label="Настройки">⚙️</button>
-            <div class="weather">${w.icon}<small>Прогноз: ${w.name}</small></div>
-          </div>
+        <div class="hub-line">
+          <b class="hl-day">День ${state.dayNum + 1}</b>
+          <b class="hl-cash ${state.cash < 0 ? "neg" : "gold"}">${money(state.cash)}</b>
+          <button class="hl-lvl" data-action="open-levels" aria-label="Уровень кофейни ${curLevel()}"><i>${curLevel()}</i>ур.</button>
         </div>
-        ${xpBar()}
         ${pointTabs()}
         <div class="scene-slot"></div>
-        ${nextUnlockLine()}
-        ${dailyCard()}
-        ${questMini()}
-        ${passMini()}
-        ${state.chain && state.chain.step !== "start" ? `<p class="note">📖 Продолжение истории через ${daysWord(Math.max(1, state.chain.nextDay - state.dayNum))}…</p>` : ""}
-        ${!state.hintsOff && HINTS[state.dayNum + 1] ? `<div class="hint"><p>${HINTS[state.dayNum + 1]}</p><button class="hint-x" data-action="hints-off" aria-label="Скрыть подсказки">✕</button></div>` : ""}
         ${state.toast ? `<p class="note">${state.toast}</p>` : ""}
-        ${shopHud(state.dayNum, state.cash, state.ratings, "Отработано дней")}
-        ${realNewsCard()}
-        ${gapCard(bills.total + vatDue, dm)}
-        ${softCard()}
-
-        <div class="panel">
-          <h3>📋 План на день</h3>
-          <div class="plans">
-            ${DAY_PLANS.map((p) => {
-              const open = isUnlocked("plan", p.id);
-              return `
-              <button class="plan ${state.dayPlan === p.id ? "active" : ""} ${open ? "" : "locked"}" data-action="set-plan" data-id="${p.id}" ${!open || p.cost > state.cash ? "disabled" : ""}>
-                <span>${open ? p.icon : "🔒"}</span><b>${p.name}</b><small>${open ? (p.cost ? money(p.cost) : "бесплатно") : `ур. ${unlockLevel("plan", p.id)}`}</small>
-              </button>`; }).join("")}
+        <p class="now-k">Сейчас важно</p>
+        ${now.main}
+        <details class="panel fold" data-fold="plan" ${UI_OPEN.plan ? "open" : ""}>
+          <summary>📋 План на день: <b>${plan.name}</b></summary>
+          <div class="fold-in">
+            <div class="plans">
+              ${DAY_PLANS.map((p) => {
+                const open = isUnlocked("plan", p.id);
+                return `
+                <button class="plan ${state.dayPlan === p.id ? "active" : ""} ${open ? "" : "locked"}" data-action="set-plan" data-id="${p.id}" ${!open || p.cost > state.cash ? "disabled" : ""}>
+                  <span>${open ? p.icon : "🔒"}</span><b>${p.name}</b><small>${open ? (p.cost ? money(p.cost) : "бесплатно") : `ур. ${unlockLevel("plan", p.id)}`}</small>
+                </button>`; }).join("")}
+            </div>
+            <p class="muted">${plan.desc}</p>
           </div>
-          <p class="muted">${(DAY_PLANS.find((p) => p.id === state.dayPlan) || DAY_PLANS[0]).desc}</p>
-        </div>
-
-        <div class="tiles">
-          <div class="tile"><small>☕ Качество</small><b>${s.quality}</b><span class="meter"><i style="width:${s.quality}%"></i></span></div>
-          <div class="tile"><small>⚡ Чашек/час</small><b>${s.capacity}</b><span class="muted">${s.baristas} бариста${atMain() && (state.team || []).length ? ` · ${moodFace(teamMood())} ${Math.round(teamMood())}` : ""}</span></div>
-          <div class="tile"><small>🙂 Постоянный поток</small><b>${state.dayNum >= 2 ? `~${Math.round(curPop())}` : "—"}</b><span class="muted">гостей в день</span></div>
-          <div class="tile"><small>🏷️ Средний чек</small><b>${money(s.price)}</b><span class="muted">ждут ~${money(s.expected)}</span></div>
-        </div>
-
-        ${last ? `<div class="panel compact"><div class="kv"><span>Вчера: ☕ ${last.served} · ★ ${last.rating}</span><b class="${last.profit >= 0 ? "pos" : "neg"}">${signMoney(last.profit)}</b></div></div>` : ""}
-
-        ${state.effects.length ? `<div class="panel"><h3>Действует сейчас</h3>${effectChips(state.effects)}</div>` : ""}
-
-        <div class="panel">
-          <div class="kv"><span>🏠 Ежемесячные платежи</span><b>через ${daysWord(dm)}</b></div>
-          <div class="kv"><span class="muted">Сумма к оплате</span><b class="${reserveWarn ? "neg" : ""}">${money(bills.total)}</b></div>
-          ${vatDue ? `<div class="kv"><span class="muted">+ НДС в конце месяца ≈</span><b>${money(vatDue)}</b></div>` : ""}
-          <div class="kv"><span>🧾 Налог начислен</span><b>${money(state.taxOwed)}</b></div>
-          <div class="kv"><span class="muted">Отложено · до оплаты</span><b>${money(state.taxReserve)} · ${daysWord(dt)}</b></div>
-          ${state.loans?.length ? `<div class="kv"><span>🏦 Долги · ${state.loans.length}</span><b class="neg">${money(debtTotal())}</b></div>` : ""}
-          ${state.taxLater ? `<div class="kv"><span>🗓️ Налог в рассрочке</span><b>${money(state.taxLater.amt)} · день ${state.taxLater.day}</b></div>` : ""}
-          ${taxShort > 0 ? `<p class="muted">Не отложено ${money(taxShort)}. Решай сам: отложить или пустить в развитие.</p>` : ""}
-          ${taxWarnText() ? `<p class="note bad">${taxWarnText()}</p>` : ""}
-        </div>
-
-        ${savingPanel()}
-        ${mainGoalsPanel()}
-        ${spendHints()}
-        ${networkPanel()}
-        ${rivalPanel()}
-        ${goalsPanel()}
-
-        ${atMain() ? `<div class="menu-grid three">
-          <button class="menu-btn" data-action="open-upgrades"><span>📈</span>Развитие</button>
-          <button class="menu-btn" data-action="open-finance"><span>💰</span>Финансы</button>
-          <button class="menu-btn" data-action="open-menu-price"><span>📋</span>Меню</button>
-          <button class="menu-btn" data-action="open-reports"><span>📊</span>Отчёты</button>
-          <button class="menu-btn" data-action="open-team"><span>👥</span>Команда${(state.team || []).some((m) => m.mood < 35) ? ' <i class="dot"></i>' : ""}</button>
-          <button class="menu-btn" data-action="open-style"><span>🎨</span>Стиль</button>
-        </div>` : `<div class="menu-grid three">
-          <button class="menu-btn" data-action="br-open" data-id="${state.at}"><span>⚙️</span>Точка</button>
-          <button class="menu-btn" data-action="open-finance"><span>💰</span>Финансы</button>
-          <button class="menu-btn" data-action="open-menu-price"><span>📋</span>Меню</button>
-          <button class="menu-btn" data-action="open-reports"><span>📊</span>Отчёты</button>
-          <button class="menu-btn" data-action="open-network"><span>🗺️</span>Карта</button>
-          <button class="menu-btn" data-action="set-at" data-id="main"><span>☕</span>Главная</button>
-        </div>`}
-        <button class="menu-btn wide" data-action="open-supply">
-          <span>📦</span><div><b>Склад и оборудование</b><small>${wearItems().some(([id]) => state.wear[id] >= COSTS.wear.risk) ? "⚠️ техника изношена — пора на ТО" : state.stock.last?.out?.milk ? "⚠️ вчера кончилось молоко" : "молоко, выпечка, ТО, Kaspi QR"}</small></div>
-        </button>
-        ${franchiseButton()}
-        ${contentButtons()}
-        ${socButton()}
-        <button class="menu-btn wide ${albumOpen() ? "" : "locked"}" data-action="open-album">
-          <span>${albumOpen() ? "📖" : "🔒"}</span><div><b>Альбом гостей</b><small>${albumOpen() ? `друзей ${regFriends().length} / ${regMain().length} · знакомых ${regMet().length}` : lockText("feature", "album")}</small></div>
-        </button>
+        </details>
+        <details class="panel fold" data-fold="more" ${UI_OPEN.more ? "open" : ""}>
+          <summary>📊 Показатели, платежи, цели</summary>
+          <div class="fold-in">
+            ${now.rest}
+            ${xpBar()}
+            ${nextUnlockLine()}
+            ${shopHud(state.dayNum, state.cash, state.ratings, "Отработано дней")}
+            <div class="tiles">
+              <div class="tile"><small>☕ Качество</small><b>${s.quality}</b><span class="meter"><i style="width:${s.quality}%"></i></span></div>
+              <div class="tile"><small>⚡ Чашек/час</small><b>${s.capacity}</b><span class="muted">${s.baristas} бариста${atMain() && (state.team || []).length ? ` · ${moodFace(teamMood())} ${Math.round(teamMood())}` : ""}</span></div>
+              <div class="tile"><small>🙂 Постоянный поток</small><b>${state.dayNum >= 2 ? `~${Math.round(curPop())}` : "—"}</b><span class="muted">гостей в день</span></div>
+              <div class="tile"><small>🏷️ Средний чек</small><b>${money(s.price)}</b><span class="muted">ждут ~${money(s.expected)}</span></div>
+            </div>
+            ${last ? `<div class="panel compact"><div class="kv"><span>Вчера: ☕ ${last.served} · ★ ${last.rating}</span><b class="${last.profit >= 0 ? "pos" : "neg"}">${signMoney(last.profit)}</b></div></div>` : ""}
+            ${state.effects.length ? `<div class="panel"><h3>Действует сейчас</h3>${effectChips(state.effects)}</div>` : ""}
+            <div class="panel">
+              <div class="kv"><span>🏠 Ежемесячные платежи</span><b>через ${daysWord(dm)}</b></div>
+              <div class="kv"><span class="muted">Сумма к оплате</span><b class="${reserveWarn ? "neg" : ""}">${money(bills.total)}</b></div>
+              ${vatDue ? `<div class="kv"><span class="muted">+ НДС в конце месяца ≈</span><b>${money(vatDue)}</b></div>` : ""}
+              <div class="kv"><span>🧾 Налог начислен</span><b>${money(state.taxOwed)}</b></div>
+              <div class="kv"><span class="muted">Отложено · до оплаты</span><b>${money(state.taxReserve)} · ${daysWord(dt)}</b></div>
+              ${state.loans?.length ? `<div class="kv"><span>🏦 Долги · ${state.loans.length}</span><b class="neg">${money(debtTotal())}</b></div>` : ""}
+              ${state.taxLater ? `<div class="kv"><span>🗓️ Налог в рассрочке</span><b>${money(state.taxLater.amt)} · день ${state.taxLater.day}</b></div>` : ""}
+              ${taxShort > 0 ? `<p class="muted">Не отложено ${money(taxShort)}. Решай сам: отложить или пустить в развитие.</p>` : ""}
+              ${taxWarnText() ? `<p class="note bad">${taxWarnText()}</p>` : ""}
+            </div>
+            ${savingPanel()}
+            ${mainGoalsPanel()}
+            ${spendHints()}
+            ${networkPanel()}
+            ${rivalPanel()}
+            ${goalsPanel()}
+            ${state.chain && state.chain.step !== "start" ? `<p class="note">📖 Продолжение истории через ${daysWord(Math.max(1, state.chain.nextDay - state.dayNum))}…</p>` : ""}
+          </div>
+        </details>
       </section>
       ${bar(`<button class="btn primary big" data-action="start-day">☀️ Начать день ${state.dayNum + 1}${branchList().length ? ` · ${esc(curPoint().short)}` : ""}</button>`)}`;
   },
 
-  // ===== Развитие =====
+  // ===== Развитие: «Можно купить» → «Скоро» → «Готово» (свёрнуто, с золотой галочкой) =====
   upgrades() {
-    const cats = [...new Set(UPGRADES.map((u) => u.cat))];
+    const rows = UPGRADES.map((u) => {
+      const lvl = upLevel(u.id), max = u.levels.length, done = lvl >= max;
+      const price = done ? 0 : u.levels[lvl];
+      const open = isUnlocked("upgrade", u.id), blocked = open && !done && upgradeBlocked(u), poor = open && !done && price > state.cash;
+      return { u, lvl, max, done, price, open, blocked, poor, kind: done ? "done" : !open || blocked || poor ? "soon" : "buy" };
+    });
+    const card = (r) => {
+      const { u, lvl, max, price } = r;
+      if (!r.open) return `
+        <div class="up soon locked">
+          <div class="up-head"><span class="opt-ico">🔒</span>
+            <div class="opt-body"><span class="up-cat">${u.cat}</span><b>${u.name}</b><span class="muted">${u.desc}</span>
+              <span class="cost lock">${lockText("upgrade", u.id)}</span>
+            </div>
+          </div>
+        </div>`;
+      const cost = `${price ? money(price) : "Без вложений"}${u.monthly ? ` · +${money(u.monthly)}/мес` : ""}${max > 1 ? ` · ур. ${lvl}/${max}` : ""}`;
+      return `
+        <div class="up ${r.kind}">
+          <div class="up-head"><span class="opt-ico">${u.icon}</span>
+            <div class="opt-body"><span class="up-cat">${u.cat}</span><b>${u.name}</b><span class="muted">${u.desc}</span>
+              <span class="cost">${cost}</span>
+            </div>
+          </div>
+          <button class="btn small ${r.kind === "buy" ? "buy" : "ghost"}" data-action="buy-upgrade" data-id="${u.id}" ${r.kind === "buy" ? "" : r.blocked ? "disabled" : `disabled data-why="Не хватает ${money(price - state.cash)}"`}>
+            ${r.blocked ? r.blocked : r.poor ? "Скоро" : lvl ? "Улучшить" : "Купить"}</button>
+        </div>`;
+    };
+    const buy = rows.filter((r) => r.kind === "buy"), soon = rows.filter((r) => r.kind === "soon"), done = rows.filter((r) => r.kind === "done");
     return `
       <section class="screen">
-        <p class="step">Развитие</p>
+        ${moneyNav("upgrades")}
         <h2>Улучшения</h2>
         <div class="hud two">
           <div><small>Свободные деньги</small><b class="gold">${money(state.cash)}</b></div>
           <div><small>Платежи в месяц</small><b>${money(monthlyBills().total)}</b></div>
         </div>
         ${state.toast ? `<p class="note">${state.toast}</p>` : ""}
-        ${cats.map((cat) => `
-          <div class="group">
-            <h3>${cat}</h3>
-            ${UPGRADES.filter((u) => u.cat === cat).map((u) => {
-              const lvl = upLevel(u.id);
-              const max = u.levels.length;
-              const done = lvl >= max;
-              const price = done ? 0 : u.levels[lvl];
-              const open = isUnlocked("upgrade", u.id);
-              const blocked = upgradeBlocked(u);
-              const poor = !done && price > state.cash;
-              if (!open) return `
-                <div class="up locked">
-                  <div class="up-head"><span class="opt-ico">🔒</span>
-                    <div class="opt-body"><b>${u.name}</b><span class="muted">${u.desc}</span>
-                      <span class="cost lock">${lockText("upgrade", u.id)}</span>
-                    </div>
-                  </div>
-                </div>`;
-              return `
-                <div class="up ${done ? "done" : ""}">
-                  <div class="up-head"><span class="opt-ico">${u.icon}</span>
-                    <div class="opt-body"><b>${u.name}</b><span class="muted">${u.desc}</span>
-                      <span class="cost">${done ? "✅ Максимум" : `${price ? money(price) : "Без вложений"}${u.monthly ? ` · +${money(u.monthly)}/мес` : ""}`}${max > 1 ? ` · ур. ${lvl}/${max}` : ""}</span>
-                    </div>
-                  </div>
-                  ${done ? "" : `<button class="btn small ${blocked || poor ? "ghost" : "primary"}" data-action="buy-upgrade" data-id="${u.id}" ${blocked || poor ? (blocked ? "disabled" : `disabled data-why="Не хватает ${money(price - state.cash)}"`) : ""}>
-                    ${blocked || (poor ? "Не хватает денег" : lvl ? "Улучшить" : "Купить")}</button>`}
-                </div>`;
-            }).join("")}
-          </div>`).join("")}
+        <div class="sec-h"><h3>Можно купить сейчас</h3><span class="muted">${buy.length}</span></div>
+        ${buy.map(card).join("") || `<p class="muted">Пока на всё не хватает денег — смотри «Скоро» ниже.</p>`}
+        ${soon.length ? `<div class="sec-h"><h3>Скоро</h3><span class="muted">${soon.length}</span></div>${soon.map(card).join("")}` : ""}
+        ${done.length ? `
+        <details class="panel done-fold" style="padding:0" data-fold="updone" ${UI_OPEN.updone ? "open" : ""}>
+          <summary><span class="tick">✓</span> Готово · ${done.length}</summary>
+          ${done.map((r) => `<div class="done-row"><span class="tick">✓</span><span>${r.u.icon} ${r.u.name}</span><span class="muted">${r.max > 1 ? `ур. ${r.max}/${r.max}` : "куплено"}</span></div>`).join("")}
+        </details>` : ""}
       </section>
       ${bar(backBtn())}`;
   },
@@ -529,8 +559,8 @@ const screens = {
         <h2>Напитки и цены</h2>
         <div class="hud">
           <div><small>Средний чек</small><b class="gold">${money(m.price)}</b></div>
-          <div><small>Себестоимость</small><b>${money(m.cupCost)}</b></div>
-          <div><small>Разнообразие</small><b class="${m.factor < 0.9 ? "neg" : "pos"}">${Math.round(m.factor * 100)}%</b></div>
+          <div><small>Себест.</small><b>${money(m.cupCost)}</b></div>
+          <div><small>Выбор</small><b class="${m.factor < 0.9 ? "neg" : "pos"}">${Math.round(m.factor * 100)}%</b></div>
         </div>
         <p class="muted">Нажми на название напитка — увидишь, из чего складывается его цена. Дороже ожиданий — гости берут реже и ставят оценки ниже. Мало напитков — часть гостей уходит туда, где выбор больше. Сезонные напитки продаются лучше в свой сезон.</p>
         ${MENU_ITEMS.map((it) => {
@@ -565,6 +595,7 @@ const screens = {
               ${state.cupSel === it.id ? cupCard(it, mi.price) : ""}
             </div>`;
         }).join("")}
+        <button class="menu-btn wide" data-action="open-supply"><span>📦</span><div><b>Склад и оборудование</b><small>молоко, выпечка, ТО, Kaspi QR</small></div></button>
       </section>
       ${bar(backBtn())}`;
   },
@@ -576,7 +607,7 @@ const screens = {
     const steps = [50_000, 200_000];
     return `
       <section class="screen">
-        <p class="step">Финансы</p>
+        ${moneyNav("finance")}
         <h2>Деньги и налог</h2>
         <div class="hud two">
           <div><small>Свободные деньги</small><b class="gold">${money(state.cash)}</b></div>
@@ -594,11 +625,11 @@ const screens = {
           <p class="muted">Налог не списывается сам. В день оплаты деньги возьмутся из копилки, а если там не хватит — со счёта. Если и там нет — пеня 20%.</p>
           <div class="row wrap">
             ${steps.map((v) => `<button class="btn small ghost" data-action="reserve" data-v="${v}" ${state.cash < v ? `disabled data-why="Не хватает ${money(v - state.cash)}"` : ""}>Отложить ${money(v)}</button>`).join("")}
-            <button class="btn small primary" data-action="reserve" data-v="${Math.ceil(short)}" ${!short ? 'disabled data-why="Уже всё отложено"' : state.cash < short ? `disabled data-why="Не хватает ${money(short - state.cash)}"` : ""}>Отложить недостающее</button>
+            <button class="btn small ${short && state.cash >= short ? "primary" : "ghost"}" data-action="reserve" data-v="${Math.ceil(short)}" ${!short ? 'disabled data-why="Уже всё отложено"' : state.cash < short ? `disabled data-why="Не хватает ${money(short - state.cash)}"` : ""}>Отложить недостающее</button>
           </div>
           <p class="muted">Откладывать каждый день автоматически:</p>
-          <div class="row wrap">
-            ${[[0, "Нет"], [0.5, "Половину"], [1, "Весь налог"]].map(([v, n]) => `<button class="btn small ${state.taxAuto === v ? "sel" : "ghost"}" data-action="tax-auto" data-v="${v}" aria-pressed="${state.taxAuto === v}">${state.taxAuto === v ? "✓ " : ""}${n}</button>`).join("")}
+          <div class="seg" role="radiogroup" aria-label="Откладывать каждый день">
+            ${[[0, "Нет"], [0.5, "Половину"], [1, "Весь налог"]].map(([v, n]) => `<button class="${state.taxAuto === v ? "on" : ""}" role="radio" data-action="tax-auto" data-v="${v}" aria-checked="${state.taxAuto === v}">${state.taxAuto === v ? "✓ " : ""}${n}</button>`).join("")}
           </div>
           ${taxWarnText() ? `<p class="note bad">${taxWarnText()}</p>` : ""}
           <div class="row wrap">
@@ -649,7 +680,7 @@ const screens = {
   reports() {
     return `
       <section class="screen">
-        <p class="step">Отчёты</p>
+        ${moneyNav("reports")}
         <h2>Статистика</h2>
         ${state.peakPlayed ? `<div class="panel compact"><div class="kv"><span>🔥 Час пик: сыграно ${state.peakPlayed}</span><b class="gold">рекорд серии ×${state.bestCombo || 0}</b></div></div>` : ""}
         <div class="panel">
@@ -658,12 +689,13 @@ const screens = {
         </div>
         ${state.reports.length >= 2 ? `<div class="panel"><h3>📊 По месяцам</h3>${chartMonths(state.reports)}</div>` : ""}
         ${state.reports.length ? state.reports.slice().reverse().map((r) => `
-          <div class="panel compact">
+          <button class="panel compact month-card" data-action="open-month" data-month="${r.month}" aria-label="Открыть отчёт месяца ${r.month}">
             <div class="kv"><span><b>Месяц ${r.month}</b> · дни ${r.from}–${r.to}</span><b class="${statement(r).net >= 0 ? "pos" : "neg"}">${signMoney(statement(r).net)}</b></div>
-            <div class="kv"><span class="muted">Выручка ${money(r.revenue)} · ☕ ${r.served} · ★ ${dec(r.avgRating)}</span></div>
-          </div>`).join("") : `<p class="note">Первый месячный отчёт будет на ${CONFIG.monthDays}-й день.</p>`}
+            <div class="kv"><span class="muted">Выручка ${r.branchRevenue ? `сети ${money(r.revenue + r.branchRevenue)} (главная ${money(r.revenue)})` : money(r.revenue)} · ☕ ${r.served} · ★ ${dec(r.avgRating)}</span><span class="month-go">Открыть ›</span></div>
+          </button>`).join("") : `<p class="note">Первый месячный отчёт будет на ${CONFIG.monthDays}-й день.</p>`}
         <div class="panel">
           <h3>По дням</h3>
+          <p class="muted">Дни без аренды и зарплат — они списываются раз в ${CONFIG.monthDays} дней, поэтому дни почти все в плюсе, а месяц может быть в минусе.</p>
           ${state.history.slice().reverse().slice(0, 30).map((h) => `<div class="kv"><span>День ${h.day} · ☕ ${h.served} · ★ ${h.rating}</span><b class="${h.profit >= 0 ? "pos" : "neg"}">${signMoney(h.profit)}</b></div>`).join("") || `<p class="muted">Пока пусто.</p>`}
         </div>
       </section>
@@ -761,33 +793,13 @@ const screens = {
       ${bar(`<button class="btn primary" data-action="after-day">${monthSoon ? "📊 Итоги месяца" : "Дальше →"}</button>`)}`;
   },
 
-  report() {
-    const r = state.report;
-    const st = statement(r);
-    return `
-      <section class="screen">
-        <p class="step">Отчёт · месяц ${r.month} · дни ${r.from}–${r.to}</p>
-        <h2>${st.net >= 0 ? "📈 Месяц в плюсе" : "📉 Месяц в минусе"}</h2>
-        <div class="hud two">
-          <div><small>Выручка</small><b class="gold">${money(st.revenue)}</b></div>
-          <div><small>Чистая прибыль</small><b class="${st.net >= 0 ? "pos" : "neg"}">${signMoney(st.net)}</b></div>
-        </div>
-        ${statementPanels(r)}
-        <div class="panel">${chartDays(state.history.filter((h) => h.day >= r.from && h.day <= r.to))}</div>
-        <div class="panel">
-          <h3>Гости</h3>
-          <div class="kv"><span>Продано чашек</span><b>${r.served}</b></div>
-          <div class="kv"><span>В среднем в день</span><b>${Math.round(r.served / Math.max(1, r.days))}</b></div>
-          <div class="kv"><span>Ушли из-за очереди</span><b class="${r.lost ? "neg" : ""}">${r.lost}</b></div>
-          <div class="kv"><span>Средняя оценка</span><b class="gold">★ ${dec(r.avgRating)}</b></div>
-          ${r.best ? `<div class="kv"><span>Лучший день</span><b>день ${r.best.day} · ${signMoney(r.best.profit)}</b></div>` : ""}
-          ${r.worst ? `<div class="kv"><span>Худший день</span><b>день ${r.worst.day} · ${signMoney(r.worst.profit)}</b></div>` : ""}
-        </div>
-        <button class="btn ghost small" data-action="share-month">📤 Поделиться итогами месяца</button>
-      </section>
-      ${bar(`<button class="btn primary" data-action="proceed">Дальше →</button>`)}`;
+  report() { return reportScreen(state.report, bar(`<button class="btn primary" data-action="proceed">Дальше →</button>`)); },
+  // Отчёт прошлого месяца из «Отчётов» (месяцы нажимаются)
+  mreport() {
+    const r = (state.reports || []).find((x) => x.month === state.mrSel) || (state.reports || [])[state.reports.length - 1];
+    if (!r) return screens.reports();
+    return reportScreen(r, bar(`<button class="btn ghost" data-action="open-reports">← К отчётам</button>`));
   },
-
   taxpaid() {
     const r = state.taxResult;
     return `
@@ -924,9 +936,9 @@ const screens = {
         ${state.toast ? `<p class="note">${state.toast}</p>` : ""}
         <div class="panel">
           <div class="kv"><span>🔊 Звук</span><button class="switch ${state.sound ? "on" : ""}" data-action="toggle-sound" aria-label="Звук"><i></i></button></div>
-          <div class="style-pick"><div class="kv"><span>🎨 Вид кофейни</span><b class="muted">${curStyle() ? `стиль ${curStyle().name}` : "как сейчас"}</b></div>
+          ${TEST_MODE ? `<div class="style-pick"><div class="kv"><span>🎨 Вид кофейни</span><b class="muted">${curStyle() ? `стиль ${curStyle().name}` : "как сейчас"}</b></div>
             <div class="chips style-chips" role="group" aria-label="Вид кофейни">${VIS_STYLES.map((v) => `<button class="chip ${(state.style || "") === v.id ? "active" : ""}" data-action="set-style" data-id="${v.id}" aria-pressed="${(state.style || "") === v.id}">${v.name}</button>`).join("")}</div>
-            <p class="muted">${(VIS_STYLES.find((v) => v.id === (state.style || "")) || VIS_STYLES[0]).note}. Картинки стиля подгружаются, только когда он выбран.</p></div>
+            <p class="muted">${(VIS_STYLES.find((v) => v.id === (state.style || "")) || VIS_STYLES[0]).note}. Картинки стиля подгружаются, только когда он выбран.</p></div>` : ""}
           <div class="kv"><span>💡 Подсказки для новичка</span><button class="switch ${state.hintsOff ? "" : "on"}" data-action="toggle-hints" aria-label="Подсказки"><i></i></button></div>
           <div class="kv"><span>Сложность</span><b>${d.icon} ${d.name}</b></div>
           <div class="kv"><span>Сохранение</span><b class="muted">${CLOUD ? "в телефоне и облаке Telegram" : "в этом браузере"}</b></div>

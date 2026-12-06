@@ -60,6 +60,11 @@ for (const f of files) {
       try { run(`state.screen = ${JSON.stringify(k)}; (screens[${JSON.stringify(k)}]()).length`, "screen"); shown++; }
       catch (e) { problems.push(`экран «${k}»: ${e.message}`); }
     }
+    // этап 19а: вкладки, «Ещё», отчёт прошлого месяца — шаблоны не падают и без NaN
+    if (run("typeof navScreens") === "object") {
+      const nav = run(`state.screen = "more"; navScreens.more() + tabBar() + moneyNav("finance") + (state.reports.length ? (state.mrSel = state.reports[state.reports.length - 1].month, screens.mreport()) : "")`, "nav");
+      if (/NaN|undefined|\[object/.test(nav)) problems.push("в экранах этапа 19а (вкладки, «Ещё», отчёт месяца) NaN/undefined");
+    } else problems.push("нет js/nav.js");
     run(`state.screen = "hub"`, "hub");
     notes.push(`экранов ${shown}`);
     // этап 14: свой напиток и достижения
