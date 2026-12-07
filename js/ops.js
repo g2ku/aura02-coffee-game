@@ -477,8 +477,9 @@ function wearEvening(cups) {
   let cost = 0;
   const events = [];
   const wear = { ...state.wear };
+  const bWearMul = 1 + (typeof baristaFx === "function" ? clamp(baristaFx("wearPct") / 100, -0.4, 0) : 0);
   for (const [id, it] of wearItems()) {
-    wear[id] = Math.min(100, (wear[id] || 0) + cups / it.life * 100);
+    wear[id] = Math.min(100, (wear[id] || 0) + cups / it.life * 100 * bWearMul);
     if (state.autoTo && wear[id] >= COSTS.wear.autoAt) {
       cost += serviceCost(id);
       wear[id] = 0;

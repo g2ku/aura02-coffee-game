@@ -198,6 +198,10 @@ const freshState = () => ({
   owner: { pay: 0, fatigue: 0, sickDays: 0, offDay: -1 }, // зарплата, усталость и подмена владельца
   comp: { done: {}, fined: {}, due: {} },                 // требования и проверки РК
   real24Ver: 0,
+  // --- этап 25: живые люди и отзывы 2ГИС (js/people.js) ---
+  reviews: [],        // лента отзывов 2ГИС
+  people25Ver: 0,
+  baristaTalk: -1,
 });
 let state = { ...freshState(), ...(load() || {}) };
 
@@ -251,7 +255,7 @@ function cloudLoad() {
         const remote = JSON.parse(Array.from({ length: parts }, (_, i) => vals[`s${i}`] || "").join(""));
         if ((remote.savedAt || 0) > (state.savedAt || 0) + 1000) {
           state = { ...freshState(), ...remote };
-          migrateEcon(); migrateOps(); migrateReal(); migrateReal24(); migrateXp(); migrateNet(); migrateQuests(); migrateFr(); migrateLate(); migrateSoc(); migratePass(); migrateContent(); migrateStyle(); logMigrate();
+          migrateEcon(); migrateOps(); migrateReal(); migrateReal24(); migrateStage25(); migrateXp(); migrateNet(); migrateQuests(); migrateFr(); migrateLate(); migrateSoc(); migratePass(); migrateContent(); migrateStyle(); logMigrate();
           if (state.screen === "day" && !state.day) state.screen = "hub";
           try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (_) {}
           Sound.on = state.sound !== false;
@@ -371,7 +375,7 @@ function upgradeBlocked(u) {
 
 // ---------- Ежедневный бонус (реальные дни) ----------
 const localDate = (d) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
-const PLAYING = ["hub", "day", "results", "report", "graceend", "taxpaid", "event", "upgrades", "finance", "price", "reports", "team", "style", "network", "rescue", "victory", "settings", "levels", "album", "branch", "quests", "beans", "franchise", "invest", "frperks", "frsell", "frrecords", "frcities", "dev", "friends", "pass", "mydrink", "ach", "supply", "more", "mreport"];
+const PLAYING = ["hub", "day", "results", "report", "graceend", "taxpaid", "event", "upgrades", "finance", "price", "reports", "team", "reviews", "style", "network", "rescue", "victory", "settings", "levels", "album", "branch", "quests", "beans", "franchise", "invest", "frperks", "frsell", "frrecords", "frcities", "dev", "friends", "pass", "mydrink", "ach", "supply", "more", "mreport"];
 function checkDaily() {
   if (!PLAYING.includes(state.screen)) return;
   const now = qNow(); // в тестовом режиме дату можно подменить: ?test&date=2026-12-20
@@ -406,15 +410,16 @@ function hiredCount() {
 }
 function syncTeam() {
   const need = hiredCount();
-  const team = [...(state.team || [])];
+  let team = [...(state.team || [])];
   const used = new Set(team.map((m) => m.name));
   while (team.length < need) {
     const free = STAFF_NAMES.filter((n) => !used.has(n));
     const name = free[randInt(0, free.length - 1)] || `Бариста ${team.length + 1}`;
     used.add(name);
-    team.push({ name, mood: TEAM.startMood });
+    team.push({ name, mood: TEAM.startMood, days: 1, story: 0 });
   }
   team.length = need;
+  if (typeof enrichBarista === "function") team = team.map((m, i) => enrichBarista(m, i));
   state.team = team;
   return team;
 }
@@ -552,19 +557,22 @@ function shopStats() {
     + (main && staff.ownerWorks ? bonus("skill") * 0.6 + upFx("ownerQuality") : 0)
     + (main && hasHired() ? upFx("staffQuality") + expSteps() * COSTS.raise.quality : 0)
     + (main && typeof ownerQualityMod === "function" ? ownerQualityMod() : 0)
+    + (main && typeof baristaFx === "function" ? baristaFx("quality") : 0)
     + (main ? 0 : BRANCH.standard * (upFx("quality") + upFx("staffQuality") + upFx("ownerQuality"))); // филиалы перенимают стандарты главной
   const quality = clamp(Math.round(qualityRaw), 0, 100);
   const baristas = main ? (staff.baristas || 1) + upFx("baristas") : BRANCH.baristas + pFx("baristas");
   const machineCap = (chosen("machine")?.fx.capacity || 0) + pFx("machineCap");
   const capMul = main && typeof ownerCapMul === "function" ? ownerCapMul() : 1;
-  const capacity = Math.round(Math.min(machineCap, baristas * BARISTA_CAPACITY) * (1 + (pFx("capacityPct") + regFx("capacityPct") + (main ? expSteps() * COSTS.raise.capacityPct : 0)) / 100) * capMul);
+  const bCapPct = main && typeof baristaFx === "function" ? baristaFx("capacityPct") : 0;
+  const capacity = Math.round(Math.min(machineCap, baristas * BARISTA_CAPACITY) * (1 + (pFx("capacityPct") + regFx("capacityPct") + bCapPct + (main ? expSteps() * COSTS.raise.capacityPct : 0)) / 100) * capMul);
   const m = menuStats();
   // филиал подстраивает цены под район: богатый район — чек выше, спальный — ниже (спрос от этого не меняется)
   const tolR = main ? 1 : clamp(Math.sqrt((locFx().tolerance || 1) / (chosen("location")?.fx.tolerance || 1)), 0.8, 1.25);
   const price = m.price * tolR, expected = m.expected * tolR;
   const cupCost = m.cupCost;
   const basePastry = chosen("pastry")?.fx || {};
-  const pastryRate = (basePastry.pastryRate || 0) + pFx("pastryRate");
+  const bPastryMul = main && typeof baristaFx === "function" ? 1 + baristaFx("pastryPct") / 100 : 1;
+  const pastryRate = ((basePastry.pastryRate || 0) + pFx("pastryRate")) * bPastryMul;
   const foods = unlockedFoodItems();
   const wSum = foods.reduce((a, it) => a + it.pop * foodPriceFactor(it), 0);
   const rawW = foods.reduce((a, it) => a + it.pop, 0);
@@ -579,9 +587,9 @@ function shopStats() {
     traffic: L.traffic || 0,
     maxDaily: Math.round((L.maxDaily || 150) * (prem.maxDailyMul || 1)),
     attract: fx("atmosphere") + pFx("atmosphere") + (main ? styleAtmosphere() - (upLevel("terrace") && !terraceOpen(state.dayNum + 1) ? 10 : 0) : 0) + bonus("charisma"),
-    trafficPct: pFx("trafficPct") + levelFx("trafficPct") + regFx("trafficPct") + netFx("trafficPct") + evFx("trafficPct") + kaspiTraffic() + (main ? prem.trafficPct || 0 : 0),
+    trafficPct: pFx("trafficPct") + levelFx("trafficPct") + regFx("trafficPct") + netFx("trafficPct") + evFx("trafficPct") + kaspiTraffic() + (main ? (prem.trafficPct || 0) + (typeof reviewsTrafficPct === "function" ? reviewsTrafficPct() : 0) : 0),
     checkMul: (1 + (pFx("check") + netFx("check")) / 100) * kaspiPrice(),
-    ratingAdd: pFx("ratingAdd") + netFx("ratingAdd"),
+    ratingAdd: pFx("ratingAdd") + netFx("ratingAdd") + (main && typeof baristaFx === "function" ? baristaFx("ratingAdd") : 0),
     promo: fx("promo"),
     breakdown: chosen("machine")?.fx.breakdown || 0,
     pastry: { rate: pastryRate, cost: foodAvgCost, price: foodAvgPrice * tolR },

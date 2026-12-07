@@ -218,7 +218,7 @@ function regDraw(stage) {
   const fav = MENU_ITEMS.find((it) => it.id === r.fav);
   const head = (cls = "") => `
     <div class="lvl-kicker">⭐ ${RegFx.first ? "Твой первый постоянный гость!" : `Постоянный гость · ${GUESTS.rarity[r.rarity].name}`}</div>
-    <div class="reg-portrait ${RegFx.first && stage === "ask" ? "first" : ""} ${cls}">${regIco(r, "port")}</div>
+    <div class="reg-portrait ${(RegFx.first && stage === "ask") || (stage !== "ask" && RegFx.res?.maxed) ? "first" : ""} ${cls}">${regIco(r, "port")}</div>
     <h2>${esc(r.name)}</h2><p class="muted">${esc(r.title)}</p>`;
   if (stage === "ask") {
     card.innerHTML = `${head()}
@@ -237,8 +237,9 @@ function regDraw(stage) {
            <div class="lvl-reward">+${Math.round(o.xp)} XP${o.cash ? ` · 🎁 ${money(o.cash)}` : ""}</div>`
         : `<p><b>😅 Мимо.</b> ${esc(firstName(r))} не ${gform(r, "обиделся", "обиделась")}.</p>
            <p class="muted">💡 ${esc(r.hint)}<br>В следующий раз будет два варианта — и подсказка сразу.</p>`}
-      ${o.maxed ? `<div class="lvl-unlock perk"><span class="ico">${r.bonus.icon}</span><div><b>${esc(r.bonus.name)}</b><small>Бонус навсегда: ${esc(r.bonus.desc)}</small></div></div>
-        <p class="muted">${esc(r.story[2] || "")}</p>` : ""}
+      ${o.maxed ? `<div class="reg-moment"><div class="lvl-kicker">📸 Момент на память</div>
+        <div class="lvl-unlock perk"><span class="ico">${r.bonus.icon}</span><div><b>${esc(r.bonus.name)}</b><small>Бонус навсегда: ${esc(r.bonus.desc)}</small></div></div>
+        <p class="muted">${esc(r.story[2] || "")}</p></div>` : ""}
       <div class="lvl-btns"><button class="btn primary" data-close>Дальше</button></div>`;
   }
 }
@@ -332,9 +333,18 @@ function albumCard(r) {
 function albumDetail(r) {
   const x = regOf(r.id), met = x.n > 0, fav = MENU_ITEMS.find((it) => it.id === r.fav);
   const friend = x.fr >= GUESTS.friendMax;
+  const moment = friend && state.albumMoment === r.id;
   return `
     <div class="lvl-overlay reg-overlay" data-action="album-close">
     <div class="lvl-card reg-card alb-detail rar-${r.rarity}" data-action="album-keep">
+      ${moment ? `
+        <div class="lvl-kicker">📸 Момент на память</div>
+        <div class="reg-portrait first">${regIco(r, "port")}</div>
+        <h2>${esc(r.name)}</h2>
+        <p class="reg-say">«${esc((r.story[2] || r.story[0] || "").replace(/[«»]/g, ""))}»</p>
+        <div class="lvl-unlock perk"><span class="ico">${r.bonus.icon}</span><div><b>${esc(r.bonus.name)}</b><small>${esc(r.bonus.desc)}</small></div></div>
+        <div class="lvl-btns"><button class="btn ghost small" data-action="album-moment" data-id="">← К карточке</button><button class="btn primary small" data-action="album-close">Закрыть</button></div>
+      ` : `
       <div class="alb-head">
         <span class="alb-big ${met ? "" : "closed"}">${regIco(r, "port")}</span>
         <div><b>${met ? esc(r.name) : "Неизвестный гость"}</b><span class="muted">${met ? esc(r.title) : "Ещё не знакомы"}</span>
@@ -348,7 +358,7 @@ function albumDetail(r) {
         ${r.condText ? `<p class="muted">📍 ${esc(r.condText)}</p>` : ""}`
       : `<p>📍 ${esc(regHintText(r))}</p>
          <p class="muted">Как только он зайдёт — над ним появится ⭐. Тапни по гостю на сцене.</p>`}
-      <div class="lvl-btns"><button class="btn ghost small" data-action="album-close">Закрыть</button></div>
+      <div class="lvl-btns">${friend ? `<button class="btn small primary" data-action="album-moment" data-id="${r.id}">📸 Момент на память</button>` : ""}<button class="btn ghost small" data-action="album-close">Закрыть</button></div>`}
     </div></div>`;
 }
 

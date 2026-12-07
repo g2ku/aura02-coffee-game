@@ -16,7 +16,7 @@ const TAB_OF = {
   price: "menu", supply: "menu",
   finance: "money", reports: "money", upgrades: "money", mreport: "money",
   network: "net", branch: "net", franchise: "net", frsell: "net", frperks: "net", frrecords: "net", frcities: "net", invest: "net",
-  more: "more", mydrink: "more", settings: "more", team: "more", style: "more", album: "more", quests: "more", beans: "more", pass: "more", ach: "more", friends: "more", dev: "more",
+  more: "more", mydrink: "more", settings: "more", team: "more", reviews: "more", style: "more", album: "more", quests: "more", beans: "more", pass: "more", ach: "more", friends: "more", dev: "more",
 };
 const tabOfScreen = (sc = state.screen) => TAB_OF[sc] || "";
 
@@ -56,7 +56,8 @@ const navScreens = {
         ${passMini()}
         <div class="more-list">
           <button class="menu-btn wide" data-action="open-supply"><span>📦</span><div><b>Склад и оборудование</b><small>${wearBad ? "⚠️ техника изношена — пора на ТО" : state.stock?.last?.out?.beans ? "⚠️ вчера кончилось зерно" : state.stock?.last?.out?.milk ? "⚠️ вчера кончилось молоко" : typeof stockCritical === "function" && stockCritical() ? "⚠️ пора закупить зерно или молоко" : "зерно, молоко, выпечка, сэндвичи, ТО"}</small></div></button>
-          <button class="menu-btn wide" data-action="open-team"><span>👥</span><div><b>Команда</b><small>настроение бариста, премии${(state.team || []).some((m) => m.mood < 35) ? " · ⚠️ кто-то грустит" : ""}</small></div></button>
+          <button class="menu-btn wide" data-action="open-team"><span>👥</span><div><b>Команда</b><small>владелец, характер и истории бариста${(state.team || []).some((m) => m.mood < 35) ? " · ⚠️ кто-то грустит" : ""}</small></div></button>
+          <button class="menu-btn wide" data-action="open-reviews"><span>⭐</span><div><b>Отзывы 2ГИС</b><small>${typeof reviewsList === "function" && reviewsList().length ? `★ ${dec(reviewsAvg())}${reviewsUnread() ? ` · ${reviewsUnread()} без ответа` : " · всё отвечено ✓"}` : "лента отзывов и ответы гостям"}</small></div></button>
           <button class="menu-btn wide" data-action="open-style"><span>🎨</span><div><b>Стиль кофейни</b><small>стены, декор, бонус к гостям</small></div></button>
           ${franchiseButton()}
           ${contentButtons()}

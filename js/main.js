@@ -412,7 +412,7 @@ const actions = {
     const box = document.getElementById("importBox");
     try {
       state = importCode(box.value);
-      migrateStyle(); migrateEcon(); migrateOps(); migrateReal(); migrateReal24(); migrateXp(); migrateNet(); migrateQuests(); migrateFr(); migrateLate(); migrateSoc(); migratePass(); migrateContent();
+      migrateStyle(); migrateEcon(); migrateOps(); migrateReal(); migrateReal24(); migrateStage25(); migrateXp(); migrateNet(); migrateQuests(); migrateFr(); migrateLate(); migrateSoc(); migratePass(); migrateContent();
       save(); notify("success"); Sound.good();
       window.scrollTo(0, 0);
       go({ toast: `✅ Прогресс загружен: день ${state.dayNum}, ${money(state.cash)}.` });
@@ -503,8 +503,10 @@ const actions = {
     if (!albumOpen()) { Sound.bad(); return keepScroll({ toast: `📖 Альбом гостей ${lockText("feature", "album")}.` }); }
     window.scrollTo(0, 0); go({ screen: "album", toast: "" });
   },
-  "album-pick": (el) => { Sound.click(); keepScroll({ albumSel: state.albumSel === el.dataset.id ? "" : el.dataset.id }); },
-  "album-close": () => { Sound.click(); keepScroll({ albumSel: "" }); },
+  "open-regular": () => { if (state.day?.reg?.st === "here") regOpen(state.day.reg.id); },
+  "album-pick": (el) => { Sound.click(); keepScroll({ albumSel: state.albumSel === el.dataset.id ? "" : el.dataset.id, albumMoment: "" }); },
+  "album-close": () => { Sound.click(); keepScroll({ albumSel: "", albumMoment: "" }); },
+  "album-moment": (el) => { Sound.click(); keepScroll({ albumMoment: el.dataset.id || "" }); },
   "album-keep": () => {},
   "album-claim": (el) => albumClaim(+el.dataset.n),
   "open-levels": () => { window.scrollTo(0, 0); go({ screen: "levels", toast: "" }); document.querySelector(".lvl-row.next")?.scrollIntoView({ block: "center" }); },
@@ -531,8 +533,8 @@ app.addEventListener("click", (e) => {
   if (rect && state.cash > cash) flyCoins(8, { rect }); // награда: монеты летят из кнопки в счётчик
 });
 
-Object.assign(screens, navScreens, opsScreens, netScreens, questScreens, frScreens, growthScreens, devScreens, socScreens, passScreens, contentScreens);
-Object.assign(actions, navActions, opsActions, realActions, netActions, questActions, frActions, growthActions, devActions, socActions, passActions, contentActions);
+Object.assign(screens, navScreens, opsScreens, peopleScreens, netScreens, questScreens, frScreens, growthScreens, devScreens, socScreens, passScreens, contentScreens);
+Object.assign(actions, navActions, opsActions, realActions, peopleActions, netActions, questActions, frActions, growthActions, devActions, socActions, passActions, contentActions);
 
 function boot() {
   Sound.on = state.sound !== false;
@@ -540,6 +542,7 @@ function boot() {
   migrateOps();
   migrateReal();
   migrateReal24();
+  migrateStage25();
   migrateXp();
   migrateNet();
   migrateQuests();

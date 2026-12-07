@@ -4,7 +4,7 @@ const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
 const ROOT = path.join(__dirname, "..");
-const FILES = ["data.js", "js/core.js", "js/log.js", "js/level.js", "js/peak.js", "js/guests.js", "js/network.js", "js/quests.js", "js/sim.js", "js/ui.js", "js/econ.js", "js/ops.js", "js/advice.js", "js/real.js", "js/netui.js", "js/questui.js", "js/season.js", "js/franchise.js", "js/growth.js", "js/content.js", "js/dev.js", "js/social.js", "js/nav.js"];
+const FILES = ["data.js", "js/core.js", "js/log.js", "js/level.js", "js/peak.js", "js/guests.js", "js/network.js", "js/quests.js", "js/sim.js", "js/ui.js", "js/econ.js", "js/ops.js", "js/advice.js", "js/real.js", "js/people.js", "js/netui.js", "js/questui.js", "js/season.js", "js/franchise.js", "js/growth.js", "js/content.js", "js/dev.js", "js/social.js", "js/nav.js"];
 
 function mulberry(a) { return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
@@ -46,6 +46,7 @@ function makeGame(seed, difficulty, o = {}) {
     const upIco = (u) => u.icon;
     const decorIco = (d) => d.icon;
     const weatherIco = (w) => w.icon;
+    const baristaIco = (m) => "👨‍🍳";
     const firstGuestReady = () => true;
     const keepScroll = (p) => go(p);
   `, "prelude");
@@ -277,6 +278,17 @@ const TAPMS = globalThis.__tap || 1500;
         if (state.cash > OWNER.subCost + 300_000) ownerHireSub();
         else ownerTakeRest();
       }
+    }
+    if (!WEAK && !IDLE && typeof reviewsList === "function") {
+      for (const r of reviewsList()) {
+        if (!r.reply) replyReview(r.id, r.stars >= 4 ? 0 : state.cash > 300_000 ? 0 : 1);
+      }
+    }
+    if (!WEAK && !IDLE && typeof baristaStoryDue === "function") {
+      (state.team || []).forEach((m, i) => {
+        const st = baristaStoryDue(m);
+        if (st) applyBaristaStory(i, state.cash > 500_000 && (st.choices[0].cost || 0) <= state.cash ? 0 : 1);
+      });
     }
     spend();
     restock();

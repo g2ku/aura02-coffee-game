@@ -199,7 +199,14 @@ function nextGoalStrip() {
 function heroBox(d) {
   if (state.firstGuest === "wait") return firstGuestReady() ? `<p class="tap-hint first-hint">${FIRST_GUEST.hint}</p>` : `<p class="tap-hint">Гость уже идёт…</p>`;
   const icon = upsellItem().icon;
-  const star = d.reg?.st === "here" ? `<p class="tap-hint star">⭐ Зашёл постоянный гость — тапни по нему!</p>` : "";
+  let star = "";
+  if (d.reg?.st === "here") {
+    const r = regById(d.reg.id), x = r ? regOf(r.id) : null;
+    const met = (x?.n || 0) > 0;
+    const verb = r ? gform(r, "Зашёл", "Зашла") : "Зашёл";
+    const label = r && met ? `⭐ ${verb} ${esc(firstName(r))} — подойти и поговорить` : `⭐ ${verb} новый постоянный гость — познакомиться`;
+    star = `<button class="btn reg-here-btn" data-action="open-regular">${r ? regIco(r, "inl") : "⭐"}<span>${label}</span></button>`;
+  }
   if (d.hero) return star + `<div class="hero-box"><span>🙌 Удержал <b>${d.hero.saved}</b></span><span>${aimg("ui_bubble_pastry", icon, "inl")} Допродал <b>${d.hero.upsold}</b></span><b class="pos">+${money(d.hero.profit)}</b></div>`;
   if ((state.heroTaps || 0) < RUSH.hintUntil) return star + `<p class="tap-hint">👆 Тапай по гостям с ${aimg("ui_bubble_angry", "😤", "inl")} у двери — уговоришь остаться. ${aimg("ui_bubble_pastry", icon, "inl")} над головой — допродай.</p>`;
   return star;
@@ -275,6 +282,7 @@ function nowImportant(need, w) {
     ["real", realNewsCard()], ["stock", stockAlertCard()],
     ["comp", typeof compAlertCard === "function" ? compAlertCard() : ""],
     ["owner", typeof ownerAlertCard === "function" ? ownerAlertCard() : ""],
+    ["rev", typeof reviewsAlertCard === "function" ? reviewsAlertCard() : ""],
     ["winback", winbackCard()], ["why", whyCard()],
     ["hint", !state.hintsOff && HINTS[state.dayNum + 1] ? `<div class="hint"><p>${HINTS[state.dayNum + 1]}</p><button class="hint-x" data-action="hints-off" aria-label="Скрыть подсказки">✕</button></div>` : ""],
     ["soft", softCard()],
@@ -1105,12 +1113,13 @@ const screens = {
             <div><small>Среднее настроение</small><b>${moodFace(teamMood())} ${Math.round(teamMood())}</b></div>
             <div><small>Влияние на качество</small><b class="${teamMood() >= 60 ? "pos" : "neg"}">${teamMood() >= 60 ? "+" : ""}${Math.round((teamMood() - 60) * TEAM.qualityPerMood)}</b></div>
           </div>
-          ${team.map((m, i) => `
+          ${typeof baristaCardsHtml === "function" ? baristaCardsHtml(team) : team.map((m, i) => `
             <div class="up">
               <div class="kv"><span><b>${moodFace(m.mood)} ${m.name}</b>${m.pay ? ` · опытный, +${m.pay}% к окладу` : ""}</span><b class="${m.mood < 35 ? "neg" : ""}">${m.mood}/100</b></div>
               <span class="meter ${m.mood < 35 ? "low" : ""}"><i style="width:${m.mood}%"></i></span>
               <button class="btn small ghost" data-action="staff-bonus" data-idx="${i}" ${m.mood >= 100 ? 'disabled data-why="Настроение уже максимум"' : state.cash < TEAM.bonusCost ? `disabled data-why="Не хватает ${money(TEAM.bonusCost - state.cash)}"` : ""}>🎁 Премия ${money(TEAM.bonusCost)} · +${TEAM.bonusMood}</button>
             </div>`).join("")}
+          ${typeof baristaTalkModal === "function" ? baristaTalkModal() : ""}
           <div class="panel">
             <h3>Для всей команды</h3>
             <button class="btn small ghost" data-action="team-pizza" ${state.cash < TEAM.pizzaCost * team.length ? `disabled data-why="Не хватает ${money(TEAM.pizzaCost * team.length - state.cash)}"` : ""}>🍕 Пицца-вечер · ${money(TEAM.pizzaCost * team.length)} · +${TEAM.pizzaMood} всем</button>

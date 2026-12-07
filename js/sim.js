@@ -304,7 +304,18 @@ function startDay() {
     const oEv = ownerDailyTick(dayNum, load);
     if (oEv.length) day.hours[0].events.push(...oEv);
   }
-  const team = brn ? state.team : state.team.map((m) => ({ ...m, mood: Math.round(clamp(m.mood + TEAM.dailyBase - load * TEAM.loadPenalty + rand(-2, 2), 0, 100)) }));
+  if (!brn && typeof baristaTickDay === "function") {
+    const bEv = baristaTickDay();
+    if (bEv.length) day.hours[0].events.push(...bEv);
+  }
+  if (!brn && typeof maybeAddReview === "function") {
+    const rv = maybeAddReview(day, s);
+    if (rv) day.hours[day.hours.length - 1].events.push(`⭐ Новый отзыв в 2ГИС (${rv.stars}★): «${rv.text.slice(0, 46)}…»`);
+  }
+  const team = brn ? state.team : state.team.map((m) => {
+    const drain = load * TEAM.loadPenalty * (1 + clamp((typeof baristaTraitOf === "function" ? baristaTraitOf(m)?.fx?.moodDrainPct || 0 : 0) / 100, -0.4, 0));
+    return { ...m, mood: Math.round(clamp(m.mood + TEAM.dailyBase - drain + rand(-2, 2), 0, 100)) };
+  });
   const cleanUntil = plan.cleanDays ? dayNum + plan.cleanDays : state.cleanUntil;
 
   // Ситуация во время дня
@@ -546,7 +557,11 @@ function eventView(e) {
   if (e.id === "rival_closed") return { ...e, text: `«${r.name}» не выдержал конкуренции и закрылся. Их постоянные гости ищут, где теперь пить кофе.` };
   if (e.id === "quit") {
     const m = [...(state.team || [])].sort((a, b) => a.mood - b.mood)[0];
-    if (m) return { ...e, title: `${m.name} хочет уйти`, text: `${moodFace(m.mood)} «Я выгорел(а). Слишком много работы и никакой благодарности. Это мой последний день».` };
+    if (m) {
+      const f = typeof bform === "function" ? bform(m, "", "а") : "(а)";
+      const ico = typeof baristaIco === "function" ? baristaIco(m, "inl") : moodFace(m.mood);
+      return { ...e, title: `${m.name} хочет уйти`, text: `${ico} ${m.name} (стаж ${m.days || 1} дн.): «Я выгорел${f}. Слишком много работы и никакой благодарности. Это мой последний день».` };
+    }
   }
   if (e.id === "sick" && shopStats().solo) {
     return { ...e, title: "Ты простудился", text: "Голова раскалывается, голос пропал. Ты один за стойкой — придётся работать медленнее." };
@@ -592,9 +607,12 @@ function applyChoice(e, idx) {
     if (c.staffReplace && low) {
       const used = new Set(team.map((m) => m.name).concat(low.name));
       const free = STAFF_NAMES.filter((n) => !used.has(n));
-      const name = free[randInt(0, free.length - 1)];
-      team.push({ name, mood: 60 });
-      lines.push(`👋 ${low.name} ушёл(ла). Новенькая(ий) — ${name}.`);
+      const name = free[randInt(0, free.length - 1)] || `Бариста ${team.length + 1}`;
+      const nb = typeof enrichBarista === "function" ? enrichBarista({ name, mood: 60, days: 1, story: 0 }, team.length) : { name, mood: 60 };
+      team.push(nb);
+      const leftW = typeof bform === "function" ? bform(low, "ушёл", "ушла") : "ушёл(ла)";
+      const newW = typeof bform === "function" ? bform(nb, "Новенький", "Новенькая") : "Новенькая(ий)";
+      lines.push(`👋 ${low.name} ${leftW}. ${newW} — ${name}.`);
     } else if (low) lines.push(`${low.name} остаётся ${moodFace(c.staffMood)}`);
   }
   if (c.raise || c.rent) {
