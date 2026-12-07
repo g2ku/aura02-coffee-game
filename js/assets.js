@@ -80,6 +80,7 @@ const upIco = (u, cls = "inl") => aimg("upg_" + u.id, u.icon, cls);
 const decorIco = (d, cls = "inl") => aimg("decor_c_" + d.id, d.icon, cls);
 const weatherIco = (w, cls = "inl") => aimg("ui_weather_" + (w.id === "cloud" ? "partly" : w.id), w.icon, cls);
 const baristaIco = (m, cls = "") => aimg("barista_port_" + (m?.port || 1), (m?.gender || (typeof STAFF_FEMALE !== "undefined" && STAFF_FEMALE.includes(m?.name) ? "f" : "m")) === "f" ? "👩‍🍳" : "👨‍🍳", cls);
+const eventIco = (e) => (e?.id && ASSETS["event_" + e.id] ? aimg("event_" + e.id, e.icon || "✨", "ev-pic") : `<span class="ev-emo">${e?.icon || "✨"}</span>`);
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 function hydrateAssets(root = document) {

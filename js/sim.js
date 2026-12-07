@@ -226,6 +226,7 @@ function startDay() {
     }
   }
   day.reg = rollRegularVisit(dayNum, weather); // постоянный гость дня (js/guests.js)
+  day.morningPick = state.morningPick?.day === dayNum ? state.morningPick : null;
   const s = shopStats();
   day.facts = dayFacts(day, s); // «Почему так» (js/advice.js)
   day.share = dayShareOfBills(dayNum); // доля аренды и зарплат за этот день
@@ -345,7 +346,7 @@ function startDay() {
   window.scrollTo(0, 0);
   go({
     screen: "day", day, dayShown: 0, dayNum, pop: brn ? mainPop : pop, effects, event: null, nextWeather: null, toast: "",
-    dayPlan: "normal", cleanUntil, bestCups: Math.max(state.bestCups || 0, t.served), team, branches,
+    dayPlan: "normal", morningPick: null, cleanUntil, bestCups: Math.max(state.bestCups || 0, t.served), team, branches,
     cash: day.cashAfter,
     taxOwed: state.taxOwed + day.tax,
     ledger: L,

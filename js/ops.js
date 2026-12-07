@@ -273,6 +273,83 @@ function stockStrip() {
     </button>`;
 }
 
+// ---------- Этап 26: утреннее решение о закупке на главном ----------
+const MORNING_MODES = [
+  { id: "less", icon: "🪶", name: "Меньше", desc: "−25%, меньше риск списаний", mul: 0.85 },
+  { id: "norm", icon: "⚖️", name: "Как обычно", desc: "обычный запас на день", mul: 1.15 },
+  { id: "more", icon: "📦", name: "Больше", desc: "+30%, запас на наплыв", mul: 1.45 },
+];
+
+function morningPlanItems(mul, w) {
+  const S = ensureStockShape(), est = dailyEst();
+  const wMul = clamp(1 + ((w?.traffic || 0) / 100) * 0.6, 0.75, 1.25);
+  const items = [];
+  let cost = 0;
+  const pickSteps = (need, steps, unitCost, kind, id) => {
+    if (need <= 0.05) return;
+    const q = [...steps].find((s) => s >= need) || steps[steps.length - 1];
+    const disc = bulkDiscount(steps, q);
+    const total = Math.round(unitCost * q * (1 - disc));
+    items.push({ kind, id, qty: q, cost: total });
+    cost += total;
+  };
+  pickSteps(est.beans * mul * wMul - stockSum(S.beans), COSTS.stock.beansSteps, beansKgCostNow(), "beans", "beans");
+  pickSteps(est.milk * mul * wMul - stockSum(S.milk), COSTS.stock.milkSteps, milkLitreCostNow(), "milk", "milk");
+  if (foodTier() >= 1) {
+    const foods = [...unlockedFoodItems()].sort((a, b) => b.pop - a.pop).slice(0, 5);
+    for (const it of foods) {
+      const avg = est.foodById[it.id] || 0;
+      if (avg < 0.25) continue;
+      const need = avg * mul * wMul - foodQty(it.id);
+      if (need >= 0.6) pickSteps(need, it.steps, foodUnitCostNow(it), "food", it.id);
+    }
+  }
+  return { items, cost };
+}
+
+function applyMorningOrder(modeId) {
+  const m = MORNING_MODES.find((x) => x.id === modeId);
+  const d = state.dayNum + 1;
+  if (!m || !atMain() || d < 2) return false;
+  const w = state.nextWeather || pickWeather(d);
+  const plan = morningPlanItems(m.mul, w);
+  let spent = 0, boughtCnt = 0;
+  for (const it of plan.items) {
+    if (state.cash < it.cost) continue;
+    const res = it.kind === "food" ? buyFood(it.id, it.qty) : buyStock(it.kind, it.qty);
+    if (res) { spent += res.total; boughtCnt++; }
+  }
+  state.morningPick = { day: d, mode: modeId, bought: spent, weatherTraffic: w?.traffic || 0 };
+  state.toast = boughtCnt
+    ? `☀️ Утренний заказ «${m.name}»: закуплено на ${money(spent)}.`
+    : `☀️ Утренний план «${m.name}»: на складе уже всего хватает.`;
+  return true;
+}
+
+function morningOrderCard() {
+  const d = state.dayNum + 1;
+  if (!atMain() || state.dayNum < 1 || state.morningPick?.day === d) return "";
+  const w = state.nextWeather || pickWeather(d);
+  const wk = WEEKDAY_NAMES[weekdayIdx(d)];
+  const tr = w?.traffic || 0;
+  const trText = tr > 0 ? `+${tr}% гостей` : tr < 0 ? `${tr}% гостей` : "обычный поток";
+  return `
+    <div class="panel morning-card">
+      <div class="kv"><b>☀️ Утренняя закупка · ${wk}</b><span class="muted">${weatherIco(w)} ${w.name} (${trText})</span></div>
+      <p class="muted">Сколько молока, зерна и витрины добрать на смену? Точный подбор можно сделать на «Складе».</p>
+      <div class="morning-btns">
+        ${MORNING_MODES.map((m) => {
+          const p = morningPlanItems(m.mul, w);
+          const poor = p.cost > state.cash;
+          return `<button class="morn-btn" data-action="morning-order" data-id="${m.id}" ${poor ? `disabled data-why="Не хватает ${money(p.cost - state.cash)}"` : ""}>
+            <span>${m.icon} <b>${m.name}</b></span>
+            <small>${p.cost ? moneyShort(p.cost) : "достаточно (0 ₸)"}</small>
+          </button>`;
+        }).join("")}
+      </div>
+    </div>`;
+}
+
 // Срочное предупреждение в блоке «Сейчас важно», если нечем варить кофе или пуста витрина
 function stockAlertCard() {
   if (!atMain()) return "";
@@ -749,6 +826,7 @@ function opsFinancePanels() {
 
 const opsActions = {
   "open-supply": () => { window.scrollTo(0, 0); go({ screen: "supply", toast: "" }); },
+  "morning-order": (el) => { if (applyMorningOrder(el.dataset.id)) { Sound.coin(); haptic(); keepScroll({}); } },
   "sup-cat": (el) => { Sound.click(); UI_OPEN.supCat = el.dataset.id || "all"; keepScroll({}); },
   "buy-stock": (el) => {
     const r = buyStock(el.dataset.id, +el.dataset.q);

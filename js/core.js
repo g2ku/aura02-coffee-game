@@ -202,6 +202,8 @@ const freshState = () => ({
   reviews: [],        // лента отзывов 2ГИС
   people25Ver: 0,
   baristaTalk: -1,
+  // --- этап 26: утреннее решение владельца ---
+  morningPick: null,  // { day, mode, bought, weatherTraffic }
 });
 let state = { ...freshState(), ...(load() || {}) };
 

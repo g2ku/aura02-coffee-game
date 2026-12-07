@@ -140,6 +140,14 @@ function dayReasons(d) {
   if (Math.abs(f.season || 0) >= 5) add(20, f.season < 0, `${seasonOf(d.dayNum).icon} ${seasonOf(d.dayNum).name}: ${f.season > 0 ? "+" : "−"}${Math.abs(f.season)}% гостей.`);
   if (f.rival) add(25, true, `«${f.rival}» через дорогу забирает часть гостей.`, "open-menu-price", "Цены и меню");
   if (f.planTraffic > 0) add(15, false, `План дня привёл больше людей (+${f.planTraffic}%).`);
+  if (d.morningPick) {
+    const mp = d.morningPick, waste = Math.round(d.stockWaste || 0);
+    const outAny = !!(d.use?.out?.milk || d.use?.out?.beans || d.use?.out?.pastry);
+    const lbl = { less: "Меньше", norm: "Как обычно", more: "Больше" }[mp.mode] || "Как обычно";
+    if (mp.mode === "less" && outAny) add(76, true, `Утренний заказ «${lbl}» оказался маловат — к вечеру склад опустел.`, "open-supply", "Проверить склад");
+    else if (mp.mode === "more" && waste > 8_000) add(66, true, `Утром заказали «${lbl}», но поток не выбрал запас — списано на ${money(waste)}.`, "open-supply", "Проверить склад");
+    else if (!outAny && waste < 3_000) add(22, false, `Утренний заказ «${lbl}» попал в точку: всего хватило и почти без списаний.`);
+  }
   return out.sort((a, b) => b.w - a.w);
 }
 // onResults: из итогов дня сначала проходим отчёт и события («day-fix»), потом открываем нужный экран

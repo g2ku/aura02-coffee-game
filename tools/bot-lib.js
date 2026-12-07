@@ -47,6 +47,7 @@ function makeGame(seed, difficulty, o = {}) {
     const decorIco = (d) => d.icon;
     const weatherIco = (w) => w.icon;
     const baristaIco = (m) => "👨‍🍳";
+    const eventIco = (e) => e?.icon || "✨";
     const firstGuestReady = () => true;
     const keepScroll = (p) => go(p);
   `, "prelude");

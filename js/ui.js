@@ -511,6 +511,7 @@ const screens = {
         ${daily}
         ${payStrip()}
         ${typeof paybackStrip === "function" ? paybackStrip() : ""}
+        ${typeof morningOrderCard === "function" ? morningOrderCard() : ""}
         ${stockStrip()}
         <p class="now-k">Сейчас важно</p>
         ${now.main}
@@ -956,7 +957,7 @@ const screens = {
         ${shopHud()}
         <p class="step">${e.id === "chain" ? "📖 История" : `Ночь после дня ${state.dayNum}`}</p>
         <div class="event ${e.type}">
-          <div class="event-ico">${e.icon}</div>
+          <div class="event-art ${e.type}">${typeof eventIco === "function" ? eventIco(e) : e.icon}</div>
           <h2>${e.title}</h2>
           <p>${e.text}</p>
         </div>

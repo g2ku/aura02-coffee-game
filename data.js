@@ -569,6 +569,103 @@ const EVENTS = [
       { label: "Пройти мимо", effects: [] },
     ],
   },
+  // Этап 26: +10 ночных событий без повторов
+  {
+    id: "supplier_delay", icon: "🚚", type: "bad", weight: 6,
+    title: "Фура с зерном застряла на перевале",
+    text: "Утренней доставки свежего зерна не будет — машина встала из-за тумана на трассе.",
+    choices: [
+      { label: "Перехватить мелкую партию у соседа (30 000 ₸)", cost: 30_000, effects: [{ kind: "cupCost", value: 10, days: 4 }] },
+      { label: "Договориться об экспресс-курьере", roll: { base: 45, stat: "negotiation" },
+        effects: [{ kind: "cash", value: -15_000 }],
+        fail: [{ kind: "traffic", value: -10, days: 3 }],
+        okText: "Доставили ночным рейсом за 15 000 ₸!", failText: "Курьер не успел — утром варили остатки." },
+      { label: "Подождать до вечера", effects: [{ kind: "traffic", value: -8, days: 2 }] },
+    ],
+  },
+  {
+    id: "rival_dumping", icon: "🏷️", type: "bad", weight: 6,
+    title: "Кофейня на углу снизила цены",
+    text: "Конкурент повесил баннер «Капучино по 990 ₸ всю неделю». Прохожие оборачиваются.",
+    choices: [
+      { label: "Временная скидка постоянникам (40 000 ₸)", cost: 40_000, effects: [{ kind: "traffic", value: 4, days: 5 }] },
+      { label: "Поставить дегустацию у входа (18 000 ₸)", cost: 18_000, effects: [{ kind: "pop", value: 2 }] },
+      { label: "Не демпинговать", effects: [{ kind: "traffic", value: -9, days: 6 }] },
+    ],
+  },
+  {
+    id: "water_off", icon: "🚰", type: "bad", weight: 5,
+    title: "Отключили холодную воду",
+    text: "Водоканал меняет задвижку в квартале: до 16:00 воды в кране не будет.",
+    choices: [
+      { label: "Закупить бутилированную воду (28 000 ₸)", cost: 28_000, effects: [] },
+      { label: "Перейти на сокращённый режим", effects: [{ kind: "capacity", value: -35, days: 1 }, { kind: "traffic", value: -8, days: 1 }] },
+    ],
+  },
+  {
+    id: "rain_leak", icon: "🌧️", type: "bad", weight: 5, season: ["spring", "autumn"],
+    title: "Козырёк потёк в ливень",
+    text: "Ночной ливень пробил герметик над входной дверью — на пороге лужа.",
+    choices: [
+      { label: "Вызвать монтажника утром (35 000 ₸)", cost: 35_000, effects: [] },
+      { label: "Положить коврики и ведро", effects: [{ kind: "traffic", value: -7, days: 4 }, { kind: "quality", value: -2, days: 4 }] },
+    ],
+  },
+  {
+    id: "reels_boom", icon: "📱", type: "good", weight: 6,
+    title: "Ваш латте попал в Reels",
+    text: "Гостья сняла красивую подачу с пенкой — ролик за ночь набрал 25 тысяч просмотров.",
+    choices: [
+      { label: "Запустить промо-наклейку на стакан (22 000 ₸)", cost: 22_000, effects: [{ kind: "traffic", value: 14, days: 6 }, { kind: "pop", value: 2 }] },
+      { label: "Ответить под роликом и пригласить в гости", effects: [{ kind: "traffic", value: 6, days: 5 }] },
+    ],
+  },
+  {
+    id: "student_intern", icon: "🎒", type: "good", weight: 6,
+    title: "Выпускник курсов просится на практику",
+    text: "Толковый парень хочет три дня постоять на подхвате ради строчки в резюме.",
+    choices: [
+      { label: "Взять и доплатить за старание (15 000 ₸)", cost: 15_000, effects: [{ kind: "capacity", value: 18, days: 4 }] },
+      { label: "Поставить на уборку и подачу бесплатно", effects: [{ kind: "capacity", value: 8, days: 3 }, { kind: "quality", value: -2, days: 3 }] },
+      { label: "Отказать — некогда учить", effects: [] },
+    ],
+  },
+  {
+    id: "terminal_down", icon: "💳", type: "bad", weight: 6,
+    title: "Терминал теряет связь",
+    text: "POS-терминал через раз отваливается от банка — очереди тормозят на оплате.",
+    choices: [
+      { label: "Взять резервный роутер и кабель (25 000 ₸)", cost: 25_000, effects: [] },
+      { label: "Просить гостей переводить по QR", effects: [{ kind: "capacity", value: -18, days: 3 }] },
+    ],
+  },
+  {
+    id: "almaty_cup", icon: "🏆", type: "good", weight: 5,
+    title: "Городской каппинг бариста",
+    text: "Кофейное комьюнити зовёт поучаствовать в открытом каппинге в эту субботу.",
+    choices: [
+      { label: "Отправить смену и выставить зерно (35 000 ₸)", cost: 35_000, effects: [{ kind: "quality", value: 6, days: 10 }, { kind: "traffic", value: 8, days: 7 }] },
+      { label: "Сходить одному зрителем", effects: [{ kind: "quality", value: 2, days: 7 }] },
+    ],
+  },
+  {
+    id: "office_sub", icon: "🏢", type: "good", weight: 5,
+    title: "Абонементы для соседнего офиса",
+    text: "HR-менеджер соседней компании хочет купить предоплаченные чашки для сотрудников со скидкой 15%.",
+    choices: [
+      { label: "Оформить пакет на 40 чашек", effects: [{ kind: "order", cups: 40, off: 15 }, { kind: "capacity", value: -10, days: 1 }] },
+      { label: "Отказаться — полная цена важнее", effects: [{ kind: "pop", value: 1 }] },
+    ],
+  },
+  {
+    id: "winter_pipe", icon: "🥶", type: "bad", weight: 5, season: ["winter"],
+    title: "Ночной мороз прихватил вход",
+    text: "Ударил мороз −22: замок заклинил, а у порога скользкая корка льда.",
+    choices: [
+      { label: "Вызвать мастера и посыпать реагент (24 000 ₸)", cost: 24_000, effects: [] },
+      { label: "Отогревать самим с утра", effects: [{ kind: "capacity", value: -15, days: 2 }, { kind: "traffic", value: -6, days: 2 }] },
+    ],
+  },
 ];
 
 // Первая ночь новой кофейни (этап 20): вместо плохого отзыва — приятная новость. weight 0 — случайно не выпадает.
@@ -820,6 +917,39 @@ const DAY_DECISIONS = [
         ok: { pop: 2, effect: { kind: "traffic", value: 15, days: 5 }, note: "Пост с вашим чизкейком разлетелся по городу!" },
         fail: { effect: { kind: "traffic", value: 3, days: 3 }, note: "Выложила красивое фото, зашло пару человек." } },
       { label: "Посоветовать с витрины, не угощая", effect: { kind: "traffic", value: 4, days: 3 }, note: "Купила сама и оставила отметку." },
+    ] },
+  // Этап 26: +5 дневных ситуаций
+  { id: "laptop_camper", icon: "💻", title: "Гость сидит с одним эспрессо 5 часов",
+    text: "Парень занял большой стол у розетки, заказал один эспрессо утром и проводит созвоны на весь зал.",
+    choices: [
+      { label: "Вежливо предложить второй напиток", roll: { base: 55, stat: "charisma" },
+        ok: { cash: 2_200, note: "Улыбнулся, взял латте и сэндвич." },
+        fail: { rating: -0.15, note: "Смутился, свернул ноутбук и ушёл." } },
+      { label: "Не трогать — создаёт атмосферу", rating: 0.05, effect: { kind: "capacity", value: -5, days: 1 }, note: "Тихий постоянник, но один стол занят." },
+    ] },
+  { id: "lactose_allergy", icon: "🌾", title: "Срочный запрос на овсяное молоко",
+    text: "Гостья спрашивает раф на безлактозном, а последняя пачка овсяного только что закончилась.",
+    choices: [
+      { label: "Сбегать в ближайший маркет (−2 800 ₸)", cash: -2_800, rating: 0.15, pop: 1, note: "Гостья в восторге от сервиса и привела коллегу." },
+      { label: "Честно предложить фильтр или американо", rating: -0.05, note: "Взяла чёрный кофе, без обид." },
+    ] },
+  { id: "street_musician", icon: "🎸", title: "Уличный музыкант у входа",
+    text: "Парень с акустической гитарой спрашивает, можно ли сыграть у вашей террасы полчаса.",
+    choices: [
+      { label: "Угостить какао и разрешить (−1 500 ₸)", cash: -1_500, effect: { kind: "traffic", value: 8, days: 2 }, note: "Собрал улыбающихся прохожих у витрины." },
+      { label: "Попросить отойти дальше от входа", note: "В зале тихо и спокойно." },
+    ] },
+  { id: "corgi_guest", icon: "🐶", title: "Гостья с корги на поводке",
+    text: "Девушка с милым корги заглянула за кофе: другие гости умиляются, но кто-то боится собак.",
+    choices: [
+      { label: "Поставить миску с водой и сделать фото (−1 000 ₸)", cash: -1_000, rating: 0.15, pop: 1, note: "Dog-friendly кофейня собрала комплименты." },
+      { label: "Вежливо попросить подождать на улице, принести кофе", rating: -0.05, note: "Порядок в зале сохранён." },
+    ] },
+  { id: "grinder_stone", icon: "🪨", title: "Камушек в партии зерна",
+    text: "При засыпке в бункер бариста заметил мелкий камень среди зёрен — вовремя остановили помол!",
+    choices: [
+      { label: "Перебрать весь бункер вручную", effect: { kind: "capacity", value: -12, days: 1 }, note: "Жернова спасены без копейки затрат." },
+      { label: "Списать 1 кг и открыть новую пачку (−12 000 ₸)", cash: -12_000, rating: 0.1, note: "Работаем без задержки, вкус ровный." },
     ] },
 ];
 
@@ -2827,6 +2957,7 @@ const ASSET_GROUPS = [
   { id: "decor",    dir: "decor",    name: "Декор на сцене" },
   { id: "upg",      dir: "upg",      name: "Значки улучшений" },
   { id: "story",    dir: "story",    name: "Заставка и история" },
+  { id: "events",   dir: "events",   name: "Иллюстрации событий" },
 ];
 // Этап 7: у каждого города свои слоты map_city_<id> (карта) и bg_window_<id> (вид из окна) — по таблице CITIES.
 // Для Алматы вид из окна и карта — это общие bg_window_day/evening/night и map_city (отдельные слоты городов для него не нужны).
@@ -2877,6 +3008,8 @@ const ASSETS = (() => {
   add("map", "map_flag", "Своя кофейня на карте", 128, 128, true, "экран «Сеть»");
   DECOR.forEach((d) => add("decor", "decor_c_" + d.id, "Декор: " + d.name, 240, 240, true, "на сцене стиля C"));
   UPGRADES.forEach((u) => add("upg", "upg_" + u.id, "Улучшение: " + u.name, 128, 128, true, "Развитие, окно уровня"));
+  ["bad_review", "supplier_up", "sick", "roadworks", "competitor", "machine_noise", "tax", "power", "good_blogger", "office_order", "milk_shortage", "roaster_lot"]
+    .forEach((id) => { const ev = EVENTS.find((x) => x.id === id); if (ev) add("events", "event_" + id, "Событие: " + ev.title, 512, 320, false, "карточка ночного события"); });
   // стили: st_<стиль>_scene / _barista / _drink → assets/style-test/game/<A>_scene.webp и т.д.
   VIS_STYLES.filter((v) => v.id).forEach((v) => [["scene", "Сцена", 960, 600, false, "фон сцены вместо рисунка"], ["barista", "Бариста", 240, 320, true, "за стойкой, с покачиванием"], ["drink", "Капучино", 192, 192, true, "меню, заказ, разбор чашки"]].forEach(([k, n, w, h, al, dr]) => {
     A[`st_${v.id}_${k}`] = { key: `st_${v.id}_${k}`, group: "style", path: `style-test/game/${v.file}_${k}`, name: `Стиль ${v.name} — ${n.toLowerCase()}`, w, h, alpha: al, draw: dr };
@@ -2954,6 +3087,21 @@ const CHOICE_NOTES = {
   "C:heatwave.start": { 2: ["ни тенге не тратишь"] },
   "C:ramadan_nights.start": { 1: ["обычный график", "вечерние гости уйдут туда, где открыто"] },
   "C:tower_pitch.start": { 1: ["деньги остаются в деле", "место в башне достанется другим"] },
+  "E:supplier_delay": { 2: ["не тратишь лишнего", "утром будет дефицит зерна"] },
+  "E:rival_dumping": { 0: ["удержишь своих гостей"], 2: ["деньги и маржа целы"] },
+  "E:water_off": { 0: ["работаешь полный день без сбоев"] },
+  "E:rain_leak": { 0: ["вход сухой и аккуратный"], 1: ["ни тенге не тратишь"] },
+  "E:reels_boom": { 1: ["бесплатный органический охват", "эффект скромнее"] },
+  "E:student_intern": { 2: ["качество под полным контролем", "больше рук не будет"] },
+  "E:terminal_down": { 0: ["быстрая оплата на кассе"] },
+  "E:almaty_cup": { 1: ["бесплатный обмен опытом"] },
+  "E:office_sub": { 1: ["полная маржа со стойки", "корпоративный объём уйдёт мимо"] },
+  "E:winter_pipe": { 0: ["вход открыт и безопасен"], 1: ["ни тенге не тратишь"] },
+  "D:laptop_camper": { 0: ["может заказать ещё"], 1: ["уютная атмосфера в зале"] },
+  "D:lactose_allergy": { 1: ["без суеты и затрат"] },
+  "D:street_musician": { 1: ["в зале тише и спокойнее", "не привлёк прохожих"] },
+  "D:corgi_guest": { 1: ["никакой аллергии в зале"] },
+  "D:grinder_stone": { 0: ["ни тенге не тратишь"], 1: ["очередь не ждёт"] },
 };
 (function applyChoiceNotes() {
   const blocks = {};
