@@ -807,18 +807,34 @@ const MENU_PRICE_STEP = 100;
 // ============================================================
 const FOOD_CATS = [
   { id: "pastry",   icon: "🥐", name: "Выпечка" },
-  { id: "sandwich", icon: "🥪", name: "Сэндвичи" },
+  { id: "sandwich", icon: "🥪", name: "Завтраки и сэндвичи" },
   { id: "dessert",  icon: "🍰", name: "Десерты" },
 ];
+const FOOD_PEAKS = {
+  morning: { icon: "🌅", name: "утро", mul: 1.45 },
+  lunch:   { icon: "☀️", name: "обед", mul: 1.5 },
+  evening: { icon: "🌇", name: "вечер", mul: 1.45 },
+};
 const FOOD_ITEMS = [
-  { id: "croissant",    cat: "pastry",   icon: "🥐", name: "Круассан классический", cost: 480,  base: 1200, life: 1, pop: 26, tier: 1, steps: [3, 8, 20] },
-  { id: "cinnamon",     cat: "pastry",   icon: "🌀", name: "Булочка с корицей",     cost: 520,  base: 1300, life: 1, pop: 18, tier: 1, steps: [3, 8, 20] },
-  { id: "pain_choc",    cat: "pastry",   icon: "🍫", name: "Круассан с шоколадом",  cost: 580,  base: 1450, life: 1, pop: 15, tier: 2, steps: [3, 8, 20] },
-  { id: "sandwich_chk", cat: "sandwich", icon: "🥪", name: "Сэндвич с курицей",     cost: 920,  base: 2100, life: 2, pop: 18, tier: 1, steps: [2, 5, 12] },
-  { id: "sandwich_sal", cat: "sandwich", icon: "🥯", name: "Бейгл с лососем",       cost: 1250, base: 2750, life: 1, pop: 11, tier: 2, steps: [2, 5, 12] },
-  { id: "brownie",      cat: "dessert",  icon: "🧁", name: "Брауни с орехами",      cost: 620,  base: 1550, life: 3, pop: 13, tier: 1, steps: [2, 5, 12] },
-  { id: "cheesecake",   cat: "dessert",  icon: "🍰", name: "Чизкейк Сан-Себастьян", cost: 950,  base: 2300, life: 3, pop: 16, tier: 1, steps: [2, 5, 12] },
-  { id: "tiramisu",     cat: "dessert",  icon: "🍮", name: "Тирамису",              cost: 1050, base: 2500, life: 2, pop: 11, tier: 2, steps: [2, 5, 12] },
+  { id: "croissant",     cat: "pastry",   icon: "🥐", name: "Круассан классический", cost: 480,  base: 1200, life: 1, pop: 24, tier: 1, peak: "morning", steps: [3, 8, 20] },
+  { id: "cinnamon",      cat: "pastry",   icon: "🌀", name: "Булочка с корицей",     cost: 520,  base: 1300, life: 1, pop: 17, tier: 1, peak: "morning", steps: [3, 8, 20] },
+  { id: "pain_choc",     cat: "pastry",   icon: "🍫", name: "Круассан с шоколадом",  cost: 580,  base: 1450, life: 1, pop: 14, tier: 2, peak: "morning", steps: [3, 8, 20] },
+  { id: "syrniki",       cat: "sandwich", icon: "🥞", name: "Сырники со сметаной",   cost: 720,  base: 1850, life: 1, pop: 17, tier: 1, peak: "morning", steps: [2, 5, 12] },
+  { id: "sandwich_chk",  cat: "sandwich", icon: "🥪", name: "Сэндвич с курицей",     cost: 920,  base: 2100, life: 2, pop: 18, tier: 1, peak: "lunch",   steps: [2, 5, 12] },
+  { id: "croissant_ham", cat: "sandwich", icon: "🥐", name: "Круассан с ветчиной",   cost: 880,  base: 2150, life: 1, pop: 15, tier: 2, peak: "lunch",   steps: [2, 5, 12] },
+  { id: "sandwich_sal",  cat: "sandwich", icon: "🥯", name: "Бейгл с лососем",       cost: 1250, base: 2750, life: 1, pop: 11, tier: 2, peak: "lunch",   steps: [2, 5, 12] },
+  { id: "brownie",       cat: "dessert",  icon: "🧁", name: "Брауни с орехами",      cost: 620,  base: 1550, life: 3, pop: 13, tier: 1, peak: "evening", steps: [2, 5, 12] },
+  { id: "cheesecake",    cat: "dessert",  icon: "🍰", name: "Чизкейк Сан-Себастьян", cost: 950,  base: 2300, life: 3, pop: 16, tier: 1, peak: "evening", steps: [2, 5, 12] },
+  { id: "tiramisu",      cat: "dessert",  icon: "🍮", name: "Тирамису",              cost: 1050, base: 2500, life: 2, pop: 11, tier: 2, peak: "evening", steps: [2, 5, 12] },
+];
+const SUPPLIER_OFFERS = [
+  { id: "beans_sale",    target: "beans",         icon: "🔥", pct: -0.15, title: "Скидка на зерно −15%",         text: "Обжарщик отдаёт свежую партию дешевле — удобно взять про запас." },
+  { id: "milk_sale",     target: "milk",          icon: "🔥", pct: -0.15, title: "Акция на молоко −15%",         text: "Молочная ферма снизила цену на сегодняшнюю поставку." },
+  { id: "pastry_sale",   target: "cat:pastry",    icon: "🔥", pct: -0.20, title: "Выпечка −20% от пекарни",      text: "Пекарня запустила утренний опт на круассаны и булочки." },
+  { id: "sandwich_sale", target: "cat:sandwich",  icon: "🔥", pct: -0.18, title: "Завтраки и сэндвичи −18%",     text: "Кухня-партнёр отдаёт сырники и сэндвичи со скидкой." },
+  { id: "dessert_sale",  target: "cat:dessert",   icon: "🔥", pct: -0.18, title: "Десерты −18% сегодня",         text: "Кондитерский цех делает скидку на брауни, чизкейки и тирамису." },
+  { id: "beans_up",      target: "beans",         icon: "📈", pct: 0.15,  title: "Зерно подорожало на 15%",      text: "Задержка на таможне подняла закупку зерна на один день." },
+  { id: "milk_up",       target: "milk",          icon: "📈", pct: 0.15,  title: "Молоко подорожало на 15%",     text: "Логистика выросла — молоко сегодня дороже обычного." },
 ];
 
 // ============================================================
@@ -866,6 +882,8 @@ const COSTS = {
   stock: {
     beansLife: 14, beansSteps: [0.5, 2, 6], beansLeaveShare: 1.0, // зерно: 14 дней, без него кофейные гости уходят
     milkLife: 4, milkSteps: [5, 15, 40], leaveShare: 0.65,         // молоко: 4 дня, без молока часть гостей с молочными напитками уходит
+    bulkDisc: [0, 0.04, 0.08],                                     // скидка за крупный опт (2-я и 3-я кнопки закупки)
+    eveningSale: { hour: 18, disc: 0.30, boost: 0.65 },            // после 18:00 — уценка −30% на скоропорт и +65% спроса
     foodSubChance: 0.70,                                           // шанс, что гость возьмёт другую еду, если нужной нет в наличии
     history: 7, minHistory: 2,                                     // окно оценки среднего расхода в день
     autoWaste: 0.03,                                               // списания точек без игрока (филиалы, главная без хозяина): доля себестоимости

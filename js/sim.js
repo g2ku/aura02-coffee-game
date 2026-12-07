@@ -47,7 +47,9 @@ function simulateDay(d, weather, opts = {}) {
   let beansLeft = stock ? stock.beans : Infinity, milkLeft = stock ? stock.milk : Infinity;
   const foodLeft = stock ? { ...(stock.food || {}) } : null;
   const hadFood = stock ? { ...(stock.food || {}) } : null;
+  const foodExpToday = stock ? { ...(stock.foodExpToday || {}) } : {};
   const foods = unlockedFoodItems(), foodSoldMap = {};
+  let clearanceSold = 0;
   const cupCost = s.cupCost * (1 + effectSum("cupCost") / 100);
   const nonStockCupCost = (s.nonStockCupCost ?? s.cupCost) * (1 + effectSum("cupCost") / 100);
   const breakdown = s.breakdown + effectSum("breakdown");
@@ -129,30 +131,41 @@ function simulateDay(d, weather, opts = {}) {
     } else { use.milkUsed += milkNeed; milkLeft -= milkNeed; }
     const lost = guests - served;
 
-    // еда: круассаны, сэндвичи, десерты со склада (или единый расчёт для авто-точки)
+    // еда: круассаны, сэндвичи, десерты со склада (утро/обед/вечер + вечерняя распродажа)
     let pastrySold = 0, foodRev = 0, foodCogs = 0;
-    const pastryWant = Math.round(served * s.pastry.rate);
+    const period = h <= 11 ? "morning" : h <= 16 ? "lunch" : "evening";
+    const es = COSTS.stock.eveningSale;
+    const saleOn = !!(stock && es && state.eveningSale && h >= es.hour && foods.some((it) => (foodExpToday[it.id] || 0) >= 1 && (foodLeft[it.id] || 0) >= 1));
+    const itemW = (it, boostExp = true) => it.pop * foodPriceFactor(it) * (it.peak === period && typeof FOOD_PEAKS !== "undefined" ? FOOD_PEAKS[period].mul : 1) * (boostExp && saleOn && (foodExpToday[it.id] || 0) >= 1 ? 2.5 : 1);
+    let pastryWant = Math.round(served * s.pastry.rate * clamp(foodAvgFactor(), 0.35, 1.35));
+    if (saleOn) pastryWant = Math.round(pastryWant * (1 + es.boost));
     if (!stock) {
-      pastrySold = pastryWant;
+      pastrySold = Math.round(served * s.pastry.rate * clamp(foodAvgFactor(), 0.35, 1.35));
       foodRev = pastrySold * s.pastry.price;
       foodCogs = pastrySold * s.pastry.cost;
     } else if (pastryWant > 0 && foods.length) {
+      const sellItem = (it) => {
+        foodLeft[it.id] -= 1;
+        use.foodUsed[it.id] = (use.foodUsed[it.id] || 0) + 1;
+        foodSoldMap[it.id] = (foodSoldMap[it.id] || 0) + 1;
+        pastrySold++;
+        if (saleOn && (foodExpToday[it.id] || 0) >= 1) {
+          foodExpToday[it.id] -= 1;
+          clearanceSold++;
+          foodRev += Math.round(foodPrice(it) * (1 - es.disc));
+        } else {
+          foodRev += foodPrice(it);
+        }
+      };
       for (let q = 0; q < pastryWant; q++) {
-        const want = pickWeighted(foods, (it) => it.pop);
+        const want = pickWeighted(foods, (it) => itemW(it, true));
         use.foodNeed[want.id] = (use.foodNeed[want.id] || 0) + 1;
         if ((foodLeft[want.id] || 0) >= 1) {
-          foodLeft[want.id] -= 1;
-          use.foodUsed[want.id] = (use.foodUsed[want.id] || 0) + 1;
-          foodSoldMap[want.id] = (foodSoldMap[want.id] || 0) + 1;
-          pastrySold++; foodRev += foodPrice(want);
+          sellItem(want);
         } else {
           const avail = foods.filter((it) => (foodLeft[it.id] || 0) >= 1);
           if (avail.length && Math.random() < COSTS.stock.foodSubChance) {
-            const sub = pickWeighted(avail, (it) => it.pop);
-            foodLeft[sub.id] -= 1;
-            use.foodUsed[sub.id] = (use.foodUsed[sub.id] || 0) + 1;
-            foodSoldMap[sub.id] = (foodSoldMap[sub.id] || 0) + 1;
-            pastrySold++; foodRev += foodPrice(sub);
+            sellItem(pickWeighted(avail, (it) => itemW(it, true)));
           } else if ((hadFood[want.id] || 0) > 0 || !avail.length) {
             use.out.foodIds[want.id] = true;
           }
@@ -188,7 +201,7 @@ function simulateDay(d, weather, opts = {}) {
   const profit = t.revenue + tips - t.cogs - unexpected; // без аренды и налога — они отдельно
 
   return {
-    dayNum: d, weather, hours, totals: t, top, foodTop, unexpected, unexpectedList, tips, tax, profit, rating, plan: plan.id,
+    dayNum: d, weather, hours, totals: t, top, foodTop, clearanceSold, unexpected, unexpectedList, tips, tax, profit, rating, plan: plan.id,
     weekday: weekdayIdx(d), weekendPct, decision: null, decisionLines: [],
     demand, quality: s.quality, capacity, effectsToday: state.effects.map((e) => ({ ...e })),
     cashBefore: state.cash, cashAfter: state.cash + profit, at: state.at, use,

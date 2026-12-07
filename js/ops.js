@@ -173,9 +173,29 @@ const milkShare = (s) => s.mix.reduce((a, x) => a + (MENU_ITEMS.find((i) => i.id
 const beansKgCost = () => costCup(chosen("beans") || {}) / ECON.beanDose * 1000 * cupEcon();
 const milkLitreCost = () => costCup(chosen("milk") || {}) / ECON.milkDose * 1000 * cupEcon();
 const buyCostMul = () => 1 + effectSum("cupCost") / 100;
-const beansKgCostNow = () => Math.max(100, Math.round(beansKgCost() * buyCostMul() / 10) * 10);
-const milkLitreCostNow = () => Math.max(50, Math.round(milkLitreCost() * buyCostMul() / 10) * 10);
-const foodUnitCostNow = (it) => Math.max(50, Math.round(foodUnitCost(it) * buyCostMul() / 10) * 10);
+
+function dailyOffer(d = state.dayNum + 1) {
+  if (d < 2 || typeof SUPPLIER_OFFERS === "undefined") return null;
+  let h = 2166136261;
+  for (const ch of `offer|${d}|${state.name || ""}|${state.characterId || ""}`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  if (((h >>> 0) % 100) >= 55) return null;
+  const pool = SUPPLIER_OFFERS.filter((o) => !o.target.startsWith("cat:") || foodTier() > 0);
+  return pool.length ? pool[(h >>> 8) % pool.length] : null;
+}
+function offerMulFor(kind, cat = "") {
+  const o = dailyOffer();
+  if (!o) return 1;
+  if (o.target === kind || (cat && o.target === "cat:" + cat)) return 1 + o.pct;
+  return 1;
+}
+function bulkDiscount(steps, qty) {
+  const i = steps.indexOf(qty);
+  return i >= 0 ? (COSTS.stock.bulkDisc?.[i] || 0) : 0;
+}
+
+const beansKgCostNow = () => Math.max(100, Math.round(beansKgCost() * buyCostMul() * offerMulFor("beans") / 10) * 10);
+const milkLitreCostNow = () => Math.max(50, Math.round(milkLitreCost() * buyCostMul() * offerMulFor("milk") / 10) * 10);
+const foodUnitCostNow = (it) => Math.max(50, Math.round(foodUnitCost(it) * buyCostMul() * offerMulFor("food", it.cat) / 10) * 10);
 
 function ensureStockShape() {
   const S = state.stock || {};
@@ -279,8 +299,8 @@ function seedStarterStock(d = 0, isMigration = false) {
     const tier = foodTier();
     if (tier >= 1) {
       const startMap = tier >= 2
-        ? { croissant: 8, cinnamon: 4, pain_choc: 4, sandwich_chk: 4, sandwich_sal: 3, brownie: 4, cheesecake: 4, tiramisu: 3 }
-        : { croissant: 8, cinnamon: 4, sandwich_chk: 4, brownie: 4, cheesecake: 4 };
+        ? { croissant: 8, cinnamon: 4, pain_choc: 4, syrniki: 4, sandwich_chk: 4, croissant_ham: 3, sandwich_sal: 3, brownie: 4, cheesecake: 4, tiramisu: 3 }
+        : { croissant: 8, cinnamon: 4, syrniki: 4, sandwich_chk: 4, brownie: 4, cheesecake: 4 };
       for (const it of foods) {
         const q = startMap[it.id] || 0;
         if (q > 0) S.food[it.id] = [{ q, exp: d + it.life, cost: foodUnitCost(it) }];
@@ -305,16 +325,18 @@ function seedStarterStock(d = 0, isMigration = false) {
 function buyStock(kind, qty) {
   if ((kind !== "beans" && kind !== "milk") || !(qty > 0)) return null;
   const unit = kind === "beans" ? beansKgCostNow() : milkLitreCostNow();
-  const total = Math.round(unit * qty);
+  const steps = kind === "beans" ? COSTS.stock.beansSteps : COSTS.stock.milkSteps;
+  const disc = bulkDiscount(steps, qty);
+  const total = Math.round(unit * qty * (1 - disc));
   if (state.cash < total) return null;
   const S = ensureStockShape();
   const life = kind === "beans" ? COSTS.stock.beansLife : COSTS.stock.milkLife;
   const exp = state.dayNum + life;
-  const nextList = mergeBatch(S[kind], qty, exp, unit);
+  const nextList = mergeBatch(S[kind], qty, exp, total / qty);
   state.cash -= total;
   state.stock = { ...S, [kind]: nextList };
   flow("stockBuy", total);
-  return { qty, total, exp };
+  return { qty, total, exp, disc };
 }
 
 // Ручная закупка позиции еды (выпечка, сэндвич, десерт)
@@ -322,24 +344,31 @@ function buyFood(id, qty) {
   const it = FOOD_ITEMS.find((x) => x.id === id);
   if (!it || it.tier > foodTier() || !(qty > 0)) return null;
   const unit = foodUnitCostNow(it);
-  const total = Math.round(unit * qty);
+  const disc = bulkDiscount(it.steps, qty);
+  const total = Math.round(unit * qty * (1 - disc));
   if (state.cash < total) return null;
   const S = ensureStockShape();
   const exp = state.dayNum + it.life;
-  const nextList = mergeBatch(S.food[id], qty, exp, unit);
+  const nextList = mergeBatch(S.food[id], qty, exp, total / qty);
   state.cash -= total;
   state.stock = { ...S, food: { ...S.food, [id]: nextList } };
   flow("stockBuy", total);
-  return { it, qty, total, exp };
+  return { it, qty, total, exp, disc };
 }
 
-// Утро: отдаём текущие остатки со склада (никаких автопоставок)
-function stockMorning() {
+// Утро: отдаём текущие остатки со склада (никаких автопоставок) и сколько еды портится именно сегодня
+function stockMorning(d = state.dayNum + 1) {
   const S = ensureStockShape();
+  const foodExpToday = {};
+  for (const it of FOOD_ITEMS) {
+    const expQ = (S.food[it.id] || []).filter((b) => b.exp <= d).reduce((a, b) => a + (b.q || 0), 0);
+    if (expQ > 0) foodExpToday[it.id] = expQ;
+  }
   return {
     beans: stockSum(S.beans),
     milk: stockSum(S.milk),
     food: Object.fromEntries(FOOD_ITEMS.map((it) => [it.id, foodQty(it.id)])),
+    foodExpToday,
   };
 }
 
@@ -478,53 +507,62 @@ const taxWarnText = () => (daysToTax() <= COSTS.taxWarn && taxShortNow() > 0
 
 // ---------- Экраны ----------
 const qtyText = (kind, q) => (kind === "beans" ? `${dec(q, 1)} кг` : kind === "milk" ? `${dec(q, 1).replace(/,0$/, "")} л` : `${Math.round(q)} шт`);
-const expHintText = (list) => {
+const expHintText = (list, kind = "food") => {
   const e = minExp(list);
   if (e == null) return "нет на складе";
+  const nextDay = state.dayNum + 1;
+  const expNext = (list || []).filter((b) => b.q > 0.001 && b.exp <= nextDay).reduce((a, b) => a + b.q, 0);
+  if (expNext > 0.01) return `⚠️ ${qtyText(kind, expNext)} истечёт завтра`;
   const left = Math.max(1, e - state.dayNum);
-  return left === 1 ? "⚠️ истекает после следующего дня" : `годен ещё ${daysWord(left)}`;
+  return `годен ещё ${daysWord(left)}`;
 };
-const stockBuyBtn = (act, id, q, qtyLbl, unitCost) => {
-  const total = Math.round(unitCost * q), poor = state.cash < total;
-  return `<button class="buy-btn" data-action="${act}" data-id="${id}" data-q="${q}" ${poor ? `disabled data-why="Не хватает ${money(total - state.cash)}"` : ""}><b>+${qtyLbl}</b><span>${money(total)}</span></button>`;
+const stockBuyBtn = (act, id, q, qtyLbl, unitCost, disc = 0) => {
+  const total = Math.round(unitCost * q * (1 - disc)), poor = state.cash < total;
+  const dTxt = disc > 0 ? ` <i class="buy-disc">−${Math.round(disc * 100)}%</i>` : "";
+  return `<button class="buy-btn" data-action="${act}" data-id="${id}" data-q="${q}" ${poor ? `disabled data-why="Не хватает ${money(total - state.cash)}"` : ""}><b>+${qtyLbl}${dTxt}</b><span>${money(total)}</span></button>`;
 };
 
 function stockCard(kind, title, sub) {
   const S = ensureStockShape(), est = dailyEst(), list = S[kind], have = stockSum(list);
   const avg = est[kind], isBeans = kind === "beans", C = COSTS.stock;
   const unitCost = isBeans ? beansKgCostNow() : milkLitreCostNow();
+  const mul = offerMulFor(kind);
   const steps = isBeans ? C.beansSteps : C.milkSteps;
   const target = Math.max(avg * (isBeans ? 3 : 2), 0.1);
   const days = avg > 0 ? have / avg : 0;
   const bad = have <= 0.01 || have < avg * 0.85;
   const last = S.last;
+  const offerTag = mul !== 1 ? `<span class="tag ${mul < 1 ? "good" : "bad"}">${mul < 1 ? "🔥" : "📈"} ${mul < 1 ? "−" : "+"}${Math.round(Math.abs(mul - 1) * 100)}%</span>` : "";
   return `
     <div class="up ${bad ? "stock-low" : ""}">
-      <div class="stock-top"><b>${title}</b><span class="stock-badge ${have <= 0.01 ? "neg" : bad ? "warn" : "pos"}">${qtyText(kind, have)}</span></div>
+      <div class="stock-top"><b>${title}${offerTag}</b><span class="stock-badge ${have <= 0.01 ? "neg" : bad ? "warn" : "pos"}">${qtyText(kind, have)}</span></div>
       ${sub ? `<span class="muted">${sub}</span>` : ""}
       <p class="stock-words">${stockWords(kind)}</p>
       <div class="gauge ${bad ? "hot" : ""}" role="img" aria-label="На складе ${qtyText(kind, have)}"><i style="width:${clamp(have / target * 100, 0, 100)}%"></i></div>
-      <div class="gauge-cap"><span>${expHintText(list)}</span><span>≈ ${qtyText(kind, avg)}/день · ${days >= 1 ? `на ${dec(days, 1)} дн.` : "меньше дня"}</span></div>
+      <div class="gauge-cap"><span>${expHintText(list, kind)}</span><span>≈ ${qtyText(kind, avg)}/день · ${days >= 1 ? `на ${dec(days, 1)} дн.` : "меньше дня"}</span></div>
       <p class="muted">Цена сейчас: <b>${money(unitCost)}</b> за ${isBeans ? "1 кг" : "1 л"} · хранится ${daysWord(isBeans ? C.beansLife : C.milkLife)}.</p>
       ${last && last[kind] >= 0.1 ? `<p class="note bad">Вчера списано просрочки: ${qtyText(kind, last[kind])}.</p>` : ""}
       ${last?.out?.[kind] ? `<p class="note bad">Вчера закончилось во время смены — упущены заказы.</p>` : ""}
-      <div class="buy-row">${steps.map((q) => stockBuyBtn("buy-stock", kind, q, qtyText(kind, q), unitCost)).join("")}</div>
+      <div class="buy-row">${steps.map((q) => stockBuyBtn("buy-stock", kind, q, qtyText(kind, q), unitCost, bulkDiscount(steps, q))).join("")}</div>
     </div>`;
 }
 
 function foodCard(it, estQty) {
   const S = ensureStockShape(), list = S.food[it.id] || [], have = stockSum(list);
   const cost = foodUnitCostNow(it), price = foodPrice(it);
+  const mul = offerMulFor("food", it.cat), pk = typeof FOOD_PEAKS !== "undefined" && it.peak ? FOOD_PEAKS[it.peak] : null;
   const last = S.last?.food?.[it.id];
   const bad = have < 1;
   const lifeTag = it.life === 1 ? "на 1 день" : `срок ${daysWord(it.life)}`;
+  const offerTag = mul < 1 ? `<span class="tag good">🔥 −${Math.round((1 - mul) * 100)}%</span>` : "";
+  const peakTag = pk ? `<span class="peak-tag">${pk.icon} ${pk.name}</span>` : "";
   return `
     <div class="up ${bad ? "stock-low" : ""}">
-      <div class="stock-top"><b>${it.icon} ${it.name}</b><span class="stock-badge ${have < 1 ? "neg" : have < estQty ? "warn" : "pos"}">${Math.round(have)} шт</span></div>
-      <div class="gauge-cap"><span>${have > 0 ? expHintText(list) : "витрина пуста"}</span><span>спрос ≈ ${Math.max(1, Math.round(estQty))} шт/день</span></div>
+      <div class="stock-top"><b>${it.icon} ${it.name}${offerTag}</b><span class="stock-badge ${have < 1 ? "neg" : have < estQty ? "warn" : "pos"}">${Math.round(have)} шт</span></div>
+      <div class="gauge-cap"><span>${have > 0 ? expHintText(list, "food") : "витрина пуста"}</span><span>≈ ${Math.max(1, Math.round(estQty))} шт/день ${peakTag}</span></div>
       <p class="muted">Закуп <b>${money(cost)}</b> → продажа ${money(price)} · ${lifeTag}.</p>
       ${last?.wasted > 0 ? `<p class="muted">Вчера продано ${last.sold} шт, списано ${last.wasted} шт.</p>` : last?.sold > 0 ? `<p class="muted">Вчера продано ${last.sold} шт.${last.out ? " Кончилось до закрытия!" : ""}</p>` : ""}
-      <div class="buy-row">${it.steps.map((q) => stockBuyBtn("buy-food", it.id, q, `${q} шт`, cost)).join("")}</div>
+      <div class="buy-row">${it.steps.map((q) => stockBuyBtn("buy-food", it.id, q, `${q} шт`, cost, bulkDiscount(it.steps, q))).join("")}</div>
     </div>`;
 }
 
@@ -546,6 +584,8 @@ const opsScreens = {
     const stockedKinds = foods.filter((it) => foodQty(it.id) >= 1).length;
     const lockedFoods = FOOD_ITEMS.filter((it) => it.tier > tier);
     const beansOpt = chosen("beans"), milkOpt = chosen("milk");
+    const offer = dailyOffer(d);
+    const beanOpts = SETUP_STEPS[2].groups[0].options, milkOpts = SETUP_STEPS[2].groups[1].options;
     return `
       <section class="screen">
         ${menuNav("supply")}
@@ -557,18 +597,37 @@ const opsScreens = {
         ${state.toast ? `<p class="note">${state.toast}</p>` : ""}
         <div class="panel compact supply-weather">
           <div class="kv"><span>${weatherIco(w)} День ${d} · ${WEEKDAY_NAMES[weekdayIdx(d)]}</span><b>${w.name}${w.traffic ? ` (${w.traffic > 0 ? "+" : ""}${w.traffic}%)` : ""}</b></div>
-          <p class="muted">Товары закупаются за живые деньги сразу. Лишняя еда и молоко по истечении срока списываются в «Списания».</p>
+          <p class="muted">Оптом на средней и большой кнопках дешевле (−4% / −8%). Лишняя еда и молоко по истечении срока списываются.</p>
         </div>
+        ${offer ? `<div class="panel compact offer-card ${offer.pct < 0 ? "good" : "bad"}"><div class="kv"><b>${offer.icon} ${offer.title}</b></div><p class="muted">${offer.text}</p></div>` : ""}
         <div class="group">
           <h3>☕ Кофе и молоко</h3>
           ${stockCard("beans", "🫘 Кофе (зерно)", beansOpt?.name)}
           ${stockCard("milk", "🥛 Молоко", milkOpt?.name)}
+          <details class="panel fold" data-fold="suppliers" ${UI_OPEN.suppliers ? "open" : ""}>
+            <summary>🔄 Сменить поставщика зерна и молока</summary>
+            <div class="fold-in sup-list">
+              <p class="muted">Зерно (цена зависит от сорта и влияет на качество кофе):</p>
+              ${beanOpts.map((o) => {
+                const on = state.choices?.beans === o.id;
+                const kg = Math.round(o.perCup / ECON.beanDose * 1000 * cupEcon() / 10) * 10;
+                return `<button class="sup-opt ${on ? "active" : ""}" data-action="switch-supplier" data-group="beans" data-id="${o.id}" ${on ? "disabled" : ""}><span><b>${on ? "✓ " : ""}${o.name}</b><small class="muted block">${o.desc}</small></span><b>${money(kg)}/кг</b></button>`;
+              }).join("")}
+              <p class="muted">Молоко:</p>
+              ${milkOpts.map((o) => {
+                const on = state.choices?.milk === o.id;
+                const lt = Math.round(o.perCup / ECON.milkDose * 1000 * cupEcon() / 10) * 10;
+                return `<button class="sup-opt ${on ? "active" : ""}" data-action="switch-supplier" data-group="milk" data-id="${o.id}" ${on ? "disabled" : ""}><span><b>${on ? "✓ " : ""}${o.name}</b><small class="muted block">${o.desc}</small></span><b>${money(lt)}/л</b></button>`;
+              }).join("")}
+            </div>
+          </details>
         </div>
         <div class="group">
-          <h3>🥐 Выпечка, сэндвичи и десерты</h3>
+          <h3>🥐 Выпечка, завтраки, сэндвичи и десерты</h3>
           ${tier === 0
-            ? `<div class="panel"><p class="muted">Витрина с едой пока не подключена — в подготовка выбран вариант «Без еды».</p><button class="btn small ghost" data-action="open-upgrades">📈 Расширить витрину</button></div>`
-            : `<p class="muted">На витрине <b>${Math.round(totalFoodQty())} шт</b> · позиций ${stockedKinds}/${foods.length} · спрос ≈ ${Math.max(1, Math.round(est.foodTotal))} шт/день.</p>
+            ? `<div class="panel"><p class="muted">Витрина с едой пока не подключена — в подготовке выбран вариант «Без еды».</p><button class="btn small ghost" data-action="open-upgrades">📈 Расширить витрину</button></div>`
+            : `<div class="panel compact"><div class="kv"><span>🌙 Скидка −30% после 18:00<br/><span class="muted">распродаём еду с последним днём годности вместо списания</span></span><button class="switch ${state.eveningSale ? "on" : ""}" data-action="toggle-evening-sale" role="switch" aria-checked="${!!state.eveningSale}" aria-label="Вечерняя скидка"><i></i></button></div></div>
+               <p class="muted">На витрине <b>${Math.round(totalFoodQty())} шт</b> · позиций ${stockedKinds}/${foods.length} · спрос ≈ ${Math.max(1, Math.round(est.foodTotal))} шт/день.</p>
                ${FOOD_CATS.map((cat) => {
                  const list = foods.filter((it) => it.cat === cat.id);
                  if (!list.length) return "";
@@ -641,6 +700,24 @@ const opsActions = {
     if (!r) return;
     haptic(); Sound.coin();
     keepScroll({ toast: `${r.it.icon} ${r.it.name}: +${r.qty} шт за ${money(r.total)}` });
+  },
+  "toggle-evening-sale": () => { Sound.click(); keepScroll({ eveningSale: !state.eveningSale }); },
+  "food-price": (el) => {
+    const it = FOOD_ITEMS.find((x) => x.id === el.dataset.id);
+    if (!it) return;
+    const cur = foodPrice(it);
+    const next = Math.max(MENU_PRICE_STEP * 3, cur + +el.dataset.d * MENU_PRICE_STEP);
+    if (next === cur) return;
+    Sound.click();
+    keepScroll({ foodPrices: { ...(state.foodPrices || {}), [it.id]: next } });
+  },
+  "switch-supplier": (el) => {
+    const group = el.dataset.group, id = el.dataset.id;
+    const o = SETUP_STEPS[2].groups.find((g) => g.key === group)?.options.find((x) => x.id === id);
+    if (!o || state.choices?.[group] === id) return;
+    Sound.good();
+    const disc = { ...(state.discounts || {}) }; delete disc[group];
+    keepScroll({ choices: { ...state.choices, [group]: id }, discounts: disc, toast: `🔄 Новый поставщик: «${o.name}».` });
   },
   service: (el) => { if (serviceNow(el.dataset.id)) { Sound.good(); keepScroll({ toast: "🛠️ ТО сделано, техника как новая." }); } },
   "auto-to": () => { Sound.click(); keepScroll({ autoTo: !state.autoTo }); },

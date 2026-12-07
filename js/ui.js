@@ -655,7 +655,29 @@ const screens = {
               ${state.cupSel === it.id ? cupCard(it, mi.price) : ""}
             </div>`;
         }).join("")}
-        <button class="menu-btn wide" data-action="open-supply"><span>📦</span><div><b>Закупки и склад</b><small>зерно, молоко, выпечка, сэндвичи, десерты</small></div></button>
+        ${foodTier() >= 1 ? `
+        <details class="panel fold" data-fold="foodprices" ${UI_OPEN.foodprices ? "open" : ""}>
+          <summary>🥐 Цены на еду и витрину · ${unlockedFoodItems().length}</summary>
+          <div class="fold-in">
+            <p class="muted">Как и с напитками: ниже ожиданий берут чаще, выше ожиданий — реже.</p>
+            ${unlockedFoodItems().map((it) => {
+              const pr = foodPrice(it), cost = foodUnitCost(it), exp = foodExpected(it), ratio = pr / exp;
+              return `
+                <div class="drink">
+                  <div class="drink-top"><b>${it.icon} ${it.name}</b><span class="muted">ждут ~${fmt(exp)}</span></div>
+                  <div class="drink-mid">
+                    <div class="stepper">
+                      <button class="pm" data-action="food-price" data-id="${it.id}" data-d="-1" aria-label="Цена ниже" ${pr <= MENU_PRICE_STEP * 3 ? "disabled" : ""}>−</button>
+                      <b class="${ratio > 1.15 ? "neg" : ratio < 0.9 ? "pos" : ""}">${fmt(pr)}</b>
+                      <button class="pm" data-action="food-price" data-id="${it.id}" data-d="1" aria-label="Цена выше">+</button>
+                    </div>
+                    <span class="drink-cost">себест. ${fmt(cost)} · <b class="${shareClass(cost / pr * 100)}">${Math.round(cost / pr * 100)}%</b><br/>с порции ${fmt(pr - cost)}</span>
+                  </div>
+                </div>`;
+            }).join("")}
+          </div>
+        </details>` : ""}
+        <button class="menu-btn wide" data-action="open-supply"><span>📦</span><div><b>Закупки и склад</b><small>зерно, молоко, выпечка, завтраки, десерты</small></div></button>
       </section>
       ${bar(backBtn())}`;
   },
@@ -840,6 +862,7 @@ const screens = {
           <div class="kv"><span>Пришло гостей</span><b>${t.guests}</b></div>
           <div class="kv"><span>Ушли из-за очереди</span><b class="${t.lost ? "neg" : ""}">${t.lost}</b></div>
           <div class="kv"><span>Продано еды и выпечки</span><b>${t.pastry}</b></div>
+          ${d.clearanceSold ? `<div class="kv"><span>🌙 Спасено по вечерней скидке −30%</span><b class="pos">${d.clearanceSold} шт</b></div>` : ""}
           ${d.foodTop?.length ? `<p class="muted food-hits">${d.foodTop.slice(0, 4).map((x) => { const it = FOOD_ITEMS.find((f) => f.id === x.id); return it ? `${it.icon} ${it.name} ×${x.n}` : ""; }).filter(Boolean).join(" · ")}</p>` : ""}
           ${d.top?.length ? `<div class="kv stack"><span>Хиты дня</span><div class="hits">${d.top.filter((x) => x.n && MENU_ITEMS.some((i) => i.id === x.id)).slice(0, 3).map((x) => { const it = MENU_ITEMS.find((i) => i.id === x.id); return `<div class="kv"><span>${drinkIco(it)} ${it.name}</span><b>${x.n}</b></div>`; }).join("")}</div></div>` : ""}
           <div class="kv"><span>Оценка гостей за день</span><b class="gold">${stars(d.rating)} ${String(d.rating).replace(".", ",")}</b></div>

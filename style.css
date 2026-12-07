@@ -1101,3 +1101,15 @@ details.panel:not(.fold):not(.done-fold) > summary { min-height: 48px; display: 
 .food-cat { font-size: 13px; font-weight: 700; color: var(--accent-t); text-transform: uppercase; letter-spacing: .06em; margin-top: 6px; }
 .food-hits { margin-top: 4px; line-height: 1.4; }
 .supply-weather p { margin-top: 4px; }
+.offer-card.good { border-color: var(--sage); background: rgba(111,154,115,.12); }
+.offer-card.bad { border-color: var(--terra); background: rgba(201,111,74,.10); }
+.offer-card p { margin-top: 4px; }
+.buy-disc { font-style: normal; font-size: 10px; font-weight: 800; padding: 1px 4px; border-radius: 6px; background: rgba(58,38,25,.14); margin-left: 2px; }
+.peak-tag { font-size: 11px; color: var(--muted); white-space: nowrap; }
+.sup-list { display: flex; flex-direction: column; gap: 8px; }
+.sup-opt { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left; padding: 10px 12px; min-height: 48px; border-radius: 12px; border: var(--b) solid var(--outline); background: var(--card); color: var(--text); font: inherit; cursor: pointer; }
+.sup-opt b { font-size: 14px; white-space: nowrap; }
+.sup-opt span b { white-space: normal; }
+.sup-opt.active { border-color: var(--gold); background: rgba(240,199,102,.15); }
+.sup-opt:disabled { opacity: 1; cursor: default; }
+@media (max-width: 359px) { .buy-btn { padding: 5px 2px; } .buy-btn b { font-size: 12px; } .buy-disc { font-size: 9px; padding: 1px 3px; } }

@@ -233,6 +233,7 @@ const TAPMS = globalThis.__tap || 1500;
   // Ручные закупки перед сменой: зерно и молоко обязательны, еда — по витрине
   const restock = () => {
     if (!atMain()) return;
+    if (!WEAK && !IDLE) state.eveningSale = true;
     const est = dailyEst();
     const buyBatch = (buyFn, id, steps, getHave, minNeed, target) => {
       let g = 0;

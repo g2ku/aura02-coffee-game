@@ -51,6 +51,8 @@ const emptyLedger = (startDay = 1, cashStart = null) => ({
 // Поля этапа 16 (js/ops.js): склад (ручные закупки зерна, молока и еды), износ, прибавки, индексация, НДС
 const freshOps = () => ({
   order: {},
+  eveningSale: false,                    // скидка −30% после 18:00 на еду, у которой сегодня последний день годности
+  foodPrices: {},                        // свои цены на позиции еды: { [id]: price }
   stock: { beans: [], milk: [], food: {}, use: { beans: [], milk: [], food: {} }, last: null }, // партии: { q, exp, cost }
   wear: { machine: 0, grinder: 0 },      // износ, 0…100
   autoTo: true,                          // мастер приходит по графику сам
@@ -555,9 +557,10 @@ function shopStats() {
   const basePastry = chosen("pastry")?.fx || {};
   const pastryRate = (basePastry.pastryRate || 0) + pFx("pastryRate");
   const foods = unlockedFoodItems();
-  const wSum = foods.reduce((a, it) => a + it.pop, 0);
-  const foodAvgCost = wSum ? foods.reduce((a, it) => a + it.pop * foodUnitCost(it), 0) / wSum : (basePastry.pastryCost || 480) * foodEcon();
-  const foodAvgPrice = wSum ? foods.reduce((a, it) => a + it.pop * foodPrice(it), 0) / wSum : (basePastry.pastryPrice || 1300);
+  const wSum = foods.reduce((a, it) => a + it.pop * foodPriceFactor(it), 0);
+  const rawW = foods.reduce((a, it) => a + it.pop, 0);
+  const foodAvgCost = rawW ? foods.reduce((a, it) => a + it.pop * foodUnitCost(it), 0) / rawW : (basePastry.pastryCost || 480) * foodEcon();
+  const foodAvgPrice = wSum ? foods.reduce((a, it) => a + it.pop * foodPriceFactor(it) * foodPrice(it), 0) / wSum : (basePastry.pastryPrice || 1300);
   const L = locFx();
   return {
     quality, capacity, baristas, machineCap, price, expected, cupCost,
@@ -603,7 +606,15 @@ function foodTier() {
 const unlockedFoodItems = () => { const t = foodTier(); return t ? FOOD_ITEMS.filter((it) => it.tier <= t) : []; };
 const foodEcon = () => inflation() * (1 - bonus("economy") / 100) * diff().costs * (curCity().cost || 1);
 const foodUnitCost = (it) => Math.round(it.cost * foodEcon() / 10) * 10;
-const foodPrice = (it) => Math.round(it.base * (chosen("location")?.fx.tolerance || curCity().tol || 1) / 50) * 50;
+const foodExpected = (it) => Math.round(it.base * (chosen("location")?.fx.tolerance || curCity().tol || 1) / 50) * 50;
+const foodPrice = (it) => state.foodPrices?.[it.id] || foodExpected(it);
+const foodPriceFactor = (it) => priceFactor(foodPrice(it), foodExpected(it));
+function foodAvgFactor() {
+  const foods = unlockedFoodItems();
+  if (!foods.length) return 1;
+  const w = foods.reduce((a, it) => a + it.pop, 0) || 1;
+  return foods.reduce((a, it) => a + it.pop * foodPriceFactor(it), 0) / w;
+}
 
 // Что допродаём тапом по гостю: позицию еды с витрины, если витрина есть, иначе сироп
 function upsellItem(s = shopStats()) {
