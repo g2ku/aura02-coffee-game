@@ -296,7 +296,7 @@ function startDay() {
 
   // Ситуация во время дня
   if (dayNum > COSTS.grace.calmDays && roll(DAY_DECISION_CHANCE)) {
-    const pool = DAY_DECISIONS.filter((x) => (x.needs !== "staff" || hasHired()) && freshFor("D:" + x.id, dayNum));
+    const pool = DAY_DECISIONS.filter((x) => (x.needs !== "staff" || hasHired()) && (x.needs !== "food" || foodTier() > 0) && freshFor("D:" + x.id, dayNum));
     if (pool.length) {
       const pick = pool[randInt(0, pool.length - 1)];
       noteSeen("D:" + pick.id, dayNum);
@@ -496,7 +496,7 @@ function nextEvent() {
   const blocked = new Set(state.effects.map((e) => e.source));
   const season = seasonKey(state.dayNum + 1);
   const pool = EVENTS.filter((e) => !blocked.has(e.id) && freshFor(e.id) && (!e.season || e.season.includes(season))
-    && (!e.requires || (e.requires === "brotherLoan" && hasLoan("brother"))));
+    && (!e.requires || (e.requires === "brotherLoan" && hasLoan("brother")) || (e.requires === "food" && foodTier() > 0)));
   const soft = state.dayNum <= SOFT_DAYS ? pool.filter((e) => e.type === "good") : pool; // мягкая первая неделя (этап 20)
   if (!soft.length) return null;
   const luck = bonus("luck");
