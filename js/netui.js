@@ -130,19 +130,27 @@ function districtCard(id) {
       <div class="row wrap"><button class="btn small primary" data-action="br-open" data-id="${b.id}">⚙️ Управлять</button><button class="btn small ghost" data-action="set-at" data-id="${b.id}" data-go="hub">▶ Играть здесь</button></div></div>`;
   }
   if (blk) return `<div class="panel dcard sheet" role="dialog" aria-label="Район"><button class="sheet-x" data-action="map-pick" data-id="${id}" aria-label="Закрыть">×</button><i class="sheet-grip"></i>${head}<p class="note bad">🔒 ${esc(blk)}</p></div>`;
-  // открытие: специализация + управляющий
-  const sel = state.openSel?.d === id ? state.openSel : { d: id, spec: defaultSpecFor(id), mi: 1 };
+  // открытие: помещение + специализация + управляющий
+  const sel = state.openSel?.d === id ? { prem: "std", ...state.openSel } : { d: id, prem: "std", spec: defaultSpecFor(id), mi: 1 };
+  const prem = typeof premiseOf === "function" ? premiseOf(sel.prem) : PREMISES[1];
   const cands = mgrCandidates(`${id}|${Math.floor(state.dayNum / 10)}`);
-  const cost = openCost(id);
+  const cost = openCost(id, branchList().length, sel.prem);
   const ok = cost <= state.cash;
   const risk = openRisk(id, cost);
+  const baseRent = L.monthly * (d.premium?.monthly || 1);
   return `<div class="panel dcard sheet" role="dialog" aria-label="Район"><button class="sheet-x" data-action="map-pick" data-id="${id}" aria-label="Закрыть">×</button><i class="sheet-grip"></i>${head}
+    <h3>Помещение</h3>
+    <div class="prem-row">${PREMISES.map((p) => {
+      const r = Math.round(baseRent * p.rentMul);
+      return `<button class="prem-btn ${sel.prem === p.id ? "active" : ""}" data-action="open-prem" data-id="${p.id}"><b>${p.icon} ${p.short}</b><small>${moneyShort(r)}/мес</small><small>${p.hood ? "вытяжка ✓" : "без вытяжки"}</small></button>`;
+    }).join("")}</div>
+    <p class="muted">${premiseLine(prem, baseRent * prem.rentMul)}</p>
     <h3>Специализация</h3>
     <div class="specs">${SPECS.map((sp) => specChip(sp, d, sel.spec === sp.id, "open-spec", id)).join("")}</div>
     <h3>Управляющий <span class="muted">— один из трёх кандидатов</span></h3>
     <div class="mgrs">${cands.map((m, i) => mgrCardHtml(m, sel.spec, sel.mi === i, "open-mgr", i)).join("")}</div>
     <div class="kv"><span>Открытие (${branchList().length + 1}-й филиал)</span><b class="${ok ? "gold" : "neg"}">${money(cost)}</b></div>
-    <div class="kv"><span class="muted">Расходы в месяц: аренда, команда, управляющий, взносы, коммуналка</span><b>${money(branchFixed({ locId: sel.d, spec: sel.spec, mgr: cands[sel.mi] }).total)}</b></div>
+    <div class="kv"><span class="muted">Расходы в месяц: аренда, команда, управляющий, взносы, коммуналка</span><b>${money(branchFixed({ locId: sel.d, spec: sel.spec, prem: sel.prem, mgr: cands[sel.mi] }).total)}</b></div>
     <p class="muted">Выходит на полную мощность постепенно — за ~${BRANCH.rampDays} дней.</p>
     ${risk.risky && ok ? `<p class="note bad">⚠️ После открытия останется ${money(risk.after)} — меньше 1,5 месяца платежей (нужно ≈ ${money(risk.need)}${risk.taxSoon ? `, и ещё налог ${money(risk.taxSoon)} через ${daysWord(risk.dt)}` : ""}). Копи ещё или потом налог придётся платить в долг.</p>` : ""}
     ${risk.risky && ok && state.openOk !== id
@@ -285,11 +293,12 @@ const netActions = {
     const id = el.dataset.id;
     const off = state.netSel === id;
     const patch = { netSel: off ? "" : id, openOk: "" };
-    if (!off && !branchList().some((b) => b.locId === id) && id !== mainDistId() && !openBlock(id)) patch.openSel = { d: id, spec: defaultSpecFor(id), mi: 1 };
+    if (!off && !branchList().some((b) => b.locId === id) && id !== mainDistId() && !openBlock(id)) patch.openSel = { d: id, prem: "std", spec: defaultSpecFor(id), mi: 1 };
     keepScroll(patch);
   },
-  "open-spec": (el) => { Sound.click(); keepScroll({ openSel: { mi: 1, ...(state.openSel || {}), d: state.netSel, spec: el.dataset.id } }); },
-  "open-mgr": (el) => { Sound.click(); keepScroll({ openSel: { spec: defaultSpecFor(state.netSel), ...(state.openSel || {}), d: state.netSel, mi: +el.dataset.i } }); },
+  "open-prem": (el) => { Sound.click(); keepScroll({ openSel: { mi: 1, spec: defaultSpecFor(state.netSel), ...(state.openSel || {}), d: state.netSel, prem: el.dataset.id } }); },
+  "open-spec": (el) => { Sound.click(); keepScroll({ openSel: { mi: 1, prem: "std", ...(state.openSel || {}), d: state.netSel, spec: el.dataset.id } }); },
+  "open-mgr": (el) => { Sound.click(); keepScroll({ openSel: { spec: defaultSpecFor(state.netSel), prem: "std", ...(state.openSel || {}), d: state.netSel, mi: +el.dataset.i } }); },
   "open-pt": () => {
     const sel = state.openSel;
     if (!sel || sel.d !== state.netSel) return;

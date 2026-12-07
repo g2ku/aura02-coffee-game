@@ -90,7 +90,8 @@ function simulateDay(d, weather, opts = {}) {
     }
     if (i === ev.blogHour) { ratingAdj += 0.2; events.push("📸 Зашёл блогер и выложил сторис — подтянулись гости."); }
     if (i === ev.inspectHour) {
-      const pass = roll(clamp(55 + rep + (s.quality - 50) / 2, 10, 95));
+      const compAdj = typeof compPassBonus === "function" ? compPassBonus() : 0;
+      const pass = roll(clamp(55 + rep + (s.quality - 50) / 2 + compAdj, 10, 95));
       if (pass) events.push("📋 Пришла проверка. Всё чисто.");
       else { const f = randInt(5, 15) * 10_000; unexpected += f; unexpectedList.push(["Штраф проверки", f]); ratingAdj -= 0.1; events.push(`📋 Проверка нашла нарушения. Штраф ${money(f)}.`); }
     }
@@ -216,6 +217,14 @@ function startDay() {
   const broke = mainPlayed ? wearMorning() : { cap: 1, cost: 0, events: [] };
   const day = simulateDay(dayNum, weather, mainPlayed ? { stock: stockMorning(dayNum), capMul: broke.cap } : {});
   if (broke.events.length) day.hours[0].events.unshift(...broke.events);
+  if (typeof compCheckDeadlines === "function") {
+    const cr = compCheckDeadlines(dayNum);
+    if (cr.totalFine > 0) {
+      day.unexpected += cr.totalFine;
+      day.unexpectedList.push(...cr.list);
+      day.hours[0].events.unshift(...cr.events);
+    }
+  }
   day.reg = rollRegularVisit(dayNum, weather); // постоянный гость дня (js/guests.js)
   const s = shopStats();
   day.facts = dayFacts(day, s); // «Почему так» (js/advice.js)
@@ -291,6 +300,10 @@ function startDay() {
   // Настроение команды: загрузка утомляет (команда главной — только когда играем на ней)
   syncTeam();
   const load = clamp(day.totals.served / Math.max(1, day.capacity * HOUR_WEIGHTS.length * 0.55), 0, 1.3);
+  if (typeof ownerDailyTick === "function") {
+    const oEv = ownerDailyTick(dayNum, load);
+    if (oEv.length) day.hours[0].events.push(...oEv);
+  }
   const team = brn ? state.team : state.team.map((m) => ({ ...m, mood: Math.round(clamp(m.mood + TEAM.dailyBase - load * TEAM.loadPenalty + rand(-2, 2), 0, 100)) }));
   const cleanUntil = plan.cleanDays ? dayNum + plan.cleanDays : state.cleanUntil;
 
@@ -500,7 +513,10 @@ function nextEvent() {
   const soft = state.dayNum <= SOFT_DAYS ? pool.filter((e) => e.type === "good") : pool; // мягкая первая неделя (этап 20)
   if (!soft.length) return null;
   const luck = bonus("luck");
-  return pickWeighted(soft, (e) => e.type === "good" ? e.weight * (1 + luck / 40) : e.weight * diff().badEvents);
+  return pickWeighted(soft, (e) => {
+    const om = typeof ownerEventWeightMul === "function" ? ownerEventWeightMul(e.type) : 1;
+    return (e.type === "good" ? e.weight * (1 + luck / 40) : e.weight * diff().badEvents) * om;
+  });
 }
 
 // Событие из цепочки: собираем шаг (или развязку) в обычный вид события
@@ -710,8 +726,12 @@ function applyDecision(idx) {
 function openDoors() {
   notify("success");
   window.scrollTo(0, 0);
+  const b = budget();
   go({
-    screen: "hub", cash: budget().left, econVer: 1, realVer: 1, graceUntil: COSTS.grace.days, realNews: null, ...freshOps(), opsVer: 2, dayNum: 0, pop: 0, effects: [], ratings: [], history: [], evSeen: {}, lvlDay1: false,
+    screen: "hub", cash: b.left, invested: b.spent, real24Ver: 1,
+    owner: { pay: OWNER.defaultPay, fatigue: 0, sickDays: 0, offDay: -1 },
+    comp: { done: {}, fined: {}, due: {} },
+    econVer: 1, realVer: 1, graceUntil: COSTS.grace.days, realNews: null, ...freshOps(), opsVer: 2, dayNum: 0, pop: 0, effects: [], ratings: [], history: [], evSeen: {}, lvlDay1: false,
     upgrades: {}, openCups: 0, winback: null, taxOwed: 0, taxReserve: 0, ledger: emptyLedger(1, budget().left), reports: [], queue: [], menu: startMenu(), rival: null, rivalDay: randInt(RIVAL.appearDay[0], RIVAL.appearDay[1]),
     lastLogin: "", streak: 0, dailyPending: null,
     mp: freshState().mp, mpVer: 1,

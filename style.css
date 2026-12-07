@@ -1116,3 +1116,16 @@ details.panel:not(.fold):not(.done-fold) > summary { min-height: 48px; display: 
 .sup-pills { display: flex; flex-wrap: wrap; gap: 6px; }
 .sup-pill { min-height: 44px; padding: 0 12px; border: var(--b) solid var(--outline); border-radius: 999px; background: var(--card); color: var(--text); font: 700 13px "Manrope", sans-serif; cursor: pointer; white-space: nowrap; }
 .sup-pill.on { background: var(--gold); color: #3a2619; border-color: #3a2619; }
+
+/* Этап 24: помещения, чек открытия, окупаемость, владелец */
+.prem-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px; }
+.prem-btn { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 6px; min-height: 54px; border-radius: 12px; border: 1px solid var(--border); background: var(--card); color: var(--fg); font: inherit; font-size: 12px; text-align: center; cursor: pointer; }
+.prem-btn b { font-size: 13px; }
+.prem-btn small { font-size: 11px; color: var(--muted); line-height: 1.15; }
+.prem-btn.active { border-color: var(--gold); background: rgba(240, 199, 102, 0.14); }
+.payback-strip .meter i { background: #6f9a73; }
+.payback-strip.short .pay-top b { color: var(--neg); }
+.payback-strip .pay-top b.warn { color: var(--gold-t); }
+.receipt .kv.total { margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--border); }
+.owner-card .seg { margin-top: 4px; }
+.owner-card .seg button { font-size: 12px; padding: 6px 2px; }

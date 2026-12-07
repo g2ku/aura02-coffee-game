@@ -412,7 +412,7 @@ const actions = {
     const box = document.getElementById("importBox");
     try {
       state = importCode(box.value);
-      migrateStyle(); migrateEcon(); migrateOps(); migrateReal(); migrateXp(); migrateNet(); migrateQuests(); migrateFr(); migrateLate(); migrateSoc(); migratePass(); migrateContent();
+      migrateStyle(); migrateEcon(); migrateOps(); migrateReal(); migrateReal24(); migrateXp(); migrateNet(); migrateQuests(); migrateFr(); migrateLate(); migrateSoc(); migratePass(); migrateContent();
       save(); notify("success"); Sound.good();
       window.scrollTo(0, 0);
       go({ toast: `✅ Прогресс загружен: день ${state.dayNum}, ${money(state.cash)}.` });
@@ -532,13 +532,14 @@ app.addEventListener("click", (e) => {
 });
 
 Object.assign(screens, navScreens, opsScreens, netScreens, questScreens, frScreens, growthScreens, devScreens, socScreens, passScreens, contentScreens);
-Object.assign(actions, navActions, opsActions, netActions, questActions, frActions, growthActions, devActions, socActions, passActions, contentActions);
+Object.assign(actions, navActions, opsActions, realActions, netActions, questActions, frActions, growthActions, devActions, socActions, passActions, contentActions);
 
 function boot() {
   Sound.on = state.sound !== false;
   migrateEcon();
   migrateOps();
   migrateReal();
+  migrateReal24();
   migrateXp();
   migrateNet();
   migrateQuests();

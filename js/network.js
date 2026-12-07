@@ -57,6 +57,7 @@ function branchFx(key, b = curBranch()) {
   s += traitOf(b.mgr)?.fx[key] || 0;
   if (b.mgr && key === "quality") s += (b.mgr.sk - 3) * MGR.skillQ;
   if (b.mgr && key === "trafficPct") s += b.mgr.sk * MGR.skillPct;
+  if (key === "trafficPct" && typeof premiseOf === "function") s += premiseOf(b.prem).trafficPct || 0;
   s += (b.train || 0) * (LATE.train.fx[key] || 0); // обучение управляющего (этап 11)
   if (b.hood) s += LATE.hood.fx[key] || 0;         // вклад в район
   return s;
@@ -84,7 +85,8 @@ const mgrPay = (m, spec) => m ? Math.round((MGR.base + MGR.perSkill * m.sk) * (1
 function branchCosts(b) {
   const econ = (1 - bonus("economy") / 100) * (1 - frFx("billsPct") / 100);
   const sal = 1 + (specOf(b)?.fx.salaryPct || 0) / 100;
-  const rent = (distLoc(b.locId)?.monthly || 0) * (distById(b.locId)?.premium?.monthly || 1) * (1 + (b.rentPct || 0) / 100) * econ * (diff().rent || 1); // premium — наценка «дорогих» районов (центр, ТРЦ)
+  const premRent = typeof premiseOf === "function" ? premiseOf(b.prem).rentMul || 1 : 1;
+  const rent = (distLoc(b.locId)?.monthly || 0) * (distById(b.locId)?.premium?.monthly || 1) * premRent * (1 + (b.rentPct || 0) / 100) * econ * (diff().rent || 1); // premium — наценка «дорогих» районов (центр, ТРЦ)
   // загруженной точке нужны сменные бариста: часть выручки сверх порога уходит им (b.revDay — сглаженная выручка в день)
   const busy = Math.max(0, (b.revDay || 0) * CONFIG.monthDays - BRANCH.busyFrom) * BRANCH.busyShare;
   const staff = (BRANCH.staffMonthly * sal + busy) * econ;
@@ -109,9 +111,10 @@ function branchPnl(b, rev, cogs, vat = !!state.vatDay && !diff().noVat) {
 }
 
 // Стоимость открытия точки в районе (растёт с каждой новой точкой)
-function openCost(distId, idx = branchList().length) {
+function openCost(distId, idx = branchList().length, premId = state.openSel?.d === distId ? state.openSel.prem : "std") {
   const L = distLoc(distId);
-  return Math.round((((L?.upfront || 0) * (distById(distId)?.premium?.upfront || 1) + BRANCH.fitout * (curCity().rent || 1)) * (BRANCH.costMul[idx] ?? BRANCH.costMul[BRANCH.costMul.length - 1]) * (1 - frFx("openPct") / 100)) / 50_000) * 50_000;
+  const premUp = typeof premiseOf === "function" ? premiseOf(premId).upfrontMul || 1 : 1;
+  return Math.round((((L?.upfront || 0) * premUp * (distById(distId)?.premium?.upfront || 1) + BRANCH.fitout * (curCity().rent || 1)) * (BRANCH.costMul[idx] ?? BRANCH.costMul[BRANCH.costMul.length - 1]) * (1 - frFx("openPct") / 100)) / 50_000) * 50_000;
 }
 // Почему нельзя открыть точку в этом районе (пустая строка — можно)
 function openBlock(distId) {
@@ -211,7 +214,8 @@ function openPoint() {
   const cost = openCost(sel.d);
   if (!mgr || !sel.spec || cost > state.cash) return false;
   const before = pointCount();
-  const b = { id: `${sel.d}-${state.dayNum}`, locId: sel.d, opened: state.dayNum + 1, pop: BRANCH.startPop, spec: sel.spec, mgr, ups: {}, ratings: [], rating: 0, rate: 0, hires: 0, lastGuests: null, lastProfit: null, paid: cost, goals: [], plusRun: 0, train: 0, hood: 0 };
+  const prem = sel.prem || "std";
+  const b = { id: `${sel.d}-${state.dayNum}`, locId: sel.d, opened: state.dayNum + 1, pop: BRANCH.startPop, spec: sel.spec, prem, mgr, ups: {}, ratings: [], rating: 0, rate: 0, hires: 0, lastGuests: null, lastProfit: null, paid: cost, goals: [], plusRun: 0, train: 0, hood: 0 };
   state.branches = [...branchList(), b];
   state.cash -= cost;
   state.ledger = { ...state.ledger, upgrades: state.ledger.upgrades + cost };

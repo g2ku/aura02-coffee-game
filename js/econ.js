@@ -76,6 +76,7 @@ function statement(r) {
     { id: "waste", name: "🗑️ Списания", v: R(r.waste) },
     { id: "rent", name: "🏠 Аренда", v: R(b.rent) + R(b.branchRent) },
     { id: "salaries", name: "👥 Зарплаты", v: R(b.salaries) + R((b.branches || 0) - (b.branchRent || 0)) },
+    { id: "owner", name: "🧑‍💼 Зарплата владельца", v: R(b.ownerPay) },
     { id: "payroll", name: "📑 Налоги и взносы с зарплат", v: R(b.payroll) },
     { id: "utilities", name: "💡 Коммуналка, интернет, касса", v: R(b.utilities) },
     { id: "acquiring", name: "💳 Эквайринг", v: R(r.acq) },
@@ -129,7 +130,7 @@ function accountantLine(st) {
 // Этап 19б: кольцо «куда ушли деньги» — 6 групп в цветах C
 const RING_GROUPS = [
   ["Сырьё и списания", "#d4a373", (st, r) => st.cogs + r("waste")],
-  ["Зарплаты и команда", "#c96f4a", (st, r) => r("salaries") + r("payroll") + r("team")],
+  ["Зарплаты и команда", "#c96f4a", (st, r) => r("salaries") + r("owner") + r("payroll") + r("team")],
   ["Аренда и коммуналка", "#6f9a73", (st, r) => r("rent") + r("utilities")],
   ["Налоги, банк, долги", "#7a4b2c", (st, r) => r("tax") + r("vat") + r("acquiring") + r("loans")],
   ["Техника и прочее", "#e8d5b5", (st, r) => r("maintenance") + r("unexpected") + r("style") + r("investor")],

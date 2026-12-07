@@ -4,7 +4,7 @@ const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
 const ROOT = path.join(__dirname, "..");
-const FILES = ["data.js", "js/core.js", "js/log.js", "js/level.js", "js/peak.js", "js/guests.js", "js/network.js", "js/quests.js", "js/sim.js", "js/ui.js", "js/econ.js", "js/ops.js", "js/advice.js", "js/netui.js", "js/questui.js", "js/season.js", "js/franchise.js", "js/growth.js", "js/content.js", "js/dev.js", "js/social.js", "js/nav.js"];
+const FILES = ["data.js", "js/core.js", "js/log.js", "js/level.js", "js/peak.js", "js/guests.js", "js/network.js", "js/quests.js", "js/sim.js", "js/ui.js", "js/econ.js", "js/ops.js", "js/advice.js", "js/real.js", "js/netui.js", "js/questui.js", "js/season.js", "js/franchise.js", "js/growth.js", "js/content.js", "js/dev.js", "js/social.js", "js/nav.js"];
 
 function mulberry(a) { return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
@@ -264,6 +264,20 @@ const TAPMS = globalThis.__tap || 1500;
       else if (++out.nDays % 7 === 0) { logSessionEnd(); globalThis.__logClock += 36000000; logSessionStart(); }
     }
     globalThis.__logClock += 120000;
+    if (!WEAK && !IDLE && typeof compUrgentList === "function") {
+      for (const it of compUrgentList(state.dayNum + 1)) {
+        if (state.cash >= compCost(it)) doCompliance(it.id);
+      }
+    }
+    if (!WEAK && !IDLE && typeof ownerState === "function") {
+      const o = ownerState();
+      if (o.pay > 0 && state.cash < monthlyBills().total * 0.9) ownerSetPay(0);
+      else if (o.pay === 0 && state.cash > monthlyBills().total * 2.0) ownerSetPay(OWNER.defaultPay);
+      if (o.fatigue >= 68 && o.offDay !== state.dayNum + 1) {
+        if (state.cash > OWNER.subCost + 300_000) ownerHireSub();
+        else ownerTakeRest();
+      }
+    }
     spend();
     restock();
     startDay();

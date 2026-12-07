@@ -50,7 +50,7 @@ for (const f of files) {
   try {
     // как при запуске игры: core.js делает state = {...freshState(), ...load()}, потом boot()
     run(`localStorage.setItem(SAVE_KEY, ${JSON.stringify(text)}); state = { ...freshState(), ...load() };
-         migrateEcon(); migrateOps(); migrateReal(); migrateXp(); migrateNet(); migrateQuests(); migrateFr(); migrateLate(); migrateSoc(); migratePass(); if (typeof migrateContent === "function") migrateContent(); migrateStyle(); logMigrate(); netCheck(); checkDaily(); questSync();`, "boot");
+         migrateEcon(); migrateOps(); migrateReal(); migrateReal24(); migrateXp(); migrateNet(); migrateQuests(); migrateFr(); migrateLate(); migrateSoc(); migratePass(); if (typeof migrateContent === "function") migrateContent(); migrateStyle(); logMigrate(); netCheck(); checkDaily(); questSync();`, "boot");
     // экраны, доступные с главного меню: шаблоны не должны падать
     const keys = run("Object.keys(screens)");
     const skip = new Set(["intro", "story", "name", "choose", "setup", "summary", "day", "results", "report", "taxpaid", "event", "rescue", "bankrupt", "victory", "loan", "loans"]);

@@ -166,21 +166,63 @@ const STORY_FINALE = [
 //    pastryRate, pastryCost, pastryPrice — выпечка
 // ============================================================
 
+const PREMISES = [
+  { id: "kiosk", icon: "🪟", name: "Угловой павильон · 22 м²", short: "22 м²", area: 22, lease: 12, power: "10 кВт", hood: false, water: true,
+    upfrontMul: 0.80, rentMul: 0.85, trafficPct: -10, maxDailyMul: 0.85,
+    desc: "Ниже аренда и ремонт, но нет вытяжки и мало посадки. Договор на 1 год." },
+  { id: "std", icon: "🏪", name: "Готовое помещение · 42 м²", short: "42 м²", area: 42, lease: 24, power: "15 кВт", hood: true, water: true,
+    upfrontMul: 1.0, rentMul: 1.0, trafficPct: 0, maxDailyMul: 1.0,
+    desc: "Вода, 15 кВт, вытяжка, договор на 2 года. Оптимальный баланс." },
+  { id: "corner", icon: "🏙️", name: "Панорамный угол · 65 м²", short: "65 м²", area: 65, lease: 36, power: "25 кВт", hood: true, water: true,
+    upfrontMul: 1.25, rentMul: 1.22, trafficPct: 14, maxDailyMul: 1.15,
+    desc: "Витрины на красной линии, светло и просторно. Договор на 3 года, аренда выше." },
+];
+
+const OWNER = {
+  salaries: [0, 250_000, 450_000, 700_000],
+  defaultPay: 250_000,
+  subCost: 35_000,
+  workFatigue: [5, 10],
+  mgrFatigue: [2, 4],
+  noPayStress: 3,
+  restDrop: 38,
+  subDrop: 40,
+  warnAt: 65,
+  tiredAt: 70,
+  burnoutAt: 85,
+  sickChance: 10,
+  sickDays: 2,
+};
+
+const COMPLIANCE = [
+  { id: "notify_ip", icon: "📝", name: "Уведомление о начале деятельности", desc: "Подать уведомление через eLicense перед открытием зала.", fromDay: 1, dueDay: 6, cost: 15_000, fine: 120_000 },
+  { id: "kkm_ofd", icon: "🧾", name: "Онлайн-касса (ККМ) и ОФД", desc: "Зарегистрировать кассу и подключить передачу фискальных чеков.", fromDay: 1, dueDay: 8, cost: 45_000, fine: 150_000 },
+  { id: "medbooks", icon: "🩺", name: "Медкнижки команды", desc: "Оформить санитарные книжки себе и бариста (обновляются раз в полгода).", fromDay: 3, dueDay: 14, cost: 25_000, perStaff: 15_000, fine: 180_000, renew: 180 },
+  { id: "ses_plan", icon: "🧼", name: "Журнал СЭС и производственный контроль", desc: "Термометры в холодильниках, маркировка продуктов, договор дезинсекции.", fromDay: 10, dueDay: 24, cost: 60_000, fine: 200_000 },
+  { id: "fire_ext", icon: "🧯", name: "Огнетушитель и уголок потребителя", desc: "План эвакуации, книга отзывов и поверенный огнетушитель.", fromDay: 18, dueDay: 36, cost: 40_000, fine: 100_000 },
+];
+
 const SETUP_STEPS = [
   {
     id: "location",
-    title: "Локация",
-    desc: "Где будет кофейня? Сразу платишь первый месяц аренды, депозит и ремонт.",
+    title: "Локация и помещение",
+    desc: "Где будет кофейня и какой формат зала? Сразу платишь первый месяц аренды, депозит и ремонт.",
     groups: [
       {
         key: "location",
-        title: "Помещение",
+        title: "Район",
         options: [
-          { id: "sleep", name: "Спальный район, у остановки", desc: "Дёшево, гости небогатые, но свои. В выходные чуть больше людей.", upfront: 1_500_000, monthly: 900_000, fx: { traffic: 75, maxDaily: 110, tolerance: 0.8, weekend: 10 } },
-          { id: "uni", name: "Возле университета", desc: "Много студентов, любят скидки. В выходные пусто.", upfront: 2_200_000, monthly: 1_900_000, fx: { traffic: 100, maxDaily: 160, tolerance: 0.9, weekend: -35 } },
-          { id: "bc", name: "Первый этаж бизнес-центра", desc: "Офисные утром и в обед, платят хорошо. В выходные почти никого.", upfront: 3_500_000, monthly: 3_000_000, fx: { traffic: 100, maxDaily: 180, tolerance: 1.2, weekend: -55 } },
-          { id: "center", name: "Центр, пешеходная улица", desc: "Огромный поток, дорогая аренда. Выходные — лучшие дни.", upfront: 4_500_000, monthly: 4_300_000, fx: { traffic: 105, maxDaily: 220, tolerance: 1.3, weekend: 25 } },
+          { id: "sleep", name: "Спальный район, у остановки", desc: "Дёшево, гости небогатые, но свои. В выходные чуть больше людей.", upfront: 1_500_000, monthly: 900_000, footTraffic: 450, baseArea: 42, fx: { traffic: 75, maxDaily: 110, tolerance: 0.8, weekend: 10 } },
+          { id: "uni", name: "Возле университета", desc: "Много студентов, любят скидки. В выходные пусто.", upfront: 2_200_000, monthly: 1_900_000, footTraffic: 850, baseArea: 42, fx: { traffic: 100, maxDaily: 160, tolerance: 0.9, weekend: -35 } },
+          { id: "bc", name: "Первый этаж бизнес-центра", desc: "Офисные утром и в обед, платят хорошо. В выходные почти никого.", upfront: 3_500_000, monthly: 3_000_000, footTraffic: 1100, baseArea: 42, fx: { traffic: 100, maxDaily: 180, tolerance: 1.2, weekend: -55 } },
+          { id: "center", name: "Центр, пешеходная улица", desc: "Огромный поток, дорогая аренда. Выходные — лучшие дни.", upfront: 4_500_000, monthly: 4_300_000, footTraffic: 1800, baseArea: 42, fx: { traffic: 105, maxDaily: 220, tolerance: 1.3, weekend: 25 } },
         ],
+      },
+      {
+        key: "premise",
+        title: "Формат помещения",
+        noBargain: true,
+        options: PREMISES.map((p) => ({ id: p.id, name: p.name, desc: p.desc, upfront: 0, monthly: 0, fx: {} })),
       },
     ],
   },
@@ -316,7 +358,7 @@ const SETUP_STEPS = [
 // Эталонный набор для бот-прогонов баланса (tools/balance-bot.js); в самой игре игрок всегда выбирает сам.
 const RECOMMENDED = {
   choices: {
-    location: "uni",
+    location: "uni", premise: "std",
     machine: "mid", grinder: "pro", furniture: "cozy",
     beans: "local", milk: "farm",
     cups: "plain", pastry: "bakery",

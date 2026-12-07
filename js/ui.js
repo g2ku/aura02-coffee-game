@@ -29,11 +29,17 @@ function statRows(bonuses) {
 }
 
 function costLine(o) {
+  if (typeof PREMISES !== "undefined" && PREMISES.some((p) => p.id === o.id)) {
+    const base = chosen("location")?.monthly || 1_900_000;
+    const p = premiseOf(o.id);
+    return `${premiseLine(p, base * p.rentMul)} · аренда ${p.rentMul === 1 ? "обычная" : p.rentMul < 1 ? "−15%" : "+22%"}`;
+  }
   const parts = [];
   const d = state.discounts[o.id];
   if (o.upfront) parts.push(`сразу ${money(costUp(o))}`);
   if (o.monthly) parts.push(`${money(costMonth(o))}/мес`);
   if (o.perCup) parts.push(`${money(costCup(o))} за порцию`);
+  if (o.footTraffic) parts.push(`трафик ~${o.footTraffic} чел/д`);
   if (!parts.length) parts.push("бесплатно");
   return parts.join(" · ") + (d ? ` <span class="pos">(−${d}%)</span>` : "");
 }
@@ -266,7 +272,10 @@ function affordableUpgrade(reserve) {
 // Деньги — в одной карточке выше (payStrip), бонус за вход и задания всегда на виду. Остальное уходит в свёрнутый блок «Показатели».
 function nowImportant(need, w) {
   const cands = [
-    ["real", realNewsCard()], ["stock", stockAlertCard()], ["winback", winbackCard()], ["why", whyCard()],
+    ["real", realNewsCard()], ["stock", stockAlertCard()],
+    ["comp", typeof compAlertCard === "function" ? compAlertCard() : ""],
+    ["owner", typeof ownerAlertCard === "function" ? ownerAlertCard() : ""],
+    ["winback", winbackCard()], ["why", whyCard()],
     ["hint", !state.hintsOff && HINTS[state.dayNum + 1] ? `<div class="hint"><p>${HINTS[state.dayNum + 1]}</p><button class="hint-x" data-action="hints-off" aria-label="Скрыть подсказки">✕</button></div>` : ""],
     ["soft", softCard()],
   ].filter((c) => c[1]);
@@ -451,6 +460,7 @@ const screens = {
           <div><small>Аренда в месяц</small><b>${moneyShort(monthlyBills().rent)}</b></div>
           <div><small>Цель</small><b>2-я точка</b></div>
         </div>
+        ${typeof openingReceiptHtml === "function" ? openingReceiptHtml() : ""}
         <details class="panel">
           <summary>Подробнее: показатели и выбор</summary>
           <div class="kv"><span>☕ Качество кофе</span><b>${s.quality}/100</b></div>
@@ -492,6 +502,7 @@ const screens = {
         ${state.toast ? `<p class="note">${state.toast}</p>` : ""}
         ${daily}
         ${payStrip()}
+        ${typeof paybackStrip === "function" ? paybackStrip() : ""}
         ${stockStrip()}
         <p class="now-k">Сейчас важно</p>
         ${now.main}
@@ -724,6 +735,7 @@ const screens = {
           <h3>🏠 Ежемесячные платежи</h3>
           <div class="kv"><span>Аренда</span><b>${money(bills.rent)}</b></div>
           <div class="kv"><span>Зарплаты</span><b>${money(bills.salaries)}</b></div>
+          ${bills.ownerPay ? `<div class="kv"><span>Зарплата владельца</span><b>${money(bills.ownerPay)}</b></div>` : ""}
           <div class="kv"><span>Коммуналка, интернет, касса</span><b>${money(bills.utilities)}</b></div>
           <div class="kv"><span>Налоги и взносы с зарплат</span><b>${money(bills.payroll)}</b></div>
           ${bills.branchMaint ? `<div class="kv"><span>Обслуживание техники филиалов</span><b>${money(bills.branchMaint)}</b></div>` : ""}
@@ -733,6 +745,9 @@ const screens = {
           ${breakEvenLine()}
           ${state.investor?.success ? `<p class="muted">💼 Инвестор забирает ${INVESTOR_OFFER.share}% прибыли месяца, если она есть.</p>` : ""}
         </div>
+
+        ${typeof paybackStrip === "function" ? paybackStrip() : ""}
+        ${typeof compPanel === "function" ? compPanel() : ""}
 
         <div class="panel">
           <h3>🏦 Долги</h3>
@@ -1084,7 +1099,7 @@ const screens = {
         <h2>Бариста</h2>
         <p class="muted">Загруженные дни утомляют. Настроение влияет на качество кофе. Ниже ${TEAM.quitBelow} — человек может уволиться.</p>
         ${state.toast ? `<p class="note">${state.toast}</p>` : ""}
-        ${ownerWorks() ? `<div class="panel compact"><div class="kv"><span>☕ ${esc(state.name)} (ты)</span><b>за стойкой</b></div></div>` : ""}
+        ${typeof ownerCard === "function" ? ownerCard() : (ownerWorks() ? `<div class="panel compact"><div class="kv"><span>☕ ${esc(state.name)} (ты)</span><b>за стойкой</b></div></div>` : "")}
         ${team.length ? `
           <div class="hud two">
             <div><small>Среднее настроение</small><b>${moodFace(teamMood())} ${Math.round(teamMood())}</b></div>
