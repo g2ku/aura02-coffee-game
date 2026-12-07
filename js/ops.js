@@ -263,10 +263,12 @@ function stockStrip() {
   const crit = stockCritical(), emptyFood = hasFood && f < 1;
   const lowBeans = b <= 0.01 ? "кончилось!" : b < est.beans * 0.85 ? "мало" : "";
   const lowMilk = m <= 0.01 ? "кончилось!" : m < est.milk * 0.85 ? "мало" : "";
+  const offer = dailyOffer(state.dayNum + 1);
+  const offerBadge = offer ? `<span class="tag ${offer.pct < 0 ? "good" : "bad"}">${offer.pct < 0 ? "🔥 Акция" : "📈 Прайс"}</span>` : "";
   const status = crit ? "⚠️ нужна закупка" : emptyFood ? "витрина пуста" : "запас в норме ✓";
   return `
     <button class="pay-strip stock-strip ${crit ? "short" : ""}" data-action="open-supply" aria-label="Склад: ${status}">
-      <span class="pay-top"><span>📦 Склад и закупки</span><b>${status}</b></span>
+      <span class="pay-top"><span>📦 Склад и закупки ${offerBadge}</span><b>${status}</b></span>
       <small>🫘 ${qtyText("beans", b)}${lowBeans ? ` (${lowBeans})` : ""} · 🥛 ${qtyText("milk", m)}${lowMilk ? ` (${lowMilk})` : ""}${hasFood ? ` · 🥐 ${Math.round(f)} шт` : ""}</small>
     </button>`;
 }
@@ -633,6 +635,11 @@ const opsScreens = {
     const beansOpt = chosen("beans"), milkOpt = chosen("milk");
     const offer = dailyOffer(d);
     const beanOpts = SETUP_STEPS[2].groups[0].options, milkOpts = SETUP_STEPS[2].groups[1].options;
+    const cat = UI_OPEN.supCat || "all";
+    const pills = [["all", "Все"], ["base", "☕ Основа"], ...(tier >= 1 ? FOOD_CATS.map((c) => [c.id, `${c.icon} ${c.name.split(" ")[0]}`]) : [])];
+    const showBase = cat === "all" || cat === "base";
+    const showFood = cat === "all" || FOOD_CATS.some((c) => c.id === cat);
+    const visFoodCats = cat === "all" ? FOOD_CATS : FOOD_CATS.filter((c) => c.id === cat);
     return `
       <section class="screen">
         ${menuNav("supply")}
@@ -647,6 +654,10 @@ const opsScreens = {
           <p class="muted">Оптом на средней и большой кнопках дешевле (−4% / −8%). Лишняя еда и молоко по истечении срока списываются.</p>
         </div>
         ${offer ? `<div class="panel compact offer-card ${offer.pct < 0 ? "good" : "bad"}"><div class="kv"><b>${offer.icon} ${offer.title}</b></div><p class="muted">${offer.text}</p></div>` : ""}
+        <div class="sup-pills" role="tablist" aria-label="Фильтр склада">
+          ${pills.map(([id, lbl]) => `<button class="sup-pill ${cat === id ? "on" : ""}" role="tab" aria-selected="${cat === id}" data-action="sup-cat" data-id="${id}">${lbl}</button>`).join("")}
+        </div>
+        ${showBase ? `
         <div class="group">
           <h3>☕ Кофе и молоко</h3>
           ${stockCard("beans", "🫘 Кофе (зерно)", beansOpt?.name)}
@@ -668,20 +679,22 @@ const opsScreens = {
               }).join("")}
             </div>
           </details>
-        </div>
+        </div>` : ""}
+        ${showFood ? `
         <div class="group">
           <h3>🥐 Выпечка, завтраки, сэндвичи и десерты</h3>
           ${tier === 0
             ? `<div class="panel"><p class="muted">Витрина с едой пока не подключена — в подготовке выбран вариант «Без еды».</p><button class="btn small ghost" data-action="open-upgrades">📈 Расширить витрину</button></div>`
             : `<div class="panel compact"><div class="kv"><span>🌙 Скидка −30% после 18:00<br/><span class="muted">распродаём еду с последним днём годности вместо списания</span></span><button class="switch ${state.eveningSale ? "on" : ""}" data-action="toggle-evening-sale" role="switch" aria-checked="${!!state.eveningSale}" aria-label="Вечерняя скидка"><i></i></button></div></div>
                <p class="muted">На витрине <b>${Math.round(totalFoodQty())} шт</b> · позиций ${stockedKinds}/${foods.length} · спрос ≈ ${Math.max(1, Math.round(est.foodTotal))} шт/день.</p>
-               ${FOOD_CATS.map((cat) => {
-                 const list = foods.filter((it) => it.cat === cat.id);
+               ${visFoodCats.map((fc) => {
+                 const list = foods.filter((it) => it.cat === fc.id);
                  if (!list.length) return "";
-                 return `<div class="food-cat">${cat.icon} ${cat.name}</div>${list.map((it) => foodCard(it, est.foodById[it.id] || 0)).join("")}`;
+                 return `<div class="food-cat">${fc.icon} ${fc.name}</div>${list.map((it) => foodCard(it, est.foodById[it.id] || 0)).join("")}`;
                }).join("")}
                ${lockedFoods.length ? `<div class="panel compact"><p class="muted">🔒 <b>После «Расширить витрину»:</b> ${lockedFoods.map((it) => `${it.icon} ${it.name}`).join(", ")}.</p><button class="btn small ghost" data-action="open-upgrades">📈 В «Развитие»</button></div>` : ""}`}
-        </div>
+        </div>` : ""}
+        ${showBase ? `
         <div class="group">
           <h3>🛠️ Оборудование</h3>
           ${wearItems().map(([id, it]) => wearCard(id, it)).join("")}
@@ -693,7 +706,7 @@ const opsScreens = {
           <div class="kv"><span>Комиссия банка от выручки</span><b>${(feeRate() * 100).toFixed(2).replace(".", ",")}%</b></div>
           <p class="muted">Акция «скидка ${COSTS.pay.promoDiscount * 100}% за Kaspi QR»: комиссия ${(feeRate(true) * 100).toFixed(2).replace(".", ",")}% вместо ${(feeRate(false) * 100).toFixed(2).replace(".", ",")}%, гостей +${COSTS.pay.promoTraffic}%, но средний чек −${((1 - kaspiPrice(true)) * 100).toFixed(0)}%.</p>
           <div class="kv"><span>Акция Kaspi QR</span><button class="switch ${state.kaspi ? "on" : ""}" data-action="kaspi" role="switch" aria-checked="${!!state.kaspi}" aria-label="Акция Kaspi QR"><i></i></button></div>
-        </div>
+        </div>` : ""}
       </section>
       ${bar(backBtn())}`;
   },
@@ -735,6 +748,7 @@ function opsFinancePanels() {
 
 const opsActions = {
   "open-supply": () => { window.scrollTo(0, 0); go({ screen: "supply", toast: "" }); },
+  "sup-cat": (el) => { Sound.click(); UI_OPEN.supCat = el.dataset.id || "all"; keepScroll({}); },
   "buy-stock": (el) => {
     const r = buyStock(el.dataset.id, +el.dataset.q);
     if (!r) return;

@@ -1113,3 +1113,6 @@ details.panel:not(.fold):not(.done-fold) > summary { min-height: 48px; display: 
 .sup-opt.active { border-color: var(--gold); background: rgba(240,199,102,.15); }
 .sup-opt:disabled { opacity: 1; cursor: default; }
 @media (max-width: 359px) { .buy-btn { padding: 5px 2px; } .buy-btn b { font-size: 12px; } .buy-disc { font-size: 9px; padding: 1px 3px; } }
+.sup-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.sup-pill { min-height: 44px; padding: 0 12px; border: var(--b) solid var(--outline); border-radius: 999px; background: var(--card); color: var(--text); font: 700 13px "Manrope", sans-serif; cursor: pointer; white-space: nowrap; }
+.sup-pill.on { background: var(--gold); color: #3a2619; border-color: #3a2619; }
