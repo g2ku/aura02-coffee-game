@@ -208,6 +208,7 @@ function ensureStockShape() {
       milk: Array.isArray(S.use?.milk) ? S.use.milk : [],
       food: S.use?.food && typeof S.use.food === "object" ? S.use.food : {},
     },
+    stats: S.stats && typeof S.stats === "object" ? S.stats : {},
     last: S.last || null,
   };
   return state.stock;
@@ -418,6 +419,10 @@ function stockEvening(d, use) {
     foodUsedCost += fRes.usedCost;
     foodWasteCost += fRes.wasteCost;
     if (need > 0) S.use.food[it.id] = [...(S.use.food[it.id] || []), need].slice(-hist);
+    if (sold > 0 || fRes.wasted > 0) {
+      const row = { sold, wasted: Math.round(fRes.wasted), rev: sold * foodPrice(it), cost: fRes.usedCost, wasteCost: fRes.wasteCost };
+      S.stats[it.id] = [...(S.stats[it.id] || []), row].slice(-hist);
+    }
     if (sold > 0 || fRes.wasted > 0 || use.out?.foodIds?.[it.id]) {
       foodLast[it.id] = { sold, wasted: Math.round(fRes.wasted), out: !!use.out?.foodIds?.[it.id] };
     }
@@ -547,20 +552,62 @@ function stockCard(kind, title, sub) {
     </div>`;
 }
 
+function foodAnalytics() {
+  const S = ensureStockShape();
+  const rows = [];
+  for (const it of FOOD_ITEMS) {
+    const arr = S.stats?.[it.id];
+    if (!arr?.length) continue;
+    const sum = arr.reduce((a, x) => ({ sold: a.sold + (x.sold || 0), wasted: a.wasted + (x.wasted || 0), rev: a.rev + (x.rev || 0), cost: a.cost + (x.cost || 0), wasteCost: a.wasteCost + (x.wasteCost || 0) }), { sold: 0, wasted: 0, rev: 0, cost: 0, wasteCost: 0 });
+    const total = sum.sold + sum.wasted;
+    if (!total) continue;
+    rows.push({
+      it,
+      sold: sum.sold,
+      wasted: sum.wasted,
+      profit: Math.round(sum.rev - sum.cost - sum.wasteCost),
+      wasteCost: Math.round(sum.wasteCost),
+      wasteRate: sum.wasted / total,
+    });
+  }
+  return rows.sort((a, b) => b.profit - a.profit);
+}
+
+function foodReportPanel() {
+  const rows = foodAnalytics();
+  if (!rows.length) return "";
+  const top = rows.slice(0, 3);
+  const bad = [...rows].filter((r) => r.wasted > 0).sort((a, b) => b.wasteCost - a.wasteCost).slice(0, 2);
+  return `
+    <details class="panel fold" data-fold="foodrep" ${UI_OPEN.foodrep ? "open" : ""}>
+      <summary>🥐 Витрина за 7 дней: хиты и списания</summary>
+      <div class="fold-in">
+        <p class="muted">Чистая прибыль еды с учётом себестоимости и списаний:</p>
+        ${top.map((r) => `<div class="kv"><span>${r.it.icon} ${r.it.name} <small class="muted">· ${r.sold} шт</small></span><b class="${r.profit >= 0 ? "pos" : "neg"}">${signMoney(r.profit)}</b></div>`).join("")}
+        ${bad.length ? `<div class="food-cat">🗑️ Больше всего списаний</div>
+          ${bad.map((r) => `<div class="kv"><span>${r.it.icon} ${r.it.name} <small class="muted">· списано ${r.wasted} шт (${Math.round(r.wasteRate * 100)}%)</small></span><b class="neg">−${money(r.wasteCost)}</b></div>`).join("")}
+          <p class="muted">Совет: закупай меньше «${bad[0].it.name}»${state.eveningSale ? "" : " или включи вечернюю скидку −30% на складе"}.</p>` : `<p class="muted">Просрочки за неделю не было — отличный контроль остатков.</p>`}
+      </div>
+    </details>`;
+}
+
 function foodCard(it, estQty) {
   const S = ensureStockShape(), list = S.food[it.id] || [], have = stockSum(list);
   const cost = foodUnitCostNow(it), price = foodPrice(it);
   const mul = offerMulFor("food", it.cat), pk = typeof FOOD_PEAKS !== "undefined" && it.peak ? FOOD_PEAKS[it.peak] : null;
   const last = S.last?.food?.[it.id];
+  const stat = foodAnalytics().find((r) => r.it.id === it.id);
+  const highWaste = stat && stat.wasted >= 3 && stat.wasteRate >= 0.25;
   const bad = have < 1;
   const lifeTag = it.life === 1 ? "на 1 день" : `срок ${daysWord(it.life)}`;
   const offerTag = mul < 1 ? `<span class="tag good">🔥 −${Math.round((1 - mul) * 100)}%</span>` : "";
+  const wasteTag = highWaste ? `<span class="tag bad">⚠️ списывается</span>` : "";
   const peakTag = pk ? `<span class="peak-tag">${pk.icon} ${pk.name}</span>` : "";
   return `
     <div class="up ${bad ? "stock-low" : ""}">
-      <div class="stock-top"><b>${it.icon} ${it.name}${offerTag}</b><span class="stock-badge ${have < 1 ? "neg" : have < estQty ? "warn" : "pos"}">${Math.round(have)} шт</span></div>
+      <div class="stock-top"><b>${it.icon} ${it.name}${offerTag}${wasteTag}</b><span class="stock-badge ${have < 1 ? "neg" : have < estQty ? "warn" : "pos"}">${Math.round(have)} шт</span></div>
       <div class="gauge-cap"><span>${have > 0 ? expHintText(list, "food") : "витрина пуста"}</span><span>≈ ${Math.max(1, Math.round(estQty))} шт/день ${peakTag}</span></div>
-      <p class="muted">Закуп <b>${money(cost)}</b> → продажа ${money(price)} · ${lifeTag}.</p>
+      <p class="muted">Закуп <b>${money(cost)}</b> → продажа ${money(price)} (+${money(price - cost)}) · ${lifeTag}.</p>
       ${last?.wasted > 0 ? `<p class="muted">Вчера продано ${last.sold} шт, списано ${last.wasted} шт.</p>` : last?.sold > 0 ? `<p class="muted">Вчера продано ${last.sold} шт.${last.out ? " Кончилось до закрытия!" : ""}</p>` : ""}
       <div class="buy-row">${it.steps.map((q) => stockBuyBtn("buy-food", it.id, q, `${q} шт`, cost, bulkDiscount(it.steps, q))).join("")}</div>
     </div>`;

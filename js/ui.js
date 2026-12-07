@@ -770,6 +770,7 @@ const screens = {
           <h3>📈 Последние 30 дней</h3>
           ${chartDays(state.history.slice(-30))}
         </div>
+        ${typeof foodReportPanel === "function" ? foodReportPanel() : ""}
         ${state.reports.length >= 2 ? `<div class="panel"><h3>📊 По месяцам</h3>${chartMonths(state.reports)}</div>` : ""}
         ${state.reports.length ? state.reports.slice().reverse().map((r) => `
           <button class="panel compact month-card" data-action="open-month" data-month="${r.month}" aria-label="Открыть отчёт месяца ${r.month}">
