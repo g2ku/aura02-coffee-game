@@ -19,39 +19,78 @@ const billsNeed = () => Math.round(monthlyBills().total + vatEstimate());
 // Доля платежей месяца, приходящаяся на один день (аренда, зарплаты, взносы, коммуналка, долги)
 const dayShareOfBills = (day = state.dayNum) => Math.round(monthlyBills(day).total / CONFIG.monthDays);
 
-// Полоска на главном: «до платежа N дней: нужно X, накоплено Y»
+// Сколько денег принесут дни до платежа: средний дневной остаток за неделю (после сырья, комиссий и списаний, вместе с филиалами)
+function expectedIncome(days) {
+  const h = (state.history || []).slice(-7);
+  if (!h.length) return 0;
+  const avg = h.reduce((a, x) => a + x.profit + (x.br || 0), 0) / h.length;
+  return Math.max(0, Math.round(avg * (state.history.length < 5 ? ADVICE.forecastEarly : 1) * days / 1000) * 1000);
+}
+// Хватит ли к дню платежа: нужно, есть, придёт, не хватит
+function cashForecast() {
+  const need = billsNeed(), have = Math.max(0, state.cash), dm = daysToMonthEnd();
+  const income = expectedIncome(dm);
+  return { need, have, dm, income, short: Math.max(0, need - have - income) };
+}
+const cashGap = () => (state.dayNum >= GAP.fromDay ? cashForecast().short : 0);
+
+// Одна карточка про деньги на главном: «до платежа», каникулы и — только если правда не хватит — кассовый разрыв с кнопкой «что делать»
 function payStrip() {
   if (!(state.dayNum >= 1)) return "";
-  const need = billsNeed(), have = Math.max(0, state.cash), dm = daysToMonthEnd();
-  const pct = need ? clamp(have / need * 100, 0, 100) : 100;
-  const short = Math.max(0, need - have);
+  const f = cashForecast();
+  const gap = cashGap();
+  const pct = f.need ? clamp(f.have / f.need * 100, 0, 100) : 100;
+  const pct2 = f.need ? clamp((f.have + f.income) / f.need * 100, 0, 100) : 100;
+  const status = gap ? `не хватит ${moneyShort(gap)}` : f.have >= f.need ? "хватает ✓" : f.short ? "копим" : "по темпу хватит ✓";
+  const grace = state.graceUntil && state.dayNum < state.graceUntil
+    ? `<small class="pay-grace">🎁 Аренда за полцены до дня ${state.graceUntil}. Потом платежи ≈ ${money(Math.round(monthlyBills(state.graceUntil + 1).total + vatEstimate()))} в месяц.</small>` : "";
+  const label = `До платежа ${daysWord(f.dm)}: нужно ${money(f.need)}, накоплено ${money(f.have)}`;
   return `
-    <button class="pay-strip ${short ? "short" : ""}" data-action="open-finance" aria-label="До платежа ${daysWord(dm)}: нужно ${money(need)}, накоплено ${money(have)}">
-      <span class="pay-top"><span>До платежа ${daysWord(dm)}</span><b>${short ? `не хватает ${moneyShort(short)}` : "хватает ✓"}</b></span>
-      <span class="meter thin"><i style="width:${pct}%"></i></span>
-      <small>нужно ${money(need)} · накоплено ${money(have)}</small>
-    </button>`;
+    <div class="pay-card ${gap ? "short" : ""}">
+      <button class="pay-strip" data-action="open-finance" aria-label="${label}">
+        <span class="pay-top"><span>До платежа ${daysWord(f.dm)}</span><b>${status}</b></span>
+        <span class="meter thin">${f.income ? `<i class="soon" style="width:${pct2}%"></i>` : ""}<i style="width:${pct}%"></i></span>
+        <small>нужно ${money(f.need)} · накоплено ${money(f.have)}${f.have < f.need && f.income ? ` · ещё придёт ≈ ${moneyShort(f.income)}` : ""}</small>
+        ${grace}
+      </button>
+      ${gap ? `<details class="pay-help" data-fold="gap" ${UI_OPEN.gap ? "open" : ""}><summary>⚠️ ${GAP.title}: что делать</summary>
+        <p class="muted">${GAP.hint}</p>
+        <div class="row wrap"><button class="btn small ghost" data-action="open-menu-price">Цены и меню</button><button class="btn small ghost" data-action="open-loans">🏦 Кредит или отсрочка</button></div></details>` : ""}
+    </div>`;
 }
 
 // ---------- Точка безубыточности ----------
-// Сколько чашек в день нужно продавать главной кофейне, чтобы покрыть платежи месяца при нынешних ценах
-function breakEven() {
+// Сколько чашек в день нужно продавать главной кофейне, чтобы покрыть платежи месяца при нынешних ценах.
+// bills — платежи, за которые считаем (в отчёте месяца это платежи именно того месяца)
+function breakEven(bills = monthlyBills()) {
   const s = withAt("main", shopStats);
   const tax = CONFIG.taxRate + feeRate();
   const price = s.price * s.checkMul;
   const margin = price * (1 - tax) - s.cupCost
     + s.pastry.rate * (s.pastry.price * (1 - tax) - s.pastry.cost * (1 - bonus("economy") / 100));
-  const branches = branchList().reduce((sum, b) => sum + branchFixed(b).total, 0);
-  const fixed = Math.max(0, monthlyBills().total - branches);
+  let fixed;
+  if (!(bills.branches > 0)) fixed = bills.total;
+  else if (bills.mainTotal != null) fixed = bills.mainTotal;
+  else if (bills.branchRent == null) fixed = bills.total - bills.branches; // старые сохранения до этапа 16
+  else {
+    const nBr = bills.branchMaint ? Math.round(bills.branchMaint / COSTS.wear.branchMonthly) : 0;
+    const brUtil = nBr * COSTS.branchUtilities * (1 - bonus("economy") / 100) * (1 - frFx("billsPct") / 100);
+    fixed = bills.total - bills.branches - (bills.branches - bills.branchRent) * COSTS.payrollTax - (bills.branchMaint || 0) - brUtil;
+  }
+  fixed = Math.max(0, fixed);
   if (!(margin > 0)) return null;
   return { cups: Math.ceil(fixed / CONFIG.monthDays / margin), margin: Math.round(margin), fixed: Math.round(fixed) };
 }
-function breakEvenLine() {
-  const b = breakEven();
+// r — отчёт месяца: тогда считаем по его платежам (та же аренда, что и в статьях) и отдельно — по полной аренде
+function breakEvenLine(r) {
+  const bills = r?.bills || monthlyBills();
+  const b = breakEven(bills);
   if (!b) return `<p class="note bad">${ADVICE.breakEvenNever}</p>`;
   const avg = avgServed();
+  const full = bills.graceOff > 0 ? breakEven({ ...bills, total: bills.total + bills.graceOff, mainTotal: bills.mainTotal != null ? bills.mainTotal + bills.graceOff : undefined }) : null;
   return `<p class="breakeven">${ADVICE.breakEven.replace("{n}", `<b>${b.cups}</b>`).replace("{cups}", plural(b.cups, "чашку", "чашки", "чашек"))}
-    <small class="muted block">С чашки остаётся ≈ ${money(b.margin)}, платежи ${money(b.fixed)} в месяц${branchList().length ? " (только главная точка)" : ""}.${avg ? ` Сейчас продаёшь ≈ ${Math.round(avg)} в день.` : ""}</small></p>`;
+    <small class="muted block">С чашки остаётся ≈ ${money(b.margin)}, платежи ${money(b.fixed)} в месяц${bills.branches > 0 ? " (только главная точка)" : ""}.${avg ? ` Сейчас продаёшь ≈ ${Math.round(avg)} в день.` : ""}</small>
+    ${full ? `<small class="block warn-text">${ADVICE.breakEvenFull.replace("{n}", full.cups).replace("{cups}", plural(full.cups, "чашка", "чашки", "чашек"))}</small>` : ""}</p>`;
 }
 const avgServed = () => { const h = (state.history || []).slice(-7); return h.length ? h.reduce((a, x) => a + x.served, 0) / h.length : 0; };
 
@@ -67,6 +106,8 @@ function priciest() {
   }
   return best;
 }
+// Стойка забита: гости уходят из очереди или почти не остаётся запаса — дешевле продавать не нужно
+const queueFull = (d) => d.totals.lost >= 5 && d.totals.lost > d.totals.guests * ADVICE.fullLost;
 // Снимок причин на момент дня (вызывается из startDay): потом цены и склад могут измениться
 function dayFacts(day, s) {
   const p = priciest();
@@ -74,6 +115,7 @@ function dayFacts(day, s) {
     priceGap: s.priceGap, priceName: p && p.r > 1.12 ? p.it.name : "", quality: s.quality,
     rival: rivalActive() && !curBranch() ? state.rival.name : "", season: day.dayNum >= 3 ? seasonOf(day.dayNum).traffic : 0,
     hype: !curBranch() && !!OPEN_DECAY[day.dayNum] && !!state.openCups,
+    full: queueFull(day),
     planTraffic: (DAY_PLANS.find((x) => x.id === day.plan) || {}).traffic || 0,
   };
 }
@@ -83,7 +125,7 @@ function dayReasons(d) {
   const add = (w, bad, text, fix, label) => out.push({ w, bad, text, fix, label });
   if (d.use?.out?.milk) add(90, true, "Кончилось молоко — часть гостей с латте и капучино ушла.", "open-supply", "Увеличить заказ");
   if (d.use?.out?.pastry) add(55, true, "Кончилась выпечка — недопродали к кофе.", "open-supply", "Увеличить заказ");
-  if (f.priceGap > 0.08) add(80 + f.priceGap * 50, true, `${f.priceName ? `${f.priceName} дороже ожиданий` : "Цены выше ожиданий"} — гости берут реже и ставят оценки ниже.`, "open-menu-price", "Проверить цены");
+  if (f.priceGap > 0.08 && !f.full) add(80 + f.priceGap * 50, true, `${f.priceName ? `${f.priceName} дороже ожиданий` : "Цены выше ожиданий"} — гости берут реже и ставят оценки ниже.`, "open-menu-price", "Проверить цены");
   if (t.lost > t.guests * 0.1 && t.lost >= 5) add(70, true, `Очередь: ${t.lost} ${plural(t.lost, "гость ушёл", "гостя ушли", "гостей ушли")}.`, "open-upgrades", "Ускорить стойку");
   if (f.quality < 55) add(65, true, `Качество кофе ${f.quality}/100 — гости реже возвращаются.`, "open-upgrades", "Поднять качество");
   const w = d.weather?.traffic || 0;
@@ -222,13 +264,32 @@ function choiceOrder(key, n) {
   }
   return order;
 }
+const popWord = (n) => `${n} ${plural(n, "постоянный гость", "постоянных гостя", "постоянных гостей")}`;
+// Крупный заказ (этап 23): настоящая цена (капучино из меню со скидкой за объём), сырьё и налог
+function orderNumbers(e) {
+  const it = MENU_ITEMS.find((x) => x.id === "cappuccino");
+  const price = Math.round((menuOf().cappuccino?.price || it.base) * (1 - e.off / 100) / 50) * 50;
+  const revenue = price * e.cups, cogs = Math.round(itemCost(it) * e.cups), tax = Math.round(revenue * CONFIG.taxRate);
+  return { cups: e.cups, price, revenue, cogs, tax, profit: revenue - cogs - tax };
+}
+// На сколько вырастут платежи месяца, если взять это улучшение (зарплата со взносами)
+function upMonthlyAdd(id) {
+  const u = UPGRADES.find((x) => x.id === id);
+  if (!u?.monthly || upLevel(id) >= u.levels.length) return 0;
+  const keep = state.upgrades, before = monthlyBills().total;
+  state.upgrades = { ...keep, [id]: upLevel(id) + 1 };
+  const after = monthlyBills().total;
+  state.upgrades = keep;
+  return Math.round((after - before) / 1000) * 1000;
+}
 // Что даёт и чего стоит эффект: [это плюс?, текст]
 function fxFact(e) {
   const sign = e.value > 0 ? "+" : "−", v = Math.abs(e.value);
   const days = e.days ? ` на ${daysWord(e.days)}` : "";
   switch (e.kind) {
     case "cash": return [e.value > 0, `${sign}${money(v)}`];
-    case "pop": return [e.value > 0, `${sign}${v} ${plural(v, "постоянный гость", "постоянных гостя", "постоянных гостей")} в день`];
+    case "pop": return [e.value > 0, `${sign}${popWord(v)} в день`];
+    case "order": { const o = orderNumbers(e); return [o.profit > 0, `${o.cups} стаканов по ${money(o.price)}: выручка ${money(o.revenue)}, сырьё и налог ≈ ${money(o.revenue - o.profit)}`]; }
     case "rentPct": return [e.value < 0, `аренда ${sign}${v}% навсегда`];
     case "traffic": return [e.value > 0, `${sign}${v}% гостей${days}`];
     case "capacity": return [e.value > 0, `${sign}${v}% скорость${days}`];
@@ -243,7 +304,7 @@ function outFacts(o) {
   const out = [];
   if (o.cash) out.push([o.cash > 0, signMoney(o.cash)]);
   if (o.rating) out.push([o.rating > 0, `${o.rating > 0 ? "+" : "−"}${dec(Math.abs(o.rating), 2).replace(/0$/, "")} к оценке дня`]);
-  if (o.pop) out.push([o.pop > 0, `${o.pop > 0 ? "+" : "−"}${Math.abs(o.pop)} постоянных`]);
+  if (o.pop) out.push([o.pop > 0, `${o.pop > 0 ? "+" : "−"}${popWord(Math.abs(o.pop))}`]);
   for (const e of [o.effect, o.effect2].filter(Boolean)) out.push(fxFact(e));
   return out;
 }
@@ -253,12 +314,12 @@ function choiceFacts(c) {
   if (cost) facts.push([false, `−${money(cost)}`]);
   if (c.cash || c.rating || c.pop || c.effect) facts.push(...outFacts(c)); // решение во время дня
   const effects = (c.effects || []).map(fxFact);
-  const line = (list) => list.map((x) => x[1]).join(", ") || "ничего не изменится";
+  const line = (list) => list.map((x) => x[1]).join(", ");
   if (c.roll) {
     const p = rollChance(c.roll);
     const okList = c.ok ? outFacts(c.ok) : effects;
     const failList = c.fail ? (Array.isArray(c.fail) ? c.fail.map(fxFact) : outFacts(c.fail)) : effects;
-    facts.push([true, `шанс ${p}%: ${line(okList)}`], [false, `риск ${100 - p}%: ${line(failList)}`]);
+    facts.push([true, okList.length ? `${p}% — повезёт: ${line(okList)}` : `${p}% — обойдётся без потерь`], [false, failList.length ? `${100 - p}% — не повезёт: ${line(failList)}` : `${100 - p}% — без выгоды`]);
   } else facts.push(...effects);
   if (c.next) facts.push([true, `история продолжится через ${daysWord(c.next.inDays)}`]);
   if (c.staffMood) facts.push([true, "бариста остаётся и доволен"]);
@@ -266,11 +327,15 @@ function choiceFacts(c) {
   if (c.rivalScout) facts.push([true, "узнаешь цены и качество конкурента"]);
   if (c.rivalCounter) facts.push([true, `конкурент забирает меньше гостей ${daysWord(RIVAL.counterDays)}`]);
   if (c.repayBrother) facts.push([true, "долг брату станет меньше"]);
-  if (c.grantUpgrade) facts.push([true, "сразу получишь улучшение"]);
+  if (c.grantUpgrade) {
+    const add = upMonthlyAdd(c.grantUpgrade);
+    facts.push([true, "сразу получишь улучшение"]);
+    if (add) facts.push([false, `платежи +${money(add)} каждый месяц (зарплата и взносы)`]);
+  }
   if (c.raise === "full") facts.push([true, "настроение вверх, мастерство растёт"], [false, `зарплата +${COSTS.raise.full}% навсегда`]);
   if (c.raise === "half") facts.push([true, "дешевле, чем полная прибавка"], [false, `зарплата +${COSTS.raise.half}%, восторга не будет`]);
   if (c.raise === "no") facts.push([true, "расходы не растут"], [false, "настроение падает, бариста может уйти"]);
-  if (c.rent === "talk") facts.push([true, `шанс ${bargainChance()}%: повышение вдвое меньше`], [false, "не уступят — повышение полное"]);
+  if (c.rent === "talk") facts.push([true, `${bargainChance()}% — повышение вдвое меньше`], [false, `${100 - bargainChance()}% — не уступят, повышение полное`]);
   if (c.rent === "accept") facts.push([true, "без споров и переездов"], [false, `аренда +${state.rentOffer || 0}%`]);
   if (c.rent === "move") facts.push([true, "можно найти помещение дешевле"], [false, "переезд стоит денег и части постоянных гостей"]);
   const plus = facts.filter((x) => x[0]).map((x) => x[1]), minus = facts.filter((x) => !x[0]).map((x) => x[1]);
@@ -284,7 +349,7 @@ function choiceFacts(c) {
 function choiceInfo(c, single = false) {
   const f = choiceFacts(c);
   if (single) {
-    const all = [...(c.effects || []).map(fxFact)];
+    const all = [...(c.cost ? [[false, `−${money(c.cost)}`]] : []), ...(c.effects || []).map(fxFact)];
     return all.length ? `<span class="muted">${all.map((x) => x[1]).join(" · ")}</span>` : "";
   }
   return `<span class="pros">Плюс: ${f.plus.join(", ")}</span><span class="cons">Минус: ${f.minus.join(", ")}</span>`;

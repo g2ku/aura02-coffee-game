@@ -65,8 +65,10 @@ function shopHud(dayNum = state.dayNum, cash = state.cash, ratings = state.ratin
 
 function effectChips(list) {
   if (!list.length) return "";
-  return `<div class="chips">${list.map((e) =>
+  const chips = `<div class="chips">${list.map((e) =>
     `<span class="chip">${e.icon} ${effectText(e.kind, e.value)} · ${e.daysLeft} дн.</span>`).join("")}</div>`;
+  if (list.length <= 3) return chips;
+  return `<details class="fx-fold" data-fold="fx" ${UI_OPEN.fx ? "open" : ""}><summary>${list.length} ${plural(list.length, "эффект", "эффекта", "эффектов")}</summary>${chips}</details>`;
 }
 
 // ---------- Графики (SVG) ----------
@@ -239,6 +241,15 @@ function loanPick(L, need) {
   return list.includes(LOAN_PICK[L.id]) ? LOAN_PICK[L.id] : list.find((a) => need && a >= need) ?? list[0];
 }
 
+// Цена напитка при этом уровне цен в выбранном помещении (подготовка)
+function priceFor(levelId, drinkId) {
+  const keep = state.choices;
+  state.choices = { ...keep, price: levelId };
+  const v = startPrice(MENU_ITEMS.find((x) => x.id === drinkId));
+  state.choices = keep;
+  return v;
+}
+
 const bar = (inner) => `<div class="bar"><div class="bar-in">${inner}</div></div>`;
 const backBtn = (label = "← На главную") => `<button class="btn ghost" data-action="to-hub">${label}</button>`;
 
@@ -251,12 +262,11 @@ function affordableUpgrade(reserve) {
     return lvl < u.levels.length && isUnlocked("upgrade", u.id) && !upgradeBlocked(u) && u.levels[lvl] > 0 && state.cash - u.levels[lvl] >= reserve;
   }) || null;
 }
-// Карточка «Сейчас важно» — ровно одна: разрыв / новость / бонус / задание / подсказка / улучшение / прогноз.
-// Остальные карточки не теряются, а уходят в свёрнутый блок «Показатели».
-function nowImportant(need, dm, w) {
+// Карточка «Сейчас важно» — ровно одна: новость / «верни гостей» / «что пошло не так» / подсказка / улучшение / прогноз.
+// Деньги — в одной карточке выше (payStrip), бонус за вход и задания всегда на виду. Остальное уходит в свёрнутый блок «Показатели».
+function nowImportant(need, w) {
   const cands = [
-    ["real", realNewsCard()], ["gap", gapCard(need, dm)], ["winback", winbackCard()], ["why", whyCard()], ["daily", dailyCard()],
-    ["quest", questPending() ? questMini() : ""],
+    ["real", realNewsCard()], ["winback", winbackCard()], ["why", whyCard()],
     ["hint", !state.hintsOff && HINTS[state.dayNum + 1] ? `<div class="hint"><p>${HINTS[state.dayNum + 1]}</p><button class="hint-x" data-action="hints-off" aria-label="Скрыть подсказки">✕</button></div>` : ""],
     ["soft", softCard()],
   ].filter((c) => c[1]);
@@ -417,7 +427,7 @@ const screens = {
                 ${g.options.map((o) => `
                   <button class="opt ${state.choices[g.key] === o.id ? "active" : ""}" data-action="choose-opt" data-group="${g.key}" data-id="${o.id}">
                     <span class="radio"></span>
-                    <span class="opt-body"><b>${o.name}</b><span class="muted">${o.desc}</span><span class="cost">${costLine(o)}</span></span>
+                    <span class="opt-body"><b>${o.name}${g.key === "price" ? ` · капучино ${money(priceFor(o.id, "cappuccino"))}` : ""}</b><span class="muted">${o.desc}</span><span class="cost">${costLine(o)}</span></span>
                   </button>`).join("")}
               </div>
               ${canBargain ? `<button class="btn small ghost" data-action="bargain" data-group="${g.key}">🤝 Торговаться за «${sel.name}» · шанс ${bargainChance()}%</button>` : ""}
@@ -454,7 +464,7 @@ const screens = {
           <div class="kv"><span>✨ Привлекательность</span><b>+${s.attract + s.promo}%</b></div>
           ${allGroups().map((g) => `<div class="kv"><span class="muted">${g.title}</span><b>${chosen(g.key).name}</b></div>`).join("")}
         </details>
-        <p class="note">Аренда, зарплаты и коммуналка платятся раз в ${CONFIG.monthDays} дней. Первый месяц аренды уже входит в стоимость помещения.</p>
+        <p class="note">Аренда, зарплаты и коммуналка платятся раз в ${CONFIG.monthDays} дней. Первый месяц аренда за полцены (${moneyShort(monthlyBills(1).rent)}), с ${COSTS.grace.days + 1}-го дня — полная (${moneyShort(monthlyBills(COSTS.grace.days + 1).rent)}).</p>
         ${b.left < b.monthly ? `<p class="note bad">⚠️ Остаток меньше месячных расходов. Если первые недели будут слабыми — денег может не хватить.</p>` : ""}
       </section>
       ${bar(`<button class="btn ghost" data-action="summary-back">Изменить</button><button class="btn primary" data-action="open-doors">Открыть двери!</button>`)}`;
@@ -470,9 +480,9 @@ const screens = {
     const taxShort = Math.max(0, state.taxOwed - state.taxReserve);
     const dm = daysToMonthEnd(), dt = daysToTax();
     const vatDue = vatEstimate();
-    const reserveWarn = state.cash < bills.total + vatDue; // кассовый разрыв: меньше месяца платежей
-    const now = nowImportant(bills.total + vatDue, dm, w);
-    const dailyMain = now.main.includes('class="daily"'); // незабранный бонус — сразу под сценой, а «Начать день» вторичная
+    const reserveWarn = cashGap() > 0;
+    const now = nowImportant(bills.total + vatDue, w);
+    const daily = dailyCard(); // незабранный бонус — сразу под сценой, а «Начать день» вторичная
     const plan = DAY_PLANS.find((p) => p.id === state.dayPlan) || DAY_PLANS[0];
     return `
       <section class="screen">
@@ -484,11 +494,12 @@ const screens = {
         ${pointTabs()}
         <div class="scene-slot"></div>
         ${state.toast ? `<p class="note">${state.toast}</p>` : ""}
-        ${dailyMain ? now.main : ""}
+        ${daily}
         ${payStrip()}
-        ${dailyMain ? "" : `${nextGoalStrip()}
         <p class="now-k">Сейчас важно</p>
-        ${now.main}`}
+        ${now.main}
+        ${questMini()}
+        ${nextGoalStrip()}
         <details class="panel fold" data-fold="plan" ${UI_OPEN.plan ? "open" : ""}>
           <summary>📋 План на день: <b>${plan.name}</b></summary>
           <div class="fold-in">
@@ -539,7 +550,7 @@ const screens = {
           </div>
         </details>
       </section>
-      ${bar(`<button class="btn ${dailyMain ? "ghost" : "primary"} big" data-action="start-day">☀️ Начать день ${state.dayNum + 1}${branchList().length ? ` · ${esc(curPoint().short)}` : ""}</button>`)}`;
+      ${bar(`<button class="btn ${daily ? "ghost" : "primary"} big" data-action="start-day">☀️ Начать день ${state.dayNum + 1}${branchList().length ? ` · ${esc(curPoint().short)}` : ""}</button>`)}`;
   },
 
   // ===== Развитие: «Можно купить» → «Скоро» → «Готово» (свёрнуто, с золотой галочкой) =====
@@ -622,7 +633,7 @@ const screens = {
           const sm = it.season?.[sk] ?? 1;
           const popW = it.pop * sm / maxPop * 100;
           const ratio = mi.price / exp;
-          const tag = it.my ? `<span class="tag good">свой</span>` : it.event || it.pass ? `<span class="tag good">${it.event ? "событие" : "лимит сезона"}</span>` : sm >= 1.3 ? `<span class="tag good">сезон</span>` : sm <= 0.6 ? `<span class="tag bad">не сезон</span>` : "";
+          const tag = it.my ? `<span class="tag good">свой</span>` : it.event || it.pass ? `<span class="tag good">${it.event ? "событие" : "лимитированный"}</span>` : sm >= 1.3 ? `<span class="tag good">сезон</span>` : sm <= 0.6 ? `<span class="tag bad">не сезон</span>` : "";
           return `
             <div class="drink ${mi.on ? "" : "off"}">
               <div class="drink-top">
@@ -813,7 +824,7 @@ const screens = {
     const tips = [];
     if (t.lost > t.guests * 0.15) tips.push("Много гостей ушло из-за очереди — найми бариста или купи вторую машину в «Развитии».");
     if (d.quality < 50) tips.push("Качество кофе низкое — гости не возвращаются. Прокачай скилл или обучи команду.");
-    if (d.demand < 0.7) tips.push("Цены отпугивают гостей — загляни в «Меню».");
+    if (d.demand < 0.7 && !d.facts?.full) tips.push("Цены отпугивают гостей — загляни в «Меню».");
     return `
       <section class="screen">
         ${shopHud()}
@@ -831,7 +842,7 @@ const screens = {
           <div class="kv"><span>Продано выпечки</span><b>${t.pastry}</b></div>
           ${d.top?.length ? `<div class="kv stack"><span>Хиты дня</span><div class="hits">${d.top.filter((x) => x.n && MENU_ITEMS.some((i) => i.id === x.id)).slice(0, 3).map((x) => { const it = MENU_ITEMS.find((i) => i.id === x.id); return `<div class="kv"><span>${drinkIco(it)} ${it.name}</span><b>${x.n}</b></div>`; }).join("")}</div></div>` : ""}
           <div class="kv"><span>Оценка гостей за день</span><b class="gold">${stars(d.rating)} ${String(d.rating).replace(".", ",")}</b></div>
-          ${(d.peaks || []).map((x) => `<div class="kv"><span>🔥 Час пик ${x.hour}:00 · верно ${x.correct}/${x.total} · серия ${x.best}</span><b class="${x.revBonus + x.tips >= 0 ? "pos" : "neg"}">${signMoney(x.revBonus + x.tips)}</b></div>`).join("")}
+          ${(d.peaks || []).map((x) => `<div class="kv"><span>🔥 Час пик ${x.hour}:00 · верно ${x.correct}/${x.total} · серия ${x.best}</span>${x.training ? '<b class="muted">тренировка</b>' : `<b class="${x.revBonus + x.tips >= 0 ? "pos" : "neg"}">${signMoney(x.revBonus + x.tips)}</b>`}</div>`).join("")}
           ${regDayLine(d)}
           ${d.hero ? `<div class="kv"><span>🙌 Ты за стойкой: удержал ${d.hero.saved}, допродал ${d.hero.upsold}</span><b class="pos">+${money(d.hero.profit)}</b></div>` : ""}
         </div>
@@ -857,6 +868,7 @@ const screens = {
       ${bar(`<button class="btn primary" data-action="after-day">${monthSoon ? "📊 Итоги месяца" : "Дальше →"}</button>`)}`;
   },
 
+  graceend() { return graceEndScreen(); },
   report() { return reportScreen(state.report, bar(`<button class="btn primary" data-action="proceed">Дальше →</button>`)); },
   // Отчёт прошлого месяца из «Отчётов» (месяцы нажимаются)
   mreport() {

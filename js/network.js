@@ -148,7 +148,7 @@ const AUTO_PEAK_SHARE = Math.max(...HOUR_WEIGHTS) / HOUR_WEIGHTS.reduce((a, b) =
 function nextPop(pop, rating, s, demand) {
   const b = curBranch();
   const cap = s.maxDaily * (b ? BRANCH.share : 1) * (1 + s.attract / 200) * clamp(demand, 0.45, 1.1);
-  let growth = (rating - 3.4) * 2.5 + s.attract / 30 + pFx("popGrowth") + levelFx("popGrowth") + regFx("popGrowth") + netFx("popGrowth") + rand(-2, 2.5);
+  let growth = (rating - 3.4) * (b ? 2.5 : 1.6) + s.attract / (b ? 30 : 35) + pFx("popGrowth") + levelFx("popGrowth") + regFx("popGrowth") + netFx("popGrowth") + rand(-2, 2.5);
   if (b) growth = Math.min(growth, (cap / BRANCH.rampDays) * (1.6 + (b.mgr?.sk || 3) * MGR.skillRamp * 2)); // филиал растёт постепенно
   let next = Math.max(15, pop + Math.min(growth, Math.max(0, cap - pop)));
   if (next > cap) next = Math.max(cap, next - 5, 15);

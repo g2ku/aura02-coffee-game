@@ -212,7 +212,9 @@ const SC_K = 360 / SC.w;
     for (const x of src) if (!this.guests.some((g) => g.peakId === x.id)) {
       const g = _addGuest.call(this, false, 0, 1);
       g.upsell = false;
-      Object.assign(g, { x: SC.door[0] - 60 + Math.random() * 50, y: SC.door[1], cx: true, path: [], dest: null, walkT: 0, state: "peakIn", peakId: x.id, peakRef: x });
+      const busy = new Set(this.guests.filter((o) => o.state === "peakIn").map((o) => o.slot));
+      let slot = 0; while (busy.has(slot) && slot < 2) slot++;
+      Object.assign(g, { x: SC.door[0] - 60 + Math.random() * 50, y: SC.door[1], cx: true, path: [], dest: null, walkT: 0, state: "peakIn", peakId: x.id, peakRef: x, slot });
     }
     for (const g of this.guests) if (g.peakId && !ids.has(g.peakId) && g.state !== "leave") { g.state = "leave"; g.peakRef = null; g.cup = !g.peakAngry; g.dest = null; }
   };
@@ -300,7 +302,7 @@ const SC_K = 360 / SC.w;
         this.goTo(g, SC.tutorSpot.x, SC.tutorSpot.y);
         if (this.stepGuest(g, dt)) g.flip = false;
       } else if (g.state === "peakIn") {
-        const i = peakG.indexOf(g), s = SC.peakSlot(Math.max(0, i));
+        const s = SC.peakSlot(g.slot || 0);
         this.goTo(g, s.x, s.y);
         if (this.stepGuest(g, dt)) g.flip = false;
       }
@@ -631,14 +633,17 @@ const SC_K = 360 / SC.w;
       c.fillStyle = "#c96f4a"; c.fillRect(cx - s * 0.2, cy - s * 0.12, s * 0.4, s * 0.3);
     };
     if (g.peakRef && g.state === "peakIn") {
-      const pk = g.peakRef, left = Math.max(0, Math.min(1, pk.left / pk.patience)), rad = 66, cy = top - 56;
+      // пока гость идёт от двери, пузырь маленький и не накрывает чужие
+      const spot = SC.peakSlot(g.slot || 0);
+      if (Math.hypot(g.x - spot.x, g.y - spot.y) > 70) { bubble(g.x, top - 20, 22, PEAK_COLOR[g.peakRef.order] || "#f0c766"); return; }
+      const pk = g.peakRef, left = Math.max(0, Math.min(1, pk.left / pk.patience)), rad = 66, cy = SC.peakSlot(g.slot || 0).y - SC.gh - 70 - (g.slot === 1 ? 74 : 0);
       const ring = pk.kind?.id === "vip" ? "#e0a93a" : pk.kind?.id === "critic" ? "#c96f4a" : left < 0.3 ? "#c96f4a" : "#6f9a73";
       c.fillStyle = "#fffaf3"; c.strokeStyle = "#3a2619"; c.lineWidth = 3; c.beginPath(); c.arc(g.x, cy, rad, 0, 7); c.fill(); c.stroke();
       c.strokeStyle = ring; c.lineWidth = 8; c.lineCap = "round"; c.beginPath(); c.arc(g.x, cy, rad - 6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left); c.stroke();
       drinkIcon(pk.order, g.x, cy - 3, 96);
       const name = (typeof PEAK_SHORT !== "undefined" && PEAK_SHORT[pk.order]) || peakIcon(pk.order)?.name || "";
       c.font = "800 28px Manrope, sans-serif"; const w = c.measureText(name).width + 18, x = Math.max(w / 2 + 3, g.x), y = cy + rad - 8;
-      c.fillStyle = "#f0c766"; c.strokeStyle = "#3a2619"; c.lineWidth = 3; c.beginPath(); c.roundRect(x - w / 2, y, w, 38, 14); c.fill(); c.stroke();
+      c.fillStyle = PEAK_COLOR[pk.order] || "#f0c766"; c.strokeStyle = "#3a2619"; c.lineWidth = 3; c.beginPath(); c.roundRect(x - w / 2, y, w, 38, 14); c.fill(); c.stroke();
       c.fillStyle = "#3a2619"; c.textAlign = "center"; c.fillText(name, x, y + 29); c.textAlign = "start";
       if (g.emo && this.t < g.emoUntil) this.emoteC(g.emo, g.x + rad - 4, cy - rad + 8, 22);
       return;

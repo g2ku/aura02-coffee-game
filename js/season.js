@@ -99,7 +99,7 @@ function passAdd(kind, arg) {
   while (p.step < PASS_STEPS.length && p.pts >= (p.step + 1) * PASS.stepPts) {
     const i = p.step++;
     p.news = [...p.news, `Ступень ${i + 1}: ${passGrant(i)}`].slice(-8);
-    if (typeof document !== "undefined" && document.querySelector(".scene-slot")) popText("🎟️ награда сезона!", "xp");
+    if (typeof document !== "undefined" && document.querySelector(".scene-slot")) popText("🎟️ новая награда!", "xp");
   }
   return gain;
 }
@@ -110,10 +110,10 @@ function passMini() {
   const p = state.pass, th = PASS_THEMES[passTheme()], max = PASS_STEPS.length;
   const done = p.step >= max;
   return `
-    <div class="panel pass-mini" data-action="open-pass" role="button" aria-label="Сезон">
-      <div class="kv"><h3>${th.icon} Сезон «${th.name}»</h3><b class="gold">${p.step} / ${max}</b></div>
+    <div class="panel pass-mini" data-action="open-pass" role="button" aria-label="Путь наград">
+      <div class="kv"><h3>${th.icon} ${th.name}</h3><b class="gold">${p.step} / ${max}</b></div>
       <span class="meter"><i style="width:${done ? 100 : (p.pts % PASS.stepPts) / PASS.stepPts * 100}%"></i></span>
-      <div class="kv"><span class="muted">${done ? "Сезон пройден!" : `ещё ${daysWord(PASS.days - p.day + 1)}${passMult(p.day) > 1 ? " · очки ×2" : ""}`}</span>${p.news.length ? `<b class="gold">🎁 новые награды</b>` : `<span class="muted">подробнее ›</span>`}</div>
+      <div class="kv"><span class="muted">${done ? "Всё собрано!" : `ещё ${daysWord(PASS.days - p.day + 1)}${passMult(p.day) > 1 ? " · очки ×2" : ""}`}</span>${p.news.length ? `<b class="gold">🎁 новые награды</b>` : `<span class="muted">подробнее ›</span>`}</div>
     </div>`;
 }
 
@@ -121,7 +121,7 @@ function passStepView(r, i) {
   const th = PASS_THEMES[passTheme()], p = state.pass;
   let icon = r.b ? BEANS.icon : "⭐", text = [r.b ? `${r.b} зёрен` : "", r.xp ? `${r.xp} XP` : ""].filter(Boolean).join(" · ");
   if (r.decor != null) { const d = th.decor[r.decor]; icon = d.icon; text = `Декор: ${d.name}`; }
-  if (r.guest) { const g = regById(th.guest); icon = g.icon; text = `Гость сезона: ${firstName(g)}`; }
+  if (r.guest) { const g = regById(th.guest); icon = g.icon; text = `Особый гость: ${firstName(g)}`; }
   if (r.frame) { icon = th.frame.icon; text = `Рамка в рекордах «${th.frame.name}» · ${r.b} зёрен`; }
   const got = i < p.step;
   return `<div class="pass-step ${got ? "got" : i === p.step ? "next" : ""} ${r.decor != null || r.guest || r.frame ? "big" : ""}">
@@ -131,14 +131,14 @@ function passStepView(r, i) {
 const passScreens = {
   pass() {
     passSync();
-    if (!passOpen()) return `<section class="screen"><h2>🎟️ Сезон</h2><p class="muted">${lockText("feature", "quests")}.</p></section>${bar(backBtn())}`;
+    if (!passOpen()) return `<section class="screen"><h2>🎟️ Путь наград</h2><p class="muted">${lockText("feature", "quests")}.</p></section>${bar(backBtn())}`;
     const p = state.pass, th = PASS_THEMES[passTheme()], max = PASS_STEPS.length;
     const drink = MENU_ITEMS.find((x) => x.id === th.drink), guest = regById(th.guest);
     const news = p.news;
     p.news = [];
     return `
       <section class="screen">
-        <p class="step">Сезон до ${passEndText(p.n)}</p>
+        <p class="step">Путь наград до ${passEndText(p.n)} · по настоящему календарю</p>
         <h2>${th.icon} ${th.name}</h2>
         ${news.length ? `<p class="note">${news.map(esc).join("<br/>")}</p>` : ""}
         <p class="muted">${th.text}</p>
@@ -147,7 +147,7 @@ const passScreens = {
           <div><small>${p.step >= max ? "Очки" : "До следующей"}</small><b>${p.step >= max ? p.pts : (p.step + 1) * PASS.stepPts - p.pts}</b></div>
         </div>
         <span class="meter big"><i style="width:${p.pts / (max * PASS.stepPts) * 100}%"></i></span>
-        ${passMult(p.day) > 1 ? `<p class="note">🔥 Последняя неделя: все очки ×2!</p>` : `<p class="muted">С ${PASS.doubleFrom}-го дня сезона (сейчас ${p.day}-й) все очки удваиваются.</p>`}
+        ${passMult(p.day) > 1 ? `<p class="note">🔥 Последняя неделя: все очки ×2!</p>` : `<p class="muted">С ${PASS.doubleFrom}-го дня пути (сейчас ${p.day}-й) все очки удваиваются.</p>`}
         ${p.rest > 0 ? `<p class="note">💪 Свежие силы: следующие ${p.rest} очков придут вдвойне.</p>` : ""}
         <div class="chips"><span class="chip">${drink.icon} в меню: ${esc(drink.name)}</span><span class="chip">${regIco(guest, "inl")} гость: ${esc(firstName(guest))}</span></div>
         <div class="panel">

@@ -96,7 +96,7 @@ const freshState = () => ({
   day: null,
   dayShown: 0,
   event: null,
-  recentEvents: [],
+  evSeen: {},         // этап 23: ключ события → день, когда оно было
   lastEventDay: -99,
   queue: [],          // что показать после дня: отчёт, налог, событие
   report: null,
@@ -362,7 +362,7 @@ function upgradeBlocked(u) {
 
 // ---------- Ежедневный бонус (реальные дни) ----------
 const localDate = (d) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
-const PLAYING = ["hub", "day", "results", "report", "taxpaid", "event", "upgrades", "finance", "price", "reports", "team", "style", "network", "rescue", "victory", "settings", "levels", "album", "branch", "quests", "beans", "franchise", "invest", "frperks", "frsell", "frrecords", "frcities", "dev", "friends", "pass", "mydrink", "ach", "supply", "more", "mreport"];
+const PLAYING = ["hub", "day", "results", "report", "graceend", "taxpaid", "event", "upgrades", "finance", "price", "reports", "team", "style", "network", "rescue", "victory", "settings", "levels", "album", "branch", "quests", "beans", "franchise", "invest", "frperks", "frsell", "frrecords", "frcities", "dev", "friends", "pass", "mydrink", "ach", "supply", "more", "mreport"];
 function checkDaily() {
   if (!PLAYING.includes(state.screen)) return;
   const now = qNow(); // в тестовом режиме дату можно подменить: ?test&date=2026-12-20
@@ -501,7 +501,9 @@ function monthlyBills(day = state.dayNum + 1) {
     const m = (u.monthly || 0) * upLevel(u.id);
     if (u.id === "terrace") rent += m; else salaries += m;
   }
-  rent *= econ * (diff().rent || 1) * (inGrace ? 1 - COSTS.grace.rentOff : 1); salaries *= econ * payMul();
+  rent *= econ * (diff().rent || 1);
+  const graceOff = inGrace ? rent * COSTS.grace.rentOff : 0; // сколько аренды «подарено» каникулами (этап 23: показываем в отчёте)
+  rent -= graceOff; salaries *= econ * payMul();
   const utilities = CONFIG.utilities * econ * utilityMul(day).mul;
   const loans = loanMonthly();
   const decorMonthly = DECOR.reduce((s, d) => s + (state.decor?.[d.id] ? d.monthly || 0 : 0), 0);
@@ -509,7 +511,8 @@ function monthlyBills(day = state.dayNum + 1) {
   const other = utilities + decorMonthly + branchList().reduce((s, b) => s + branchFixed(b, day).utilities, 0);
   const payroll = (salaries + branches - branchRent) * COSTS.payrollTax;
   const branchMaint = br.length * COSTS.wear.branchMonthly;
-  return { rent, salaries, utilities: other, loans, branches, branchRent, payroll, branchMaint, total: rent + salaries + other + loans + branches + payroll + branchMaint };
+  const mainTotal = rent + salaries + salaries * COSTS.payrollTax + utilities + decorMonthly + loans;
+  return { rent, graceOff, salaries, utilities: other, loans, branches, branchRent, payroll, branchMaint, mainTotal, total: rent + salaries + other + loans + branches + payroll + branchMaint };
 }
 
 // Бюджет на этапе подготовки
@@ -577,10 +580,10 @@ const locOption = (id) => allGroups().find((g) => g.key === "location").options.
 
 // ---------- Меню ----------
 const seasonKey = (d) => seasonId(d);
+// Этап 23: стартовая цена «как ждут гости» совпадает с ожиданием в этом помещении (раньше локация не учитывалась и цены были на 11% выше «ждут»)
+const startPrice = (it) => Math.round(it.base * (PRICE_LEVELS[state.choices?.price] || 1) * (chosen("location")?.fx.tolerance || curCity().tol || 1) / 50) * 50;
 function defaultMenu() {
-  const mult = PRICE_LEVELS[state.choices.price] || 1;
-  const tol = curCity().tol || 1; // в дорогом городе гости ждут дорогие цены
-  return Object.fromEntries(MENU_ITEMS.map((it) => [it.id, { on: MENU_START_ON.includes(it.id), price: Math.round(it.base * mult * tol / 50) * 50 }]));
+  return Object.fromEntries(MENU_ITEMS.map((it) => [it.id, { on: MENU_START_ON.includes(it.id), price: startPrice(it) }]));
 }
 const menuOf = () => state.menu || defaultMenu();
 

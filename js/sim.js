@@ -89,8 +89,10 @@ function simulateDay(d, weather, opts = {}) {
       else { const f = randInt(5, 15) * 10_000; unexpected += f; unexpectedList.push(["Штраф проверки", f]); ratingAdj -= 0.1; events.push(`📋 Проверка нашла нарушения. Штраф ${money(f)}.`); }
     }
     if (i === ev.tipHour) { const tip = randInt(5, 30) * 1000; tips += tip; events.push(`🍀 Щедрые чаевые: ${money(tip)}.`); }
-    if (i === ev.oopsHour) {
-      const o = UNEXPECTED[randInt(0, UNEXPECTED.length - 1)];
+    const oops = i === ev.oopsHour ? UNEXPECTED.filter((x) => freshFor("U:" + x.text, d)) : [];
+    if (oops.length) {
+      const o = oops[randInt(0, oops.length - 1)];
+      noteSeen("U:" + o.text, d);
       unexpected += o.cost; unexpectedList.push([o.text, o.cost]);
       events.push(`💸 ${o.text}: −${money(o.cost)}.`);
     }
@@ -216,9 +218,12 @@ function startDay() {
 
   // Ситуация во время дня
   if (dayNum > COSTS.grace.calmDays && roll(DAY_DECISION_CHANCE)) {
-    const pool = DAY_DECISIONS.filter((x) => x.needs !== "staff" || hasHired());
-    const pick = pool[randInt(0, pool.length - 1)];
-    day.decision = { id: pick.id, hour: randInt(2, 10), result: null };
+    const pool = DAY_DECISIONS.filter((x) => (x.needs !== "staff" || hasHired()) && freshFor("D:" + x.id, dayNum));
+    if (pool.length) {
+      const pick = pool[randInt(0, pool.length - 1)];
+      noteSeen("D:" + pick.id, dayNum);
+      day.decision = { id: pick.id, hour: randInt(2, 10), result: null };
+    }
   }
   const effects = state.effects.map((e) => ({ ...e, daysLeft: e.daysLeft - 1 })).filter((e) => e.daysLeft > 0);
 
@@ -242,7 +247,7 @@ function startDay() {
     taxOwed: state.taxOwed + day.tax,
     ledger: L,
     ratings: [...state.ratings, mainRating],
-    history: [...state.history, { day: dayNum, served: t.served, profit: day.profit, rating: day.rating }],
+    history: [...state.history, { day: dayNum, served: t.served, profit: day.profit, br: day.branchProfit || 0, rating: day.rating }],
   });
   if (state.taxAuto) { autoReserve(day.tax); save(); }
 }
@@ -250,6 +255,7 @@ function startDay() {
 function afterDayQueue() {
   const q = [];
   if (state.dayNum % CONFIG.monthDays === 0) q.push("report");
+  if (state.graceUntil && state.dayNum === state.graceUntil) q.push("graceend");
   if (state.dayNum % CONFIG.taxPeriod === 0 || (state.taxLater && state.dayNum >= state.taxLater.day)) q.push("tax");
   q.push("event");
   return q;
@@ -331,10 +337,11 @@ function proceed() {
   while (q.length) {
     const step = q.shift();
     if (step === "report") { const report = closeMonth(); window.scrollTo(0, 0); return go({ queue: q, screen: "report", report }); }
+    if (step === "graceend") { window.scrollTo(0, 0); return go({ queue: q, screen: "graceend" }); }
     if (step === "tax") { const taxResult = payTax(); window.scrollTo(0, 0); return go({ queue: q, screen: "taxpaid", taxResult }); }
     if (step === "event") {
       const e = nextEvent();
-      if (e) { notify(e.type === "good" ? "success" : "warning"); window.scrollTo(0, 0); return go({ queue: q, screen: "event", event: { id: e.id, result: null, data: e.id === "chain" ? e : null }, lastEventDay: state.dayNum }); }
+      if (e) { if (e.id !== "chain") noteSeen(e.id); notify(e.type === "good" ? "success" : "warning"); window.scrollTo(0, 0); return go({ queue: q, screen: "event", event: { id: e.id, result: null, data: e.id === "chain" ? e : null }, lastEventDay: state.dayNum }); }
     }
   }
   const note = coverFromReserve();
@@ -348,25 +355,30 @@ function proceed() {
   if (fixTo && typeof actions !== "undefined") actions[fixTo]?.();
 }
 
+// ---------- Этап 23: защита от повторов ----------
+// state.evSeen = { ключ события: день }. Ключи: id ночного события, "D:id" — ситуация дня, "U:текст" — мелкая трата
+const freshFor = (key, day = state.dayNum) => day - (state.evSeen?.[key] ?? -999) >= EVENT_REPEAT_DAYS;
+const noteSeen = (key, day = state.dayNum) => { state.evSeen = { ...(state.evSeen || {}), [key]: day }; };
+
 // ---------- События между днями ----------
 function nextEvent() {
   if (state.dayNum === 1) return EVENTS.find((e) => e.id === "first_review");
   const due = opsEvent(); // этап 16: индексация аренды и просьба о прибавке
   if (due) return due;
-  if ((state.team || []).some((m) => m.mood < TEAM.quitBelow) && state.dayNum - (state.lastQuitDay ?? -99) >= TEAM.quitCooldown && roll(45)) {
+  if ((state.team || []).some((m) => m.mood < TEAM.quitBelow) && state.dayNum - (state.lastQuitDay ?? -99) >= Math.max(TEAM.quitCooldown, EVENT_REPEAT_DAYS) && roll(45)) {
     state.lastQuitDay = state.dayNum;
     return EVENTS.find((e) => e.id === "quit");
   }
   const ev = (id) => EVENTS.find((e) => e.id === id);
   if (!state.rival && state.dayNum >= (state.rivalDay || 24)) {
     const name = RIVAL.names[randInt(0, RIVAL.names.length - 1)];
-    state.rival = { name, price: rand(0.85, 1.1), quality: randInt(45, 70), health: RIVAL.health, scouted: false, counterUntil: 0, nextMove: state.dayNum + 14, strategy: null, stratUntil: 0, since: state.dayNum };
+    state.rival = { name, price: rand(0.85, 1.1), quality: randInt(45, 70), health: RIVAL.health, scouted: false, counterUntil: 0, nextMove: state.dayNum + EVENT_REPEAT_DAYS, strategy: null, stratUntil: 0, since: state.dayNum };
     return ev("rival_open");
   }
   if (rivalActive() && state.rival.health <= 0) { state.rival = { ...state.rival, closed: true }; return ev("rival_closed"); }
   if (rivalActive() && state.dayNum >= state.rival.nextMove) {
     const st = RIVAL.strategies[randInt(0, RIVAL.strategies.length - 1)];
-    const r = { ...state.rival, strategy: st, stratUntil: state.dayNum + st.days, nextMove: state.dayNum + randInt(12, 18) };
+    const r = { ...state.rival, strategy: st, stratUntil: state.dayNum + st.days, nextMove: state.dayNum + EVENT_REPEAT_DAYS + randInt(0, 7) };
     if (st.days === 0) { r.price = clamp(r.price + st.price, 0.6, 1.5); r.quality = clamp(r.quality + st.quality, 20, 95); }
     state.rival = r;
     return ev("rival_move");
@@ -381,7 +393,7 @@ function nextEvent() {
       if (c.city && c.city !== curCity().id) return false; // истории своего города (этап 14)
       if (c.points && pointCount() < c.points) return false; // события сети
       if ((state.fr?.circles || 0) < (c.circle || 0)) return false; // только после стольких продаж сети
-      if (c.season && seasonKey(state.dayNum + 1) !== c.season) return false;
+      if (c.season && ![].concat(c.season).includes(seasonKey(state.dayNum + 1))) return false;
       if (days[c.id] === undefined) return true;
       return c.repeatable !== false && state.dayNum - days[c.id] >= (c.repeatAfter || CHAIN_REPEAT_AFTER);
     });
@@ -402,8 +414,10 @@ function nextEvent() {
   if (state.dayNum - (state.lastEventDay ?? -99) <= EVENT_COOLDOWN) return null;
   if (state.dayNum < COSTS.grace.calmDays) return null;
   if (!roll(NIGHT_EVENT_CHANCE * (0.7 + 0.3 * diff().badEvents))) return null;
-  const blocked = new Set([...state.effects.map((e) => e.source), ...(state.recentEvents || [])]);
-  const pool = EVENTS.filter((e) => !blocked.has(e.id) && !e.requires || (e.requires === "brotherLoan" && hasLoan("brother") && !blocked.has(e.id)));
+  const blocked = new Set(state.effects.map((e) => e.source));
+  const season = seasonKey(state.dayNum + 1);
+  const pool = EVENTS.filter((e) => !blocked.has(e.id) && freshFor(e.id) && (!e.season || e.season.includes(season))
+    && (!e.requires || (e.requires === "brotherLoan" && hasLoan("brother"))));
   const soft = state.dayNum <= SOFT_DAYS ? pool.filter((e) => e.type === "good") : pool; // мягкая первая неделя (этап 20)
   if (!soft.length) return null;
   const luck = bonus("luck");
@@ -496,12 +510,18 @@ function applyChoice(e, idx) {
     loans = repayLoan(loans, "brother", c.repayBrother);
     lines.push("📞 Брат доволен. Долг стал меньше.");
   }
+  let taxOwed = state.taxOwed;
   for (const ef of effects) {
-    if (ef.kind === "cash") {
+    if (ef.kind === "order") { // этап 23: крупный заказ идёт в выручку и себестоимость, а не в «подарки»
+      const o = orderNumbers(ef);
+      cash += o.revenue - o.cogs; taxOwed += o.tax;
+      L.revenue += o.revenue; L.cogs += o.cogs; L.taxAccrued += o.tax;
+      lines.push(`📦 ${o.cups} стаканов по ${money(o.price)}: +${money(o.revenue)}, сырьё −${money(o.cogs)}`);
+    } else if (ef.kind === "cash") {
       cash += ef.value;
       if (ef.value > 0) L.eventIncome += ef.value; else L.events += -ef.value;
       lines.push(`${ef.value > 0 ? "💰" : "💸"} ${signMoney(ef.value)}`);
-    } else if (ef.kind === "pop") { pop += ef.value; lines.push(`🙂 +${ef.value} постоянных гостей в день`); }
+    } else if (ef.kind === "pop") { pop += ef.value; lines.push(`🙂 +${popWord(ef.value)} в день`); }
     else if (ef.kind === "rentPct") { rentPct += ef.value; lines.push(`<span class="neg">🏠 Аренда +${ef.value}% навсегда</span>`); }
     else {
       newEffects.push({ kind: ef.kind, value: ef.value, daysLeft: ef.days, source: e.id, icon: e.icon, title: e.title });
@@ -516,7 +536,7 @@ function applyChoice(e, idx) {
   if (c.grantUpgrade) {
     const u = UPGRADES.find((x) => x.id === c.grantUpgrade);
     const lvl = upLevel(u.id);
-    if (lvl < u.levels.length) { upgrades = { ...upgrades, [u.id]: lvl + 1 }; lines.push(`${u.icon} ${u.name}${u.monthly ? ` (+${money(u.monthly)}/мес)` : ""}`); }
+    if (lvl < u.levels.length) { const add = u.monthly ? upMonthlyAdd(u.id) : 0; upgrades = { ...upgrades, [u.id]: lvl + 1 }; lines.push(`${u.icon} ${u.name}${add ? ` (+${money(add)}/мес)` : ""}`); }
     else lines.push(`${u.icon} У тебя уже максимум — но приятно, что предложили.`);
   }
   if (e.id === "chain" && chain) {
@@ -524,8 +544,7 @@ function applyChoice(e, idx) {
     if (c.next) { chain = { ...chain, flags, step: c.next.step, nextDay: state.dayNum + c.next.inDays }; lines.push(`⏳ Продолжение через ${daysWord(c.next.inDays)}…`); }
     else { chainsDone = [...chainsDone, chain.id]; chainDays = { ...chainDays, [chain.id]: state.dayNum }; chain = null; }
   }
-  const recentEvents = [...(state.recentEvents || []), e.id].slice(-5);
-  go({ cash, pop, loans, team, chain, chainsDone, chainDays, upgrades, rentPct, ledger: L, effects: newEffects, recentEvents, event: { ...state.event, result: { text, lines, choice: c.label } } });
+  go({ cash, taxOwed, pop, loans, team, chain, chainsDone, chainDays, upgrades, rentPct, ledger: L, effects: newEffects, event: { ...state.event, result: { text, lines, choice: c.label } } });
 }
 
 // ---------- Долги: взять / вернуть ----------
@@ -592,8 +611,8 @@ function applyDecision(idx) {
     lines.push(`${effectText(ef.kind, ef.value)} на ${daysWord(ef.days)}`);
   }
   if (cashDelta) lines.unshift(`${cashDelta > 0 ? "💰" : "💸"} ${signMoney(cashDelta)}`);
-  if (ratingDelta) lines.push(`<span class="${ratingDelta > 0 ? "pos" : "neg"}">${ratingDelta > 0 ? "+" : ""}${ratingDelta} к оценке дня</span>`);
-  if (popDelta) lines.push(`🙂 +${popDelta} постоянных гостей`);
+  if (ratingDelta) lines.push(`<span class="${ratingDelta > 0 ? "pos" : "neg"}">${ratingDelta > 0 ? "+" : "−"}${numRu(Math.abs(ratingDelta))} к оценке дня</span>`);
+  if (popDelta) lines.push(`🙂 +${popWord(popDelta)}`);
 
   day.decision = { ...day.decision, result: { choice: c.label, note: out.note, lines } };
   day.rating = Math.round(clamp(day.rating + ratingDelta, 1, 5) * 10) / 10;
@@ -613,7 +632,7 @@ function openDoors() {
   notify("success");
   window.scrollTo(0, 0);
   go({
-    screen: "hub", cash: budget().left, econVer: 1, realVer: 1, graceUntil: COSTS.grace.days, realNews: null, ...freshOps(), opsVer: 1, dayNum: 0, pop: 0, effects: [], ratings: [], history: [],
+    screen: "hub", cash: budget().left, econVer: 1, realVer: 1, graceUntil: COSTS.grace.days, realNews: null, ...freshOps(), opsVer: 1, dayNum: 0, pop: 0, effects: [], ratings: [], history: [], evSeen: {}, lvlDay1: false,
     upgrades: {}, openCups: 0, winback: null, taxOwed: 0, taxReserve: 0, ledger: emptyLedger(1, budget().left), reports: [], queue: [], menu: startMenu(), rival: null, rivalDay: randInt(RIVAL.appearDay[0], RIVAL.appearDay[1]),
     lastLogin: "", streak: 0, dailyPending: null,
     mp: freshState().mp, mpVer: 1,

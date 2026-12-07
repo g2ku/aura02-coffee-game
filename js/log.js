@@ -21,7 +21,7 @@ const LOG_FUNNEL = [ // ключ в an.ms → подпись
 const SCREEN_NAMES = {
   intro: "Заставка", choose: "Выбор характера", name: "Имя", story: "Предыстория", setup: "Подготовка", summary: "Сводка",
   hub: "Главная", upgrades: "Улучшения", price: "Меню", finance: "Финансы", reports: "Отчёты", day: "День", results: "Итоги дня", report: "Месячный отчёт",
-  taxpaid: "Налог", event: "Событие", style: "Стиль", album: "Альбом гостей", levels: "Уровни", settings: "Настройки", team: "Команда",
+  graceend: "Конец каникул", taxpaid: "Налог", event: "Событие", style: "Стиль", album: "Альбом гостей", levels: "Уровни", settings: "Настройки", team: "Команда",
   rescue: "Спасение", victory: "Победа", bankrupt: "Банкротство", network: "Сеть", branch: "Филиал", quests: "Задания", beans: "Зёрна",
   franchise: "Франшиза", invest: "Вложения сети", frperks: "Перки", frsell: "Продажа сети", frrecords: "Рекорды", frcities: "Города", dev: "Для разработчика", friends: "Друзья",
 };

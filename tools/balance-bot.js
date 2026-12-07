@@ -2,7 +2,8 @@
 // ============================================================
 //  Aura02 Coffee — бот-прогон баланса (этап 8)
 //  Грузит настоящую игру (data.js + js/*.js) в Node без браузера, «играет» за типичного игрока и печатает таблицу.
-//  Запуск:  node tools/balance-bot.js [--weak] [--days 200] [--seeds 5] [--diff easy,normal,hard] [--char barista|all|id,id] [--smart [--acc 0.55 --tap 1500]] [--csv файл] [--districts] [--report]
+//  Запуск:  node tools/balance-bot.js [--weak] [--idle] [--days 200] [--seeds 5] [--diff easy,normal,hard] [--char barista|all|id,id] [--smart [--acc 0.55 --tap 1500]] [--csv файл] [--districts] [--report]
+//  Режимы: без флагов — «обычный» (покупает, час пик пропускает); --smart — «активный» (покупает и играет часы пик); --idle — «ничего не покупаю»; --weak — слабый.
 //  Воспроизводимо: случайность — по seed (1..N), одинаковые параметры дают одинаковый результат.
 //  Бот: набор «Рекомендуемый» (RECOMMENDED), час пик пропускает, тапы не делает, на событиях берёт самый выгодный выбор,
 //  тратит деньги по очереди улучшений при запасе кассы, открывает точки как только позволяют уровень и деньги.
@@ -24,13 +25,12 @@ const { makeGame, BOT, ROOT } = require("./bot-lib");
 // «Слабый игрок» (этап 17): цены не по качеству, без мастера по графику, на налог копит лишь половину; в боте — оставляет только полмесяца платежей и берёт случайный выбор на событиях
 const WEAK_SETUP = `state.choices = { ...state.choices, furniture: "eco", price: "p1600", pastry: "showcase" };`;
 function runOne(seed, difficulty, cityId = "almaty", days = DAYS, smart = SMART) {
-  const { run } = makeGame(seed, difficulty, { tap: +opt("tap", 1500), buf: +opt("buf", 1.0), weak: !!opt("weak", false), choice: opt("choice", "") });
+  const { run } = makeGame(seed, difficulty, { tap: +opt("tap", 1500), buf: +opt("buf", 1.0), weak: !!opt("weak", false), idle: !!opt("idle", false), choice: opt("choice", "") });
   // быстрая «настройка»: рекомендуемый набор из data.js (RECOMMENDED) и открытие дверей
   run(`
     state = { ...freshState(), screen: "setup", fr: { ...freshState().fr, city: ${JSON.stringify(cityId)} }, characterId: ${JSON.stringify(CHAR)}, difficulty: ${JSON.stringify(difficulty)}, name: "Bot" };
     syncCity();
     state.choices = { ...RECOMMENDED.choices };
-    ${typeof opt("noop", false) === "never" ? "" : ""}
     ${opt("weak", false) ? WEAK_SETUP : ""}
     openDoors();
     ${opt("weak", false) ? "state.autoTo = false; state.taxAuto = 0.5;" : ""}
@@ -129,6 +129,12 @@ for (const diff of DIFFS) {
   for (const cp of checkpoints) {
     const at = rs.map((r) => r.rows.find((x) => x.day === cp) || r.rows[r.rows.length - 1]);
     lines.push(`${String(cp).padStart(4)} | ${M(median(at.map((x) => x.cash)))} | ${median(at.map((x) => x.lvl))} | ${median(at.map((x) => x.pts))}`);
+  }
+  const pays = rs.flatMap((r) => Object.values(r.bot.pay));
+  if (pays.length) lines.push(`окупаемость филиалов по факту (дней, медиана): ${median(pays.map((x) => x.back).filter((x) => x)) ?? "—"}; окупились ${pays.filter((x) => x.back).length} из ${pays.length}; 1-й филиал: ${median(rs.map((r) => Object.values(r.bot.pay)[0]?.back).filter((x) => x)) ?? "—"}`);
+  for (const m of [1, 2]) {
+    const st = rs.map((r) => r.run(`(() => { const x = state.reports.find((y) => y.month === ${m}); if (!x) return null; const s = statement(x); return { rev: s.revenue, net: s.net, p: s.revenue ? s.net / s.revenue * 100 : 0 }; })()`)).filter(Boolean);
+    if (st.length) lines.push(`ИТОГ месяца ${m}: выручка ${M(median(st.map((x) => x.rev)))}, чистая прибыль ${M(median(st.map((x) => x.net)))} (${median(st.map((x) => x.p)).toFixed(1)}%), разброс ${Math.min(...st.map((x) => x.p)).toFixed(0)}…${Math.max(...st.map((x) => x.p)).toFixed(0)}%`);
   }
   lines.push(econLines(rs));
   console.log(lines.join("\n") + "\n");

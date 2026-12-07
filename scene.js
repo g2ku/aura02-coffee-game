@@ -231,8 +231,10 @@ class CafeScene {
           }
         }
       } else if (g.state === "toTable") {
+        if (!g.table) { g.state = "leave"; continue; }
         if (move(g.table.x, g.table.y)) { g.state = "sit"; g.timer = 3000 + Math.random() * 5000; }
       } else if (g.state === "sit") {
+        if (!g.table) { g.state = "leave"; continue; }
         g.timer -= dt; g.flip = g.table.x > 240;
         if (g.timer <= 0) { g.state = "leave"; g.table = null; }
       } else if (g.state === "leave") {
@@ -241,6 +243,7 @@ class CafeScene {
         if (!g.table) g.table = tables.find((t) => !this.guests.some((o) => o !== g && o.table === t)) || tables[1];
         if (move(g.table.x, g.table.y)) g.state = "regSit";
       } else if (g.state === "regSit") {
+        if (!g.table) { g.state = "leave"; continue; }
         g.flip = g.table.x > 240;
         if (g.regDone || !this.cfg.regHold) g.timer -= dt; // пока открыт диалог — гость ждёт
         if (g.timer <= 0) { g.state = "leave"; g.table = null; }

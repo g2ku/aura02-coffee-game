@@ -23,7 +23,7 @@ const tabOfScreen = (sc = state.screen) => TAB_OF[sc] || "";
 function tabBar() {
   const cur = tabOfScreen();
   if (!cur) return "";
-  const gap = state.dayNum >= GAP.fromDay && state.cash < monthlyBills().total + vatEstimate();
+  const gap = cashGap() > 0;
   const netLock = typeof netAvailable === "function" && !netAvailable();
   return `<nav class="tabs" aria-label="Разделы">${TABS.map((t) => `
     <button class="tab ${t.id === cur ? "active" : ""}" data-action="tab" data-tab="${t.id}" aria-current="${t.id === cur ? "page" : "false"}">

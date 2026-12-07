@@ -307,7 +307,7 @@ function branchGoalsPanel(b) {
     <div class="kv"><h3>🎯 Цели точки</h3><span class="muted">${BRANCH_GOALS.length - left}/${BRANCH_GOALS.length}</span></div>
     ${BRANCH_GOALS.map((g) => {
       const ok = done.has(g.id), [c, m] = bgProgress(b, g.id);
-      return `<div class="goal ${ok ? "done" : ""}"><div class="kv"><span>${g.icon} ${g.name}</span><b class="${ok ? "pos" : "muted"}">${ok ? "✓" : `${c}/${m}`}</b></div>
+      return `<div class="goal ${ok ? "done" : ""}"><div class="kv"><span>${g.icon} ${g.name}</span><b class="${ok ? "pos" : "muted"}">${ok ? "✓" : `${numRu(c)}/${numRu(m)}`}</b></div>
         ${ok ? "" : `<span class="muted">${g.desc} Награда: ${money(g.cash)} · ${g.xp} XP · ${g.beans} ✨</span><span class="meter"><i style="width:${clamp(c / m * 100, 0, 100)}%"></i></span>`}</div>`;
     }).join("")}
   </div>`;

@@ -44,7 +44,7 @@ function syncMyDrinks() {
   for (let i = MENU_ITEMS.length - 1; i >= 0; i--) if (MENU_ITEMS[i].my) MENU_ITEMS.splice(i, 1);
   for (const d of mixList()) MENU_ITEMS.push(mixItem(d));
 }
-const mixPrice = (it) => Math.round(it.base * (PRICE_LEVELS[state.choices?.price] || 1) * (curCity().tol || 1) / 50) * 50;
+const mixPrice = (it) => startPrice(it);
 
 // Дегустация: раз в игровой день. Удачный рецепт сразу встаёт в меню сети.
 function mixTaste() {

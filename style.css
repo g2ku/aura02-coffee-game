@@ -637,6 +637,7 @@ details[open].panel summary::after { content: " ▴"; }
 .net-row { min-height: 44px; align-items: center; }
 .next-unlock { min-height: 44px; display: flex; align-items: center; }
 .peak-btn { min-height: 56px; justify-content: center; }
+.peak-btn::after { content: ""; display: block; width: 70%; height: 5px; border-radius: 4px; background: var(--dc, var(--gold)); }
 .xp-top b { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.25; }
 .xp-top { align-items: flex-start; }
 
@@ -988,7 +989,18 @@ details.panel > summary { min-height: 44px; display: flex; align-items: center; 
 .pay-strip { display: flex; flex-direction: column; gap: 6px; width: 100%; min-height: 44px; padding: 10px 14px; text-align: left; font-size: 14px; color: var(--text); background: var(--card); border: var(--b) solid var(--outline); border-radius: var(--r); cursor: pointer; }
 .pay-strip .pay-top { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 10px; font-weight: 700; }
 .pay-strip .pay-top b { color: var(--pos); }
-.pay-strip.short .pay-top b { color: var(--neg); }
+.pay-card.short .pay-top b { color: var(--neg); }
+.pay-card { display: flex; flex-direction: column; gap: 6px; }
+.pay-strip .meter { position: relative; }
+.pay-strip .meter i.soon { position: absolute; left: 0; top: 0; bottom: 0; opacity: .35; }
+.pay-strip .meter i:not(.soon) { position: relative; display: block; height: 100%; }
+.pay-strip small.pay-grace { color: var(--text); }
+.pay-help { background: var(--card); border: var(--b) solid var(--neg); border-radius: var(--r); padding: 4px 14px; }
+.pay-help summary { min-height: 40px; display: flex; align-items: center; font-weight: 700; cursor: pointer; }
+.pay-help > * + * { margin-bottom: 8px; }
+.note.grace { text-align: left; }
+.warn-text { color: var(--gold-t); font-size: 13px; margin-top: 4px; }
+.fx-fold summary { min-height: 36px; display: flex; align-items: center; cursor: pointer; font-size: 14px; font-weight: 700; }
 .pay-strip small { font-size: 12px; color: var(--muted); }
 .pay-strip .meter { width: 100%; }
 .why-row { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; font-size: 14px; line-height: 1.4; padding-left: 10px; border-left: 3px solid var(--sage); }

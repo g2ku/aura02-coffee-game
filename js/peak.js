@@ -103,7 +103,6 @@ function peakSection(d) {
         <div class="kv"><b>🔥 Тренировка · ${time}</b></div>
         <p><b>${PEAK.text.trainResult}</b></p>
         ${x.correct ? `<div class="kv"><span>Налито верно</span><b class="pos">${x.correct}</b></div>` : ""}
-        ${x.tips + x.revBonus > 0 ? `<div class="kv"><span>💰 Чаевые и выручка</span><b class="pos">+${money(x.tips + x.revBonus)}</b></div>` : ""}
         ${Math.round(x.xp) > 0 ? `<div class="kv"><span>🎓 Опыт</span><b class="gold">+${Math.round(x.xp)} XP</b></div>` : ""}
         <p class="muted">${PEAK.text.trainDone}</p>
       </div>`;
@@ -115,6 +114,7 @@ function peakSection(d) {
         <div class="kv"><span>${x.revBonus >= 0 ? "📈 Бонус к выручке часа" : "📉 Минус к выручке часа"}</span><b class="${x.revBonus >= 0 ? "pos" : "neg"}">${signMoney(x.revBonus)}</b></div>
         <div class="kv"><span>⭐ Оценка дня</span><b class="${x.rating >= 0 ? "pos" : "neg"}">${x.rating > 0 ? "+" : ""}${dec(x.rating, 2)}</b></div>
         <div class="kv"><span>🎓 Опыт</span><b class="gold">+${Math.round(x.xp)} XP</b></div>
+        ${x.fail ? `<p class="note bad">💬 ${PEAK.text.fail} −${popWord(x.fail.pop)} в день и ${x.fail.traffic}% гостей на ${daysWord(x.fail.days)}.</p>` : ""}
         ${x.reg ? `<div class="kv"><span>⭐ ${regIco(regById(x.reg.id), "inl")} ${esc(firstName(regById(x.reg.id)))}</span><b class="${x.reg.ok ? "pos" : ""}">${x.reg.ok ? `дружба ${x.reg.fr}/${GUESTS.friendMax}` : gform(regById(x.reg.id), "ушёл недовольный", "ушла недовольной")}</b></div>` : ""}
       </div>`;
   }
@@ -126,7 +126,7 @@ function peakBar() {
   const pk = state.day.peak;
   if (!pk) return "";
   if (pk.stage === "ask") return bar(`<button class="btn ghost" data-action="peak-skip">Бариста справятся сами</button><button class="btn primary" data-action="peak-start">🔥 Встать за стойку</button>`);
-  if (pk.stage === "play" && Peak.run) return bar(`<div class="peak-btns">${Peak.run.drinks.map((it) => `<button class="peak-btn" data-action="peak-order" data-id="${it.id}"><span>${drinkIco(it, "")}</span><b><i class="pb-full">${it.name}</i><i class="pb-short">${PEAK_SHORT[it.id] || it.name}</i></b></button>`).join("")}</div>`);
+  if (pk.stage === "play" && Peak.run) return bar(`<div class="peak-btns">${Peak.run.drinks.map((it) => `<button class="peak-btn" data-action="peak-order" data-id="${it.id}" style="--dc:${PEAK_COLOR[it.id] || "#f0c766"}"><span>${drinkIco(it, "")}</span><b><i class="pb-full">${it.name}</i><i class="pb-short">${PEAK_SHORT[it.id] || it.name}</i></b></button>`).join("")}</div>`);
   return bar(`<button class="btn primary" data-action="peak-continue">Продолжить день →</button>`);
 }
 
@@ -213,13 +213,13 @@ function peakServe(g) {
   r.combo++; r.best = Math.max(r.best, r.combo); r.correct++;
   const mult = peakMult(r.combo);
   const price = menuOf()[g.order]?.price || peakIcon(g.order).base;
-  const tip = Math.max(10, Math.round(price * g.kind.pay * PEAK.tipPct * mult * r.tipScale / 10) * 10);
+  const tip = r.training ? 0 : Math.max(10, Math.round(price * g.kind.pay * PEAK.tipPct * mult * r.tipScale / 10) * 10);
   r.tips += tip;
   if (g.kind.id === "vip" || g.kind.id === "critic") questEvent(g.kind.id, 1, { nosave: true });
   r.ratingSum += PEAK.rating.ok * g.kind.rating;
   r.guests = r.guests.filter((x) => x !== g);
   peakRemoveCard(g, "ok");
-  peakFloat(`+${fmt(tip)} ₸`, g, g.kind.id === "vip" ? "vip" : "");
+  peakFloat(tip ? `+${fmt(tip)} ₸` : "Верно!", g, g.kind.id === "vip" ? "vip" : "");
   if (g.reg) { r.regRes = regPeakWin(g.reg); peakFloat(`❤️ дружба ${r.regRes.fr}/${GUESTS.friendMax}`, null, "vip"); }
   peakCombo(r);
   if (r.training && mult > before) r.praiseUntil = r.elapsed + 1500;
@@ -288,7 +288,7 @@ function peakFinish() {
   const basis = d.hours[r.hour].revenue;
   let revBonus = total >= PEAK.minGuests ? Math.round(basis * lerp(PEAK.revMin, PEAK.revMax, q) / 10) * 10 : 0;
   let rating = clamp(r.ratingSum, PEAK.rating.min, PEAK.rating.max);
-  if (r.training) { revBonus = Math.max(0, revBonus); rating = Math.max(0, rating); }
+  if (r.training) { revBonus = 0; rating = Math.max(0, rating); } // тренировка: без денег и без штрафов
   const money_ = revBonus + r.tips;
   const xp = r.correct * PEAK.xpOrder + (total >= PEAK.minGuests ? PEAK.xpBonus * q : 0);
 
@@ -303,6 +303,16 @@ function peakFinish() {
   const history = [...state.history];
   history[history.length - 1] = { ...history[history.length - 1], profit: d.profit, rating: d.rating };
   const res = { training: r.training, hour: OPEN_HOUR + r.hour, correct: r.correct, total, best: r.best, tips: r.tips, revBonus, rating, xp, q, reg: r.regRes ? { id: r.regRes.id, ok: r.regRes.ok, fr: r.regRes.fr, maxed: !!r.regRes.maxed } : null };
+  // этап 23: провал — теряем постоянных гостей и получаем плохой отзыв (не чаще, чем пока действует прошлый)
+  let popLost = 0;
+  if (!r.training && total >= PEAK.minGuests && q < PEAK.fail.q && !state.effects.some((e) => e.source === "peak_fail")) {
+    const F = PEAK.fail;
+    popLost = Math.min(Math.round(curPop()), Math.max(F.popMin, Math.round(curPop() * F.popPct / 100)));
+    res.fail = { pop: popLost, traffic: F.traffic, days: F.days };
+    state.effects = [...state.effects, { kind: "traffic", value: F.traffic, daysLeft: F.days, source: "peak_fail", icon: "💬", title: "Отзыв после часа пик" }];
+    if (popLost && !curBranch()) state.pop = Math.max(0, state.pop - popLost);
+    else if (popLost) { const b = curBranch(); b.pop = Math.max(0, b.pop - popLost); }
+  }
   logPeak(true, OPEN_HOUR + r.hour, Math.round(q * 100), r.best);
   d.peaks = [...(d.peaks || []), res];
   d.peaksDone = { ...(d.peaksDone || {}), [r.hour]: "done" };

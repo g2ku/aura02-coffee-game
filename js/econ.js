@@ -42,23 +42,15 @@ function cupCard(it, price) {
     </div>`;
 }
 
-// ---------- Этап 17: кассовый разрыв, цена долга, мягкий первый месяц, «Новые цены 2026» ----------
+// ---------- Этап 17: цена долга, мягкий первый месяц, «Новые цены 2026» ----------
 function loanPriceText(L, amount) {
   const over = Math.round(amount * L.rate * L.months / 12);
   return `Берёшь ${money(amount)} → вернёшь ${money(amount + over)} за ${L.months} мес. (по ${money((amount + over) / L.months)}), переплата ${over ? money(over) : "0 ₸"}.`;
 }
-function gapCard(need, dm) {
-  if (state.dayNum < GAP.fromDay || state.cash >= need) return "";
-  return `<div class="panel"><h3>⚠️ ${GAP.title}</h3>
-    <p class="note bad">${GAP.text.replace("{need}", money(need)).replace("{short}", money(need - state.cash)).replace("{days}", daysWord(dm))}</p>
-    <p class="muted">${GAP.hint}</p>
-    <button class="btn small ghost" data-action="open-loans">🏦 Посмотреть кредит и отсрочку у поставщика</button></div>`;
-}
 function softCard() {
   if (state.hintsOff || state.dayNum >= COSTS.grace.days || state.dayNum < 1 || state.dayNum > state.graceUntil || state.realNews) return "";
   const tip = SOFT_TIPS[Math.min(SOFT_TIPS.length - 1, Math.floor(state.dayNum / 7))];
-  return `<div class="panel accountant"><b>${aimg("ui_accountant", ACCOUNTANT.icon, "inl")} ${ACCOUNTANT.name}</b><p>«${tip}»</p>
-    <p class="muted">Первый месяц мягкий: аренда за полцены и техника не ломается. С дня ${state.graceUntil + 1} — как в жизни.</p></div>`;
+  return `<div class="panel accountant"><b>${aimg("ui_accountant", ACCOUNTANT.icon, "inl")} ${ACCOUNTANT.name}</b><p>«${tip}»</p></div>`;
 }
 function realNewsCard() {
   const n = state.realNews;
@@ -168,6 +160,30 @@ function stLine(name, v, st, prev, good, cls = "") {
   const sub = [st.revenue > 0 ? `${shareOf(v, st).toFixed(1).replace(".", ",")}% выручки` : "", d ? `<span class="${d * good > 0 ? "pos" : "neg"}">${d > 0 ? "▲ +" : "▼ −"}${fmt(Math.abs(d))}</span>` : ""].filter(Boolean).join(" · ");
   return `<div class="st-line ${cls}"><div class="kv"><span>${name}</span><b class="${v < 0 ? "neg" : ""}">${v < 0 ? "−" : ""}${money(Math.abs(v))}</b></div>${sub ? `<small>${sub}</small>` : ""}</div>`;
 }
+// Этап 23: льготную аренду показываем прямо в отчёте
+function graceNote(r, st) {
+  const off = Math.round(r.bills?.graceOff || 0);
+  if (!off) return "";
+  return `<p class="note grace">${ADVICE.graceReport.replace("{off}", money(off)).replace("{net}", signMoney(st.net - off))}</p>`;
+}
+// Окно «каникулы кончились» (после отчёта в последний льготный день)
+function graceEndScreen() {
+  const now = monthlyBills(state.graceUntil), full = monthlyBills(state.graceUntil + 1), T = ADVICE.graceEnd;
+  const vat = vatEstimate();
+  const b = breakEven(full);
+  return `
+    <section class="screen">
+      <p class="step">День ${state.dayNum + 1}</p>
+      <h2>${T.title}</h2>
+      <p>${T.text}</p>
+      <div class="panel">
+        <div class="kv"><span>Аренда в месяц</span><b>${money(Math.round(now.rent))} → ${money(Math.round(full.rent))}</b></div>
+        <div class="kv total"><span>Все платежи в месяц</span><b class="gold">${money(Math.round(full.total + vat))}</b></div>
+        <p class="muted">Было ${money(Math.round(now.total + vat))}.${b ? ` Чтобы не уйти в минус, теперь нужно продавать ${b.cups} ${plural(b.cups, "чашку", "чашки", "чашек")} в день.` : ""}</p>
+      </div>
+    </section>
+    <div class="bar"><div class="bar-in"><button class="btn primary" data-action="proceed">${T.ok}</button></div></div>`;
+}
 function statementPanels(r) {
   const st = statement(r);
   const prevR = (state.reports || []).find((x) => x.month === r.month - 1);
@@ -177,7 +193,8 @@ function statementPanels(r) {
   return `
     <div class="panel accountant acc-port"><span class="acc-face">${aimg("ui_accountant", ACCOUNTANT.icon, "port")}</span><div><b>${ACCOUNTANT.name}</b><p>«${accountantLine(st)}»</p></div></div>
     ${moneyPie(st)}
-    <div class="panel">${breakEvenLine()}</div>
+    ${graceNote(r, st)}
+    <div class="panel">${breakEvenLine(r)}</div>
     <details class="panel mr-details"><summary>Подробно: отчёт по статьям и касса</summary>
     <div class="statement">
       <h3>Отчёт по статьям</h3>

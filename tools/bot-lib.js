@@ -16,7 +16,7 @@ function makeGame(seed, difficulty, o = {}) {
   const store = {};
   const ctx = {
     console, Math: Object.create(Math), Date, JSON, Intl, setTimeout: noop, clearTimeout: noop, setInterval: noop, clearInterval: noop,
-    performance: { now: () => ctx.__t }, __t: 0, __tap: tap, __buf: o.buf, __weak: o.weak, __choice: o.choice,
+    performance: { now: () => ctx.__t }, __t: 0, __tap: tap, __buf: o.buf, __weak: o.weak, __choice: o.choice, __idle: o.idle,
     requestAnimationFrame: noop, cancelAnimationFrame: noop,
     localStorage: { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } },
     location: { search: "?test", href: "http://localhost/?test" },
@@ -71,7 +71,9 @@ const TAPMS = globalThis.__tap || 1500;
   out.ev = [];                                                  // дни, когда у бота «случилось что-то новое»: покупка, точка, цель
   const note = (k) => out.ev.push({ day: state.dayNum, k });
   const goalCount = () => (state.goalsDone || []).length + (state.mp.goals || []).length + branchList().reduce((s, b) => s + (b.goals || []).length, 0);
+  const IDLE = !!globalThis.__idle;                             // «ничего не покупаю»: без покупок, улучшений и точек; на событиях — самое дешёвое
   const spend = () => {
+    if (IDLE) return;
     let bought = true, guard = 0;
     while (bought && guard++ < 40) {
       bought = false;
@@ -91,6 +93,7 @@ const TAPMS = globalThis.__tap || 1500;
         const u = UPGRADES.find((x) => x.id === id);
         const lvl = upLevel(id);
         if (!u || lvl >= u.levels.length || upgradeBlocked(u) || !isUnlocked("upgrade", id)) continue;
+        if (id === "hire_barista" && withAt("main", shopStats).baristas * BARISTA_CAPACITY >= withAt("main", shopStats).machineCap) continue;
         const price = u.levels[lvl];
         if (state.cash - price < safe() + saveFor) continue;
         state.cash -= price; state.upgrades = { ...state.upgrades, [id]: lvl + 1 };
@@ -185,12 +188,13 @@ const TAPMS = globalThis.__tap || 1500;
     // --choice first: «жмёт первую кнопку на экране», не читая; --choice random: наугад (средний игрок)
     if (globalThis.__choice === "first") { const order = choiceOrder(key, choices.length); return order.find((i) => costOf(choices[i]) <= state.cash) ?? order[0]; }
     if (globalThis.__choice === "random") { const ok = choices.map((c, i) => i).filter((i) => costOf(choices[i]) <= state.cash); return ok.length ? ok[Math.floor(Math.random() * ok.length)] : 0; }
+    if (IDLE) { let bi = 0, bc = 1e12; choices.forEach((c, i) => { if (costOf(c) < bc) { bc = costOf(c); bi = i; } }); return bi; }
     if (WEAK) return Math.floor(Math.random() * choices.length); // не раздумывая
     let bi = 0, bs = -1e12;
     choices.forEach((c, i) => {
       const cost = (c.cost || 0) + (c.rentDeposit ? monthlyBills().rent * c.rentDeposit : 0);
       if (cost > state.cash * 0.5) return;
-      const s = (c.cash || 0) - cost + (c.effects || []).reduce((a, e) => a + (e.kind === "cash" ? e.value : e.kind === "traffic" ? e.value * e.days * 3000 : e.kind === "pop" ? e.value * 40000 : 0), 0);
+      const s = (c.cash || 0) - cost + (c.effects || []).reduce((a, e) => a + (e.kind === "cash" ? e.value : e.kind === "order" ? e.cups * 800 : e.kind === "traffic" ? e.value * e.days * 3000 : e.kind === "pop" ? e.value * 40000 : 0), 0);
       if (s > bs) { bs = s; bi = i; }
     });
     return bi;
@@ -275,7 +279,17 @@ const TAPMS = globalThis.__tap || 1500;
     return true;
   };
 
+  out.pay = {};                                                // id филиала → { cost, day, sum, back }
+  const trackPayback = () => {
+    for (const b of branchList()) {
+      const p = out.pay[b.id] || (out.pay[b.id] = { cost: out.opened.find((o) => b.locId === o.d)?.cost ?? openCost(b.locId), day: state.dayNum, sum: 0, back: null });
+      if (p.back != null || b.lastRevenue == null) continue;
+      p.sum += branchPnl(b, b.lastRevenue * CONFIG.monthDays, (b.lastCogs || 0) * CONFIG.monthDays).net / CONFIG.monthDays;
+      if (p.sum >= p.cost) p.back = state.dayNum - p.day + 1;
+    }
+  };
   out.snap = function () {
+    trackPayback();
     const net = netMonthRevenue();
     out.rows.push({ day: state.dayNum, cash: Math.round(state.cash), lvl: curLevel(), pts: pointCount(), rating: +(state.ratings[state.ratings.length - 1] || 0), pop: Math.round(state.pop), net: Math.round(net), bills: Math.round(monthlyBills().total) });
   };

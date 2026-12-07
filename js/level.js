@@ -33,7 +33,7 @@ function isUnlocked(type, id) {
 const lockText = (type, id) => {
   if (type === "drink" && drinkEvent(id)) return `только во время события «${eventById(drinkEvent(id))?.name}»`;
   const pass = type === "drink" && MENU_ITEMS.find((x) => x.id === id)?.pass; // напиток сезона (этап 13)
-  return pass ? `только в сезон «${PASS_THEMES[pass].name}»` : `откроется на ${unlockLevel(type, id)} уровне`;
+  return pass ? `только в «${PASS_THEMES[pass].name}»` : `откроется на ${unlockLevel(type, id)} уровне`;
 };
 
 // Карточка открытия: как показать u из LEVELS[i].unlock
@@ -250,6 +250,8 @@ function maybeShowLevelUp() {
   // этап 21: посреди рабочего дня окно не всплывает — все уровни за день покажем одним окном после него
   if (LevelFx.open || RegFx.open || !state.xpVer || !PLAYING.includes(state.screen) || state.screen === "day") return;
   if (state.xpWelcome) return showLevelCard(curLevel(), true);
+  // этап 23: в первый день — не больше одного окна: ждём главного экрана, чтобы собрать все уровни в одно
+  if (state.dayNum <= 1 && (state.screen !== "hub" || state.lvlDay1)) return;
   const seen = state.lvlSeen || curLevel();
   const back = !LevelFx.played; LevelFx.played = true; // первая проверка после запуска — игрок вернулся после перерыва
   if (curLevel() - seen >= 2) return showLevelCard(curLevel(), false, seen, back); // накопилось несколько уровней — одно окно
@@ -285,6 +287,7 @@ function showLevelCard(n, welcome = false, since = 0, back = false) {
     </div>`;
   document.body.appendChild(el);
   LevelFx.open = true; LevelFx.el = el;
+  if (state.dayNum <= 1 && !welcome) state.lvlDay1 = true;
   notify("success"); haptic("heavy");
   if (!welcome) Sound.levelUp();
   if (!matchMedia("(prefers-reduced-motion: reduce)").matches) startConfetti(el.querySelector("canvas"));
