@@ -171,7 +171,7 @@ function autoDay(id, d, weather) {
     const served = guests - lost;
     const pastrySold = Math.round(served * s.pastry.rate);
     const revenue = served * s.price * s.checkMul + pastrySold * s.pastry.price;
-    let cogs = served * s.cupCost + pastrySold * s.pastry.cost * (1 - bonus("economy") / 100);
+    let cogs = served * s.cupCost + pastrySold * s.pastry.cost;
     const lostShare = guests ? lost / guests : 0;
     const rating = Math.round(clamp(3 + (s.quality - 60) / 25 - Math.max(0, gap) * 1.5 + Math.max(0, -gap) * 0.5 + bonus("reputation") / 100 - lostShare * 1.5 + s.ratingAdd + regFx("ratingAdd"), 1, 5) * 10) / 10;
     const pop = nextPop(curPop(), rating, s, demand);

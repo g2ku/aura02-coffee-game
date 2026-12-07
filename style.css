@@ -1083,3 +1083,21 @@ details.panel:not(.fold):not(.done-fold) > summary { min-height: 48px; display: 
 .reg-portrait.first .ai, .reg-portrait.first .ai-img { border-radius: 24px; }
 /* 3-й шаг истории: крупно рука с ключами у пустого помещения — человек со спины не спорит с героиней */
 .story-pic.keys .ai-img { inset: auto; left: -13.6%; top: -57.6%; width: 181.8%; height: 181.8%; }
+/* ручные закупки на складе и вариации еды */
+.stock-strip { border-color: var(--outline); }
+.stock-strip.short { border-color: var(--neg); }
+.stock-strip.short .pay-top b { color: var(--neg); }
+.stock-low { border-color: var(--terra); }
+.stock-badge { font-size: 13px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: var(--bg-2); border: var(--b) solid var(--outline); white-space: nowrap; }
+.stock-badge.pos { color: var(--pos); }
+.stock-badge.warn { color: var(--gold-t); border-color: var(--gold); }
+.stock-badge.neg { color: var(--neg); border-color: var(--neg); }
+.buy-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 2px; }
+.buy-btn { min-height: 46px; padding: 5px 4px; border: var(--b) solid #3a2619; border-radius: 12px; background: var(--gold); color: #3a2619; font: 700 13px/1.15 "Manrope", sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; cursor: pointer; min-width: 0; }
+.buy-btn b { font-size: 13px; white-space: nowrap; }
+.buy-btn span { font-size: 11px; font-weight: 600; opacity: .9; white-space: nowrap; }
+.buy-btn:active:not(:disabled) { transform: translateY(1px); }
+.buy-btn:disabled { background: var(--bg-2); color: var(--muted); border-color: var(--outline); cursor: not-allowed; }
+.food-cat { font-size: 13px; font-weight: 700; color: var(--accent-t); text-transform: uppercase; letter-spacing: .06em; margin-top: 6px; }
+.food-hits { margin-top: 4px; line-height: 1.4; }
+.supply-weather p { margin-top: 4px; }

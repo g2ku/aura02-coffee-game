@@ -24,11 +24,18 @@ function tabBar() {
   const cur = tabOfScreen();
   if (!cur) return "";
   const gap = cashGap() > 0;
+  const lowStock = typeof stockCritical === "function" && stockCritical();
   const netLock = typeof netAvailable === "function" && !netAvailable();
   return `<nav class="tabs" aria-label="Разделы">${TABS.map((t) => `
     <button class="tab ${t.id === cur ? "active" : ""}" data-action="tab" data-tab="${t.id}" aria-current="${t.id === cur ? "page" : "false"}">
-      <span class="ti">${t.id === "net" && netLock ? aimg("ui_tab_lock", "🔒") : aimg("ui_tab_" + t.id, t.icon)}</span>${t.name}${t.id === "money" && gap ? '<i class="tdot" aria-label="Не хватает на платежи"></i>' : ""}
+      <span class="ti">${t.id === "net" && netLock ? aimg("ui_tab_lock", "🔒") : aimg("ui_tab_" + t.id, t.icon)}</span>${t.name}${t.id === "money" && gap ? '<i class="tdot" aria-label="Не хватает на платежи"></i>' : t.id === "menu" && lowStock ? '<i class="tdot" aria-label="Нужна закупка на склад"></i>' : ""}
     </button>`).join("")}</nav>`;
+}
+
+// Два раздела вкладки «Меню» одной строкой
+function menuNav(active) {
+  return `<div class="seg" role="tablist" aria-label="Меню и склад">${[["price", "📋 Напитки", "open-menu-price"], ["supply", "📦 Закупки и склад", "open-supply"]]
+    .map(([id, name, act]) => `<button class="${id === active ? "on" : ""}" role="tab" aria-selected="${id === active}" data-action="${act}">${name}</button>`).join("")}</div>`;
 }
 
 // Три раздела вкладки «Деньги» одной строкой
@@ -48,7 +55,7 @@ const navScreens = {
         ${questMini()}
         ${passMini()}
         <div class="more-list">
-          <button class="menu-btn wide" data-action="open-supply"><span>📦</span><div><b>Склад и оборудование</b><small>${wearBad ? "⚠️ техника изношена — пора на ТО" : state.stock?.last?.out?.milk ? "⚠️ вчера кончилось молоко" : "молоко, выпечка, ТО, Kaspi QR"}</small></div></button>
+          <button class="menu-btn wide" data-action="open-supply"><span>📦</span><div><b>Склад и оборудование</b><small>${wearBad ? "⚠️ техника изношена — пора на ТО" : state.stock?.last?.out?.beans ? "⚠️ вчера кончилось зерно" : state.stock?.last?.out?.milk ? "⚠️ вчера кончилось молоко" : typeof stockCritical === "function" && stockCritical() ? "⚠️ пора закупить зерно или молоко" : "зерно, молоко, выпечка, сэндвичи, ТО"}</small></div></button>
           <button class="menu-btn wide" data-action="open-team"><span>👥</span><div><b>Команда</b><small>настроение бариста, премии${(state.team || []).some((m) => m.mood < 35) ? " · ⚠️ кто-то грустит" : ""}</small></div></button>
           <button class="menu-btn wide" data-action="open-style"><span>🎨</span><div><b>Стиль кофейни</b><small>стены, декор, бонус к гостям</small></div></button>
           ${franchiseButton()}

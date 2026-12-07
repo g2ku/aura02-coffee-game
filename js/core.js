@@ -42,15 +42,16 @@ const emptyLedger = (startDay = 1, cashStart = null) => ({
   startDay, cashStart,
   // движение денег мимо отчёта о прибыли (для сверки с кассой): долги, копилка на налог, продажа улучшений, уплаченный налог и пеня
   loanIn: 0, loanOut: 0, reserve: 0, sold: 0, taxPaid: 0, penalty: 0, days: 0, guests: 0, served: 0, lost: 0, cups: 0, pastry: 0,
+  stockBuy: 0, stockUsed: 0, stockWaste: 0,
   revenue: 0, tips: 0, cogs: 0, unexpected: 0, events: 0, eventIncome: 0, offline: 0, upgrades: 0, taxAccrued: 0, team: 0,
   branchRevenue: 0, branchCogs: 0, style: 0, waste: 0, acq: 0, maint: 0,
   ratingSum: 0, best: null, worst: null,
 });
 
-// Поля этапа 16 (js/ops.js): склад, износ, прибавки, индексация, НДС
+// Поля этапа 16 (js/ops.js): склад (ручные закупки зерна, молока и еды), износ, прибавки, индексация, НДС
 const freshOps = () => ({
-  order: { milk: null, pastry: null },   // null — «как обычно» (по продажам прошлой недели), число — свой заказ
-  stock: { milk: [], pastry: [], use: { milk: [], pastry: [] }, milkDay: 0, last: null }, // партии: { q, exp } — exp: последний день годности
+  order: {},
+  stock: { beans: [], milk: [], food: {}, use: { beans: [], milk: [], food: {} }, last: null }, // партии: { q, exp, cost }
   wear: { machine: 0, grinder: 0 },      // износ, 0…100
   autoTo: true,                          // мастер приходит по графику сам
   kaspi: false,                          // акция «скидка за Kaspi QR»
@@ -553,9 +554,14 @@ function shopStats() {
   const cupCost = m.cupCost;
   const basePastry = chosen("pastry")?.fx || {};
   const pastryRate = (basePastry.pastryRate || 0) + pFx("pastryRate");
+  const foods = unlockedFoodItems();
+  const wSum = foods.reduce((a, it) => a + it.pop, 0);
+  const foodAvgCost = wSum ? foods.reduce((a, it) => a + it.pop * foodUnitCost(it), 0) / wSum : (basePastry.pastryCost || 480) * foodEcon();
+  const foodAvgPrice = wSum ? foods.reduce((a, it) => a + it.pop * foodPrice(it), 0) / wSum : (basePastry.pastryPrice || 1300);
   const L = locFx();
   return {
     quality, capacity, baristas, machineCap, price, expected, cupCost,
+    nonStockCupCost: m.nonStockCupCost,
     priceGap: m.gap, menuFactor: m.factor, mix: m.mix,
     traffic: L.traffic || 0,
     maxDaily: L.maxDaily || 150,
@@ -565,7 +571,7 @@ function shopStats() {
     ratingAdd: pFx("ratingAdd") + netFx("ratingAdd"),
     promo: fx("promo"),
     breakdown: chosen("machine")?.fx.breakdown || 0,
-    pastry: { rate: pastryRate, cost: basePastry.pastryCost || 380, price: basePastry.pastryPrice || 800 },
+    pastry: { rate: pastryRate, cost: foodAvgCost, price: foodAvgPrice * tolR },
     solo: baristas === 1,
   };
 }
@@ -587,10 +593,28 @@ function defaultMenu() {
 }
 const menuOf = () => state.menu || defaultMenu();
 
-// Что допродаём тапом по гостю: выпечку, если есть витрина, иначе сироп
-const upsellItem = (s = shopStats()) => s.pastry.rate > 0
-  ? { icon: "🥐", price: s.pastry.price, cost: s.pastry.cost * (1 - bonus("economy") / 100), pastry: true }
-  : RUSH.syrup;
+// ---------- Еда и выпечка ----------
+function foodTier() {
+  const id = chosen("pastry")?.id || "none", up = upLevel("pastry_up");
+  if (id === "none" && !up) return 0;
+  if (id === "showcase" || (id === "bakery" && up >= 1) || up >= 2) return 2;
+  return 1;
+}
+const unlockedFoodItems = () => { const t = foodTier(); return t ? FOOD_ITEMS.filter((it) => it.tier <= t) : []; };
+const foodEcon = () => inflation() * (1 - bonus("economy") / 100) * diff().costs * (curCity().cost || 1);
+const foodUnitCost = (it) => Math.round(it.cost * foodEcon() / 10) * 10;
+const foodPrice = (it) => Math.round(it.base * (chosen("location")?.fx.tolerance || curCity().tol || 1) / 50) * 50;
+
+// Что допродаём тапом по гостю: позицию еды с витрины, если витрина есть, иначе сироп
+function upsellItem(s = shopStats()) {
+  const foods = unlockedFoodItems();
+  if (s.pastry.rate > 0 && foods.length) {
+    const stocked = typeof foodQty === "function" ? foods.filter((it) => foodQty(it.id) >= 1) : [];
+    const it = (stocked.length ? stocked : foods)[0];
+    return { icon: it.icon, name: it.name, price: foodPrice(it), cost: foodUnitCost(it), pastry: true };
+  }
+  return RUSH.syrup;
+}
 // Рекорд по чашкам среди всех прошлых дней
 function isRecordDay(d) {
   const prev = state.history.filter((h) => h.day < d.dayNum);
@@ -623,7 +647,7 @@ const priceFactor = (price, exp) => clamp(1 - 1.2 * (price / exp - 1), 0.15, 1.4
 function menuStats(d = state.dayNum + 1) {
   const menu = menuOf();
   const sk = seasonKey(d);
-  let wAll = 0, wOn = 0, sumShare = 0, sumP = 0, sumC = 0, gapW = 0;
+  let wAll = 0, wOn = 0, sumShare = 0, sumP = 0, sumC = 0, sumNC = 0, gapW = 0;
   const mix = [];
   for (const it of MENU_ITEMS) {
     if (drinkOff(it)) continue; // сезонный напиток — только пока идёт его событие или сезон, в «разнообразие» не входит
@@ -634,16 +658,19 @@ function menuStats(d = state.dayNum + 1) {
     wOn += w;
     const exp = itemExpected(it);
     const share = w * priceFactor(m.price, exp);
-    sumShare += share; sumP += share * m.price; sumC += share * itemCost(it);
+    const parts = itemParts(it);
+    const cost = parts.reduce((s, p) => s + p.v, 0);
+    const nonStockCost = parts.filter((p) => p.id !== "bean" && p.id !== "milk").reduce((s, p) => s + p.v, 0);
+    sumShare += share; sumP += share * m.price; sumC += share * cost; sumNC += share * nonStockCost;
     gapW += w * (m.price / exp - 1);
     mix.push({ id: it.id, share });
   }
-  if (!sumShare) return { price: 0, cupCost: 0, expected: 1, gap: 2, factor: 0.1, mix: [] };
+  if (!sumShare) return { price: 0, cupCost: 0, nonStockCupCost: 0, expected: 1, gap: 2, factor: 0.1, mix: [] };
   const gap = gapW / wOn;
   const price = sumP / sumShare;
   mix.forEach((x) => (x.share /= sumShare));
   return {
-    price, cupCost: sumC / sumShare, gap, expected: price / (1 + gap),
+    price, cupCost: sumC / sumShare, nonStockCupCost: sumNC / sumShare, gap, expected: price / (1 + gap),
     factor: 0.65 + 0.35 * Math.min(1, wOn / wAll / 0.8), // мало напитков — часть гостей уходит
     mix,
   };

@@ -230,6 +230,31 @@ const TAPMS = globalThis.__tap || 1500;
     state.dayShown = 0;
   }
   out.smart = false; out.acc = 0.7;
+  // Ручные закупки перед сменой: зерно и молоко обязательны, еда — по витрине
+  const restock = () => {
+    if (!atMain()) return;
+    const est = dailyEst();
+    const buyBatch = (buyFn, id, steps, getHave, minNeed, target) => {
+      let g = 0;
+      while (getHave() < minNeed && g++ < 15) {
+        const want = Math.max(steps[0], target - getHave());
+        const q = [...steps].reverse().find((s) => s <= want) || steps[0];
+        if (!buyFn(id, q)) break;
+      }
+    };
+    buyBatch(buyStock, "beans", COSTS.stock.beansSteps, () => stockSum(state.stock.beans), est.beans * 1.4, est.beans * (WEAK ? 2.5 : 4));
+    buyBatch(buyStock, "milk", COSTS.stock.milkSteps, () => stockSum(state.stock.milk), est.milk * 1.35, est.milk * (WEAK ? 3.5 : 2.5));
+    if (foodTier() >= 1) {
+      for (const it of unlockedFoodItems()) {
+        if (state.cash < 25_000) break;
+        const avg = est.foodById[it.id] || 0;
+        if (avg < 0.2) continue;
+        const minNeed = it.life === 1 ? Math.max(1, avg * 0.85) : Math.max(1, avg * 1.1);
+        const target = it.life === 1 ? Math.ceil(avg * (WEAK ? 1.5 : 1.05)) : Math.ceil(avg * (WEAK ? 2.4 : 1.7));
+        buyBatch(buyFood, it.id, it.steps, () => foodQty(it.id), minNeed, target);
+      }
+    }
+  };
   out.playDay = function () {
     if (state.screen === "hub" || state.screen === "victory") { if (state.screen === "victory") state.screen = "hub"; }
     // журнал (js/log.js): сессия начинается с первого дня, дальше «вечерние» сессии по ~7 дней с перерывом 10 часов
@@ -239,6 +264,7 @@ const TAPMS = globalThis.__tap || 1500;
     }
     globalThis.__logClock += 120000;
     spend();
+    restock();
     startDay();
     if (out.smart) playPeaks(out.acc);
     // ситуация во время дня

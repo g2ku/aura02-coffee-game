@@ -6,11 +6,31 @@
 //  поэтому отчёт месяца сходится с кассой. Склад оплачивается «по факту»: использованное — в себестоимости, пропавшее — в списаниях.
 // ============================================================
 
-// Старые сохранения: расходы этапа 16 включаются с этого дня; прибавка и индексация — не раньше чем через полный срок
+// Старые сохранения: расходы этапа 16 включаются с этого дня; с этапа «ручные закупки» (opsVer = 2) выдаём стартовый запас на склад
 function migrateOps() {
-  if (state.opsVer === 1 || !PLAYING.includes(state.screen)) return;
-  const f = freshOps();
-  Object.assign(state, f, { opsVer: 1, nextRaise: state.dayNum + COSTS.raise.every, nextIndex: state.dayNum + COSTS.index.every });
+  if (!PLAYING.includes(state.screen)) return;
+  if (!state.opsVer) {
+    const f = freshOps();
+    Object.assign(state, f, { opsVer: 1, nextRaise: state.dayNum + COSTS.raise.every, nextIndex: state.dayNum + COSTS.index.every });
+  }
+  if ((state.opsVer || 0) < 2) {
+    const d = state.dayNum || 0, old = state.stock || {};
+    const mCost = milkLitreCost();
+    const milk = (old.milk || []).filter((b) => b.q > 0.001 && b.exp > d).map((b) => ({ q: b.q, exp: b.exp, cost: b.cost || mCost }));
+    state.stock = {
+      beans: Array.isArray(old.beans) ? old.beans : [],
+      milk,
+      food: old.food && typeof old.food === "object" ? old.food : {},
+      use: {
+        beans: Array.isArray(old.use?.beans) ? old.use.beans : [],
+        milk: Array.isArray(old.use?.milk) ? old.use.milk : [],
+        food: old.use?.food && typeof old.use.food === "object" ? old.use.food : {},
+      },
+      last: null,
+    };
+    seedStarterStock(d, true);
+    state.opsVer = 2;
+  }
 }
 
 // ---------- Оплаты: эквайринг и акция Kaspi QR ----------
@@ -138,57 +158,252 @@ function moveMain(id) {
   return true;
 }
 
-// ---------- Склад: молоко и выпечка ----------
-const stockSum = (list) => list.reduce((s, b) => s + b.q, 0);
-const useAvg = (kind) => { const a = state.stock.use[kind]; return a.length >= COSTS.stock.minHistory ? a.reduce((x, y) => x + y, 0) / a.length : null; };
-const milkPerCup = (s) => s.mix.reduce((a, x) => a + x.share * (MENU_ITEMS.find((i) => i.id === x.id)?.ml || 0), 0) / 1000; // литров на чашку в среднем
+// ---------- Склад: зерно, молоко, выпечка, сэндвичи и десерты ----------
+const stockSum = (list) => (list || []).reduce((s, b) => s + (b.q || 0), 0);
+const foodQty = (id) => stockSum(state.stock?.food?.[id]);
+const totalFoodQty = () => FOOD_ITEMS.reduce((s, it) => s + foodQty(it.id), 0);
+const minExp = (list) => (list || []).reduce((m, b) => (b.q > 0.001 ? (m == null ? b.exp : Math.min(m, b.exp)) : m), null);
+const useAvg = (arr) => (arr && arr.length >= COSTS.stock.minHistory ? arr.reduce((x, y) => x + y, 0) / arr.length : null);
+
+const beansPerCup = (s) => s.mix.reduce((a, x) => a + x.share * (MENU_ITEMS.find((i) => i.id === x.id)?.g || 0), 0) / 1000; // кг на чашку в среднем
+const beansShare = (s) => s.mix.reduce((a, x) => a + (MENU_ITEMS.find((i) => i.id === x.id)?.g > 0 ? x.share : 0), 0);
+const milkPerCup = (s) => s.mix.reduce((a, x) => a + x.share * (MENU_ITEMS.find((i) => i.id === x.id)?.ml || 0), 0) / 1000; // л на чашку в среднем
 const milkShare = (s) => s.mix.reduce((a, x) => a + (MENU_ITEMS.find((i) => i.id === x.id)?.ml > 0 ? x.share : 0), 0);
+
+const beansKgCost = () => costCup(chosen("beans") || {}) / ECON.beanDose * 1000 * cupEcon();
 const milkLitreCost = () => costCup(chosen("milk") || {}) / ECON.milkDose * 1000 * cupEcon();
-const pastryUnitCost = (s = shopStats()) => s.pastry.cost * (1 - bonus("economy") / 100);
-// Заказ «как обычно»: на сколько хватит среднего расхода за неделю, минус то, что уже лежит
-const usualTarget = (kind) => {
-  const avg = useAvg(kind), C = COSTS.stock;
-  return avg == null ? null : Math.ceil(kind === "milk" ? avg * C.milkEvery * C.milkMargin : avg * C.pastryMargin);
-};
-const usualOrder = (kind) => (usualTarget(kind) == null ? null : Math.max(0, Math.ceil(usualTarget(kind) - stockSum(state.stock[kind]))));
-// Утро: поставка. Возвращает, сколько есть на день (Infinity — склад ещё не считаем: нет истории продаж)
-function stockMorning(d) {
-  const S = state.stock, C = COSTS.stock, out = {};
-  for (const kind of ["milk", "pastry"]) {
-    if (useAvg(kind) == null) { out[kind] = Infinity; continue; }
-    const manual = state.order[kind];
-    const due = kind === "pastry" || d - S.milkDay >= C.milkEvery || (manual == null && !stockSum(S.milk));
-    if (due) {
-      const q = manual ?? usualOrder(kind);
-      if (q > 0) S[kind] = [...S[kind], { q, exp: d + (kind === "milk" ? C.milkLife : C.pastryLife) - 1 }];
-      if (kind === "milk") S.milkDay = d;
-    }
-    out[kind] = stockSum(S[kind]);
-  }
-  return out;
+const buyCostMul = () => 1 + effectSum("cupCost") / 100;
+const beansKgCostNow = () => Math.max(100, Math.round(beansKgCost() * buyCostMul() / 10) * 10);
+const milkLitreCostNow = () => Math.max(50, Math.round(milkLitreCost() * buyCostMul() / 10) * 10);
+const foodUnitCostNow = (it) => Math.max(50, Math.round(foodUnitCost(it) * buyCostMul() / 10) * 10);
+
+function ensureStockShape() {
+  const S = state.stock || {};
+  state.stock = {
+    beans: Array.isArray(S.beans) ? S.beans : [],
+    milk: Array.isArray(S.milk) ? S.milk : [],
+    food: S.food && typeof S.food === "object" ? S.food : {},
+    use: {
+      beans: Array.isArray(S.use?.beans) ? S.use.beans : [],
+      milk: Array.isArray(S.use?.milk) ? S.use.milk : [],
+      food: S.use?.food && typeof S.use.food === "object" ? S.use.food : {},
+    },
+    last: S.last || null,
+  };
+  return state.stock;
 }
-// Вечер: списываем израсходованное (сначала старое) и просроченное. use: { milkNeed, milkUsed, pastryNeed, pastryUsed }
-function stockEvening(d, use) {
-  const S = state.stock;
-  const unit = { milk: milkLitreCost(), pastry: pastryUnitCost() };
-  const last = { day: d, milk: 0, pastry: 0, waste: 0, out: use.out || {} };
-  for (const kind of ["milk", "pastry"]) {
-    let left = use[kind + "Used"];
-    const rest = [];
-    for (const b of S[kind]) {
-      const take = Math.min(b.q, left);
-      left -= take;
-      const q = b.q - take;
-      if (q <= 0.001) continue;
-      if (b.exp <= d) last[kind] += q;
-      else rest.push({ q, exp: b.exp });
-    }
-    S[kind] = rest;
-    if (use[kind + "Need"] > 0) S.use[kind] = [...S.use[kind], use[kind + "Need"]].slice(-COSTS.stock.history);
-    last.waste += last[kind] * unit[kind];
+
+function mergeBatch(list, qty, exp, cost) {
+  const arr = (list || []).map((b) => ({ ...b }));
+  const hit = arr.find((b) => b.exp === exp && Math.abs((b.cost || 0) - cost) < 1);
+  if (hit) hit.q += qty;
+  else arr.push({ q: qty, exp, cost });
+  return arr.sort((a, b) => a.exp - b.exp);
+}
+
+// Оценка суточного расхода: из истории последних дней или по текущему потоку гостей
+function dailyEst() {
+  const S = ensureStockShape(), s = shopStats();
+  const baseCups = Math.max(30, curPop() || (s.traffic * 0.7) || 40);
+  const beans = useAvg(S.use.beans) ?? baseCups * beansPerCup(s);
+  const milk = useAvg(S.use.milk) ?? baseCups * milkPerCup(s);
+  const foods = unlockedFoodItems();
+  const wSum = foods.reduce((a, it) => a + it.pop, 0) || 1;
+  const foodEstTotal = foods.length ? baseCups * s.pastry.rate : 0;
+  const foodById = {};
+  for (const it of foods) {
+    const avg = useAvg(S.use.food[it.id]);
+    foodById[it.id] = avg != null ? avg : foodEstTotal * (it.pop / wSum);
   }
-  S.last = last;
-  return last.waste;
+  const foodTotal = foods.reduce((a, it) => a + (foodById[it.id] || 0), 0);
+  return { beans, milk, foodTotal, foodById };
+}
+
+function stockValue() {
+  const S = state.stock || {};
+  const sumCost = (arr, defCost) => (arr || []).reduce((a, b) => a + (b.q || 0) * (b.cost || defCost), 0);
+  let total = sumCost(S.beans, beansKgCost()) + sumCost(S.milk, milkLitreCost());
+  for (const it of FOOD_ITEMS) total += sumCost(S.food?.[it.id], foodUnitCost(it));
+  return Math.round(total);
+}
+
+function stockCritical() {
+  if (!atMain() || !PLAYING.includes(state.screen)) return false;
+  const S = ensureStockShape(), est = dailyEst();
+  const bHave = stockSum(S.beans), mHave = stockSum(S.milk);
+  return bHave <= 0.01 || mHave <= 0.01 || bHave < est.beans * 0.85 || mHave < est.milk * 0.85;
+}
+
+// Компактная плашка склада под «до платежа» на главном экране
+function stockStrip() {
+  if (!atMain() || state.dayNum < 0) return "";
+  const S = ensureStockShape(), est = dailyEst();
+  const b = stockSum(S.beans), m = stockSum(S.milk), f = totalFoodQty(), hasFood = foodTier() > 0;
+  const crit = stockCritical(), emptyFood = hasFood && f < 1;
+  const lowBeans = b <= 0.01 ? "кончилось!" : b < est.beans * 0.85 ? "мало" : "";
+  const lowMilk = m <= 0.01 ? "кончилось!" : m < est.milk * 0.85 ? "мало" : "";
+  const status = crit ? "⚠️ нужна закупка" : emptyFood ? "витрина пуста" : "запас в норме ✓";
+  return `
+    <button class="pay-strip stock-strip ${crit ? "short" : ""}" data-action="open-supply" aria-label="Склад: ${status}">
+      <span class="pay-top"><span>📦 Склад и закупки</span><b>${status}</b></span>
+      <small>🫘 ${qtyText("beans", b)}${lowBeans ? ` (${lowBeans})` : ""} · 🥛 ${qtyText("milk", m)}${lowMilk ? ` (${lowMilk})` : ""}${hasFood ? ` · 🥐 ${Math.round(f)} шт` : ""}</small>
+    </button>`;
+}
+
+// Срочное предупреждение в блоке «Сейчас важно», если нечем варить кофе или пуста витрина
+function stockAlertCard() {
+  if (!atMain()) return "";
+  const S = ensureStockShape(), est = dailyEst();
+  const b = stockSum(S.beans), m = stockSum(S.milk), f = totalFoodQty(), hasFood = foodTier() > 0;
+  if (b > 0.01 && m > 0.01 && b >= est.beans * 0.85 && m >= est.milk * 0.85 && (!hasFood || f >= 1)) return "";
+  const lines = [];
+  if (b <= 0.01) lines.push(ADVICE.stock.emptyBeans);
+  else if (b < est.beans * 0.85) lines.push(`Зерна осталось ${qtyText("beans", b)} — меньше, чем на день.`);
+  if (m <= 0.01) lines.push(ADVICE.stock.emptyMilk);
+  else if (m < est.milk * 0.85) lines.push(`Молока осталось ${qtyText("milk", m)} — не хватит на весь день.`);
+  if (hasFood && f < 1 && !lines.length) lines.push(ADVICE.stock.emptyFood);
+  if (!lines.length) return "";
+  return `<div class="panel why"><h3>📦 Пора закупиться на склад</h3>
+    ${lines.map((t) => `<div class="why-row ${b <= 0.01 || m <= 0.01 ? "bad" : ""}"><span>${t}</span></div>`).join("")}
+    <button class="btn small primary" data-action="open-supply">📦 Открыть закупки</button></div>`;
+}
+
+// Стартовая партия (из оплаты при открытии или при миграции старого сохранения — без списания с кассы)
+function seedStarterStock(d = 0, isMigration = false) {
+  const S = ensureStockShape(), C = COSTS.stock, foods = unlockedFoodItems();
+  const bCost = beansKgCost(), mCost = milkLitreCost();
+  if (!isMigration) {
+    S.beans = [{ q: 2.5, exp: d + C.beansLife, cost: bCost }];
+    S.milk = [{ q: 20, exp: d + C.milkLife, cost: mCost }];
+    S.food = {};
+    const tier = foodTier();
+    if (tier >= 1) {
+      const startMap = tier >= 2
+        ? { croissant: 8, cinnamon: 4, pain_choc: 4, sandwich_chk: 4, sandwich_sal: 3, brownie: 4, cheesecake: 4, tiramisu: 3 }
+        : { croissant: 8, cinnamon: 4, sandwich_chk: 4, brownie: 4, cheesecake: 4 };
+      for (const it of foods) {
+        const q = startMap[it.id] || 0;
+        if (q > 0) S.food[it.id] = [{ q, exp: d + it.life, cost: foodUnitCost(it) }];
+      }
+    }
+    return;
+  }
+  const s = shopStats(), cups = Math.max(40, curPop() || 60);
+  const estB = Math.max(2.5, Math.ceil(cups * beansPerCup(s) * 3 * 2) / 2);
+  const estM = Math.max(15, Math.ceil(cups * milkPerCup(s) * 2.5));
+  if (stockSum(S.beans) < estB * 0.5) S.beans = mergeBatch(S.beans, estB, d + C.beansLife, bCost);
+  if (stockSum(S.milk) < estM * 0.5) S.milk = mergeBatch(S.milk, estM, d + C.milkLife, mCost);
+  const wSum = foods.reduce((a, it) => a + it.pop, 0) || 1;
+  for (const it of foods) {
+    if (foodQty(it.id) >= 2) continue;
+    const need = Math.max(2, Math.round(cups * s.pastry.rate * (it.pop / wSum) * (it.life === 1 ? 1.1 : 1.8)));
+    S.food[it.id] = mergeBatch(S.food[it.id], need, d + it.life, foodUnitCost(it));
+  }
+}
+
+// Ручная закупка зерна и молока игроком
+function buyStock(kind, qty) {
+  if ((kind !== "beans" && kind !== "milk") || !(qty > 0)) return null;
+  const unit = kind === "beans" ? beansKgCostNow() : milkLitreCostNow();
+  const total = Math.round(unit * qty);
+  if (state.cash < total) return null;
+  const S = ensureStockShape();
+  const life = kind === "beans" ? COSTS.stock.beansLife : COSTS.stock.milkLife;
+  const exp = state.dayNum + life;
+  const nextList = mergeBatch(S[kind], qty, exp, unit);
+  state.cash -= total;
+  state.stock = { ...S, [kind]: nextList };
+  flow("stockBuy", total);
+  return { qty, total, exp };
+}
+
+// Ручная закупка позиции еды (выпечка, сэндвич, десерт)
+function buyFood(id, qty) {
+  const it = FOOD_ITEMS.find((x) => x.id === id);
+  if (!it || it.tier > foodTier() || !(qty > 0)) return null;
+  const unit = foodUnitCostNow(it);
+  const total = Math.round(unit * qty);
+  if (state.cash < total) return null;
+  const S = ensureStockShape();
+  const exp = state.dayNum + it.life;
+  const nextList = mergeBatch(S.food[id], qty, exp, unit);
+  state.cash -= total;
+  state.stock = { ...S, food: { ...S.food, [id]: nextList } };
+  flow("stockBuy", total);
+  return { it, qty, total, exp };
+}
+
+// Утро: отдаём текущие остатки со склада (никаких автопоставок)
+function stockMorning() {
+  const S = ensureStockShape();
+  return {
+    beans: stockSum(S.beans),
+    milk: stockSum(S.milk),
+    food: Object.fromEntries(FOOD_ITEMS.map((it) => [it.id, foodQty(it.id)])),
+  };
+}
+
+// Пока играем на филиале, склад главной точки не протухает — сдвигаем срок годности на 1 день
+function shiftStockExp() {
+  const S = ensureStockShape();
+  const shift = (arr) => (arr || []).map((b) => ({ ...b, exp: b.exp + 1 }));
+  S.beans = shift(S.beans);
+  S.milk = shift(S.milk);
+  for (const id of Object.keys(S.food)) S.food[id] = shift(S.food[id]);
+}
+
+// FIFO-списание использованного и просроченного по партиям
+function consumeBatches(list, used, d, fallbackCost) {
+  let left = used || 0, usedCost = 0, wasted = 0, wasteCost = 0;
+  const rest = [];
+  for (const b of list || []) {
+    const cost = b.cost || fallbackCost;
+    const take = Math.min(b.q, left);
+    left -= take;
+    usedCost += take * cost;
+    const q = b.q - take;
+    if (q <= 0.001) continue;
+    if (b.exp <= d) { wasted += q; wasteCost += q * cost; }
+    else rest.push({ ...b, q, cost });
+  }
+  return { rest, usedCost, wasted, wasteCost };
+}
+
+// Вечер: списываем израсходованное и просроченное, обновляем статистику спроса
+function stockEvening(d, use) {
+  const S = ensureStockShape(), hist = COSTS.stock.history;
+  const bRes = consumeBatches(S.beans, use.beansUsed || 0, d, beansKgCost());
+  const mRes = consumeBatches(S.milk, use.milkUsed || 0, d, milkLitreCost());
+  S.beans = bRes.rest;
+  S.milk = mRes.rest;
+  if ((use.beansNeed || 0) > 0) S.use.beans = [...S.use.beans, use.beansNeed].slice(-hist);
+  if ((use.milkNeed || 0) > 0) S.use.milk = [...S.use.milk, use.milkNeed].slice(-hist);
+
+  let foodUsedCost = 0, foodWasteCost = 0;
+  const foodLast = {};
+  for (const it of FOOD_ITEMS) {
+    const sold = use.foodUsed?.[it.id] || 0;
+    const need = use.foodNeed?.[it.id] || 0;
+    const fRes = consumeBatches(S.food[it.id], sold, d, foodUnitCost(it));
+    if (fRes.rest.length) S.food[it.id] = fRes.rest; else delete S.food[it.id];
+    foodUsedCost += fRes.usedCost;
+    foodWasteCost += fRes.wasteCost;
+    if (need > 0) S.use.food[it.id] = [...(S.use.food[it.id] || []), need].slice(-hist);
+    if (sold > 0 || fRes.wasted > 0 || use.out?.foodIds?.[it.id]) {
+      foodLast[it.id] = { sold, wasted: Math.round(fRes.wasted), out: !!use.out?.foodIds?.[it.id] };
+    }
+  }
+  const wasteCost = bRes.wasteCost + mRes.wasteCost + foodWasteCost;
+  const usedCost = bRes.usedCost + mRes.usedCost + foodUsedCost;
+  S.last = {
+    day: d,
+    beans: bRes.wasted,
+    milk: mRes.wasted,
+    food: foodLast,
+    waste: wasteCost,
+    out: use.out || {},
+  };
+  return { usedCost, wasteCost, last: S.last };
 }
 
 // ---------- Износ оборудования ----------
@@ -262,31 +477,57 @@ const taxWarnText = () => (daysToTax() <= COSTS.taxWarn && taxShortNow() > 0
   ? `⏰ Налог через ${daysWord(daysToTax())}, в копилке не хватает ${money(taxShortNow())}. Иначе — пеня 20%.` : "");
 
 // ---------- Экраны ----------
-const qtyText = (kind, q) => (kind === "milk" ? `${Math.round(q)} л` : `${Math.round(q)} шт`);
-function stockCard(kind, title) {
-  const manual = state.order[kind], usual = usualOrder(kind), avg = useAvg(kind), target = usualTarget(kind);
-  const step = kind === "milk" ? COSTS.stock.milkStep : COSTS.stock.pastryStep;
-  const last = state.stock.last, have = stockSum(state.stock[kind]);
-  const shown = manual ?? usual ?? target ?? 0; // что привезут: свой заказ или «как обычно»
-  const cap = Math.max(target || 0, have, 1);
-  const unit = kind === "milk" ? "л" : "шт";
+const qtyText = (kind, q) => (kind === "beans" ? `${dec(q, 1)} кг` : kind === "milk" ? `${dec(q, 1).replace(/,0$/, "")} л` : `${Math.round(q)} шт`);
+const expHintText = (list) => {
+  const e = minExp(list);
+  if (e == null) return "нет на складе";
+  const left = Math.max(1, e - state.dayNum);
+  return left === 1 ? "⚠️ истекает после следующего дня" : `годен ещё ${daysWord(left)}`;
+};
+const stockBuyBtn = (act, id, q, qtyLbl, unitCost) => {
+  const total = Math.round(unitCost * q), poor = state.cash < total;
+  return `<button class="buy-btn" data-action="${act}" data-id="${id}" data-q="${q}" ${poor ? `disabled data-why="Не хватает ${money(total - state.cash)}"` : ""}><b>+${qtyLbl}</b><span>${money(total)}</span></button>`;
+};
+
+function stockCard(kind, title, sub) {
+  const S = ensureStockShape(), est = dailyEst(), list = S[kind], have = stockSum(list);
+  const avg = est[kind], isBeans = kind === "beans", C = COSTS.stock;
+  const unitCost = isBeans ? beansKgCostNow() : milkLitreCostNow();
+  const steps = isBeans ? C.beansSteps : C.milkSteps;
+  const target = Math.max(avg * (isBeans ? 3 : 2), 0.1);
+  const days = avg > 0 ? have / avg : 0;
+  const bad = have <= 0.01 || have < avg * 0.85;
+  const last = S.last;
   return `
-    <div class="up">
-      <div class="stock-top"><b>${title}</b><span class="muted">${manual == null ? "заказ как обычно" : "свой заказ"}</span></div>
+    <div class="up ${bad ? "stock-low" : ""}">
+      <div class="stock-top"><b>${title}</b><span class="stock-badge ${have <= 0.01 ? "neg" : bad ? "warn" : "pos"}">${qtyText(kind, have)}</span></div>
+      ${sub ? `<span class="muted">${sub}</span>` : ""}
       <p class="stock-words">${stockWords(kind)}</p>
-      <div class="stepper wide" role="group" aria-label="Заказ: ${title}">
-        <button class="pm" data-action="order-step" data-id="${kind}" data-v="${-step}" aria-label="Меньше на ${qtyText(kind, step)}" ${shown <= 0 ? "disabled" : ""}>−</button>
-        <b>${Math.round(shown)} ${unit}</b>
-        <button class="pm" data-action="order-step" data-id="${kind}" data-v="${step}" aria-label="Больше на ${qtyText(kind, step)}">+</button>
-      </div>
-      <div class="gauge" role="img" aria-label="На складе ${qtyText(kind, have)}${target ? ` из ~${qtyText(kind, target)}` : ""}"><i style="width:${clamp(have / cap * 100, 0, 100)}%"></i></div>
-      <div class="gauge-cap"><span>на складе ${qtyText(kind, have)}${target ? ` из ~${Math.round(target)}` : ""}</span><span>расход в день: ${avg == null ? "ещё считаем" : qtyText(kind, avg)}</span></div>
-      <p class="muted">${kind === "milk" ? `Поставка раз в ${COSTS.stock.milkEvery} дня, годно ${COSTS.stock.milkLife} дня.` : "Свежая каждое утро, вечером пропадает."}</p>
-      ${last && last[kind] >= 0.5 ? `<p class="muted">Вчера списали ${qtyText(kind, last[kind])}.</p>` : ""}
-      ${last?.out?.[kind] ? `<p class="note bad">Вчера не хватило — увеличь заказ.</p>` : ""}
-      <button class="btn small ${manual == null ? "ghost" : "primary"}" data-action="order-usual" data-id="${kind}" ${manual == null ? 'disabled data-why="Уже как обычно — по продажам прошлой недели"' : ""}>Как обычно</button>
+      <div class="gauge ${bad ? "hot" : ""}" role="img" aria-label="На складе ${qtyText(kind, have)}"><i style="width:${clamp(have / target * 100, 0, 100)}%"></i></div>
+      <div class="gauge-cap"><span>${expHintText(list)}</span><span>≈ ${qtyText(kind, avg)}/день · ${days >= 1 ? `на ${dec(days, 1)} дн.` : "меньше дня"}</span></div>
+      <p class="muted">Цена сейчас: <b>${money(unitCost)}</b> за ${isBeans ? "1 кг" : "1 л"} · хранится ${daysWord(isBeans ? C.beansLife : C.milkLife)}.</p>
+      ${last && last[kind] >= 0.1 ? `<p class="note bad">Вчера списано просрочки: ${qtyText(kind, last[kind])}.</p>` : ""}
+      ${last?.out?.[kind] ? `<p class="note bad">Вчера закончилось во время смены — упущены заказы.</p>` : ""}
+      <div class="buy-row">${steps.map((q) => stockBuyBtn("buy-stock", kind, q, qtyText(kind, q), unitCost)).join("")}</div>
     </div>`;
 }
+
+function foodCard(it, estQty) {
+  const S = ensureStockShape(), list = S.food[it.id] || [], have = stockSum(list);
+  const cost = foodUnitCostNow(it), price = foodPrice(it);
+  const last = S.last?.food?.[it.id];
+  const bad = have < 1;
+  const lifeTag = it.life === 1 ? "на 1 день" : `срок ${daysWord(it.life)}`;
+  return `
+    <div class="up ${bad ? "stock-low" : ""}">
+      <div class="stock-top"><b>${it.icon} ${it.name}</b><span class="stock-badge ${have < 1 ? "neg" : have < estQty ? "warn" : "pos"}">${Math.round(have)} шт</span></div>
+      <div class="gauge-cap"><span>${have > 0 ? expHintText(list) : "витрина пуста"}</span><span>спрос ≈ ${Math.max(1, Math.round(estQty))} шт/день</span></div>
+      <p class="muted">Закуп <b>${money(cost)}</b> → продажа ${money(price)} · ${lifeTag}.</p>
+      ${last?.wasted > 0 ? `<p class="muted">Вчера продано ${last.sold} шт, списано ${last.wasted} шт.</p>` : last?.sold > 0 ? `<p class="muted">Вчера продано ${last.sold} шт.${last.out ? " Кончилось до закрытия!" : ""}</p>` : ""}
+      <div class="buy-row">${it.steps.map((q) => stockBuyBtn("buy-food", it.id, q, `${q} шт`, cost)).join("")}</div>
+    </div>`;
+}
+
 function wearCard(id, it) {
   const w = Math.round(state.wear[id] || 0), cost = serviceCost(id);
   const bad = w >= COSTS.wear.risk;
@@ -300,17 +541,40 @@ function wearCard(id, it) {
 }
 const opsScreens = {
   supply() {
-    const s = shopStats();
+    const S = ensureStockShape(), est = dailyEst(), tier = foodTier(), foods = unlockedFoodItems();
+    const w = state.nextWeather || pickWeather(state.dayNum + 1), d = state.dayNum + 1;
+    const stockedKinds = foods.filter((it) => foodQty(it.id) >= 1).length;
+    const lockedFoods = FOOD_ITEMS.filter((it) => it.tier > tier);
+    const beansOpt = chosen("beans"), milkOpt = chosen("milk");
     return `
       <section class="screen">
-        <p class="step">Склад и оборудование</p>
-        <h2>Закупки и техника</h2>
+        ${menuNav("supply")}
+        <h2>Закупки и склад</h2>
+        <div class="hud two">
+          <div><small>Свободные деньги</small><b class="gold">${money(state.cash)}</b></div>
+          <div><small>Запасы на складе</small><b>${money(stockValue())}</b></div>
+        </div>
         ${state.toast ? `<p class="note">${state.toast}</p>` : ""}
+        <div class="panel compact supply-weather">
+          <div class="kv"><span>${weatherIco(w)} День ${d} · ${WEEKDAY_NAMES[weekdayIdx(d)]}</span><b>${w.name}${w.traffic ? ` (${w.traffic > 0 ? "+" : ""}${w.traffic}%)` : ""}</b></div>
+          <p class="muted">Товары закупаются за живые деньги сразу. Лишняя еда и молоко по истечении срока списываются в «Списания».</p>
+        </div>
         <div class="group">
-          <h3>📦 Склад главной точки</h3>
-          <p class="muted">Лишнее пропадает — это «Списания» в отчёте. Мало — гости уходят.</p>
-          ${stockCard("milk", "🥛 Молоко")}
-          ${s.pastry.rate > 0 ? stockCard("pastry", "🥐 Выпечка") : ""}
+          <h3>☕ Кофе и молоко</h3>
+          ${stockCard("beans", "🫘 Кофе (зерно)", beansOpt?.name)}
+          ${stockCard("milk", "🥛 Молоко", milkOpt?.name)}
+        </div>
+        <div class="group">
+          <h3>🥐 Выпечка, сэндвичи и десерты</h3>
+          ${tier === 0
+            ? `<div class="panel"><p class="muted">Витрина с едой пока не подключена — в подготовка выбран вариант «Без еды».</p><button class="btn small ghost" data-action="open-upgrades">📈 Расширить витрину</button></div>`
+            : `<p class="muted">На витрине <b>${Math.round(totalFoodQty())} шт</b> · позиций ${stockedKinds}/${foods.length} · спрос ≈ ${Math.max(1, Math.round(est.foodTotal))} шт/день.</p>
+               ${FOOD_CATS.map((cat) => {
+                 const list = foods.filter((it) => it.cat === cat.id);
+                 if (!list.length) return "";
+                 return `<div class="food-cat">${cat.icon} ${cat.name}</div>${list.map((it) => foodCard(it, est.foodById[it.id] || 0)).join("")}`;
+               }).join("")}
+               ${lockedFoods.length ? `<div class="panel compact"><p class="muted">🔒 <b>После «Расширить витрину»:</b> ${lockedFoods.map((it) => `${it.icon} ${it.name}`).join(", ")}.</p><button class="btn small ghost" data-action="open-upgrades">📈 В «Развитие»</button></div>` : ""}`}
         </div>
         <div class="group">
           <h3>🛠️ Оборудование</h3>
@@ -365,13 +629,19 @@ function opsFinancePanels() {
 
 const opsActions = {
   "open-supply": () => { window.scrollTo(0, 0); go({ screen: "supply", toast: "" }); },
-  "order-step": (el) => {
-    const kind = el.dataset.id;
-    const from = state.order[kind] ?? usualOrder(kind) ?? usualTarget(kind) ?? 0; // свой заказ начинается с того, что привезут «как обычно»
-    Sound.click();
-    keepScroll({ order: { ...state.order, [kind]: Math.max(0, from + +el.dataset.v) } });
+  "buy-stock": (el) => {
+    const r = buyStock(el.dataset.id, +el.dataset.q);
+    if (!r) return;
+    haptic(); Sound.coin();
+    const label = el.dataset.id === "beans" ? `🫘 Куплено зерно: +${qtyText("beans", r.qty)}` : `🥛 Куплено молоко: +${qtyText("milk", r.qty)}`;
+    keepScroll({ toast: `${label} за ${money(r.total)}` });
   },
-  "order-usual": (el) => { Sound.good(); keepScroll({ order: { ...state.order, [el.dataset.id]: null } }); },
+  "buy-food": (el) => {
+    const r = buyFood(el.dataset.id, +el.dataset.q);
+    if (!r) return;
+    haptic(); Sound.coin();
+    keepScroll({ toast: `${r.it.icon} ${r.it.name}: +${r.qty} шт за ${money(r.total)}` });
+  },
   service: (el) => { if (serviceNow(el.dataset.id)) { Sound.good(); keepScroll({ toast: "🛠️ ТО сделано, техника как новая." }); } },
   "auto-to": () => { Sound.click(); keepScroll({ autoTo: !state.autoTo }); },
   kaspi: () => { Sound.click(); keepScroll({ kaspi: !state.kaspi }); },

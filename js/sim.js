@@ -41,11 +41,15 @@ function simulateDay(d, weather, opts = {}) {
   for (let g = 0; g < target; g++) perHour[pickWeighted(hourIdx, (i) => HOUR_WEIGHTS[i])]++;
 
   const capacity = Math.max(1, Math.floor(Math.max(5, s.capacity * (1 + effectSum("capacity") / 100)) * (opts.capMul ?? 1)));
-  const stock = opts.stock || { milk: Infinity, pastry: Infinity };
-  const mlCup = milkPerCup(s), mShare = milkShare(s);
-  const use = { milkNeed: 0, milkUsed: 0, pastryNeed: 0, pastryUsed: 0, out: {} };
-  let milkLeft = stock.milk, pastryLeft = stock.pastry;
+  const stock = opts.stock || null;
+  const kgCup = beansPerCup(s), bShare = beansShare(s), mlCup = milkPerCup(s), mShare = milkShare(s);
+  const use = { beansNeed: 0, beansUsed: 0, milkNeed: 0, milkUsed: 0, foodNeed: {}, foodUsed: {}, out: { foodIds: {} } };
+  let beansLeft = stock ? stock.beans : Infinity, milkLeft = stock ? stock.milk : Infinity;
+  const foodLeft = stock ? { ...(stock.food || {}) } : null;
+  const hadFood = stock ? { ...(stock.food || {}) } : null;
+  const foods = unlockedFoodItems(), foodSoldMap = {};
   const cupCost = s.cupCost * (1 + effectSum("cupCost") / 100);
+  const nonStockCupCost = (s.nonStockCupCost ?? s.cupCost) * (1 + effectSum("cupCost") / 100);
   const breakdown = s.breakdown + effectSum("breakdown");
   const soft = d <= COSTS.grace.calmDays, noBreak = d <= (state.graceUntil || 0); // первые дни не наказываем, первый месяц без поломок
 
@@ -70,7 +74,7 @@ function simulateDay(d, weather, opts = {}) {
   let ratingAdj = 0, unexpected = 0, tips = d >= 3 ? regFx("dayTips") : 0;
   const unexpectedList = [];
   const hours = [];
-  const t = { guests: 0, served: 0, lost: 0, revenue: 0, cogs: 0, pastry: 0 };
+  const t = { guests: 0, served: 0, lost: 0, revenue: 0, cogs: 0, nonStockCogs: 0, pastry: 0 };
 
   perHour.forEach((guestsIn, i) => {
     let guests = guestsIn;
@@ -100,25 +104,74 @@ function simulateDay(d, weather, opts = {}) {
     if (plan.closeEarly && i >= HOUR_WEIGHTS.length - plan.closeEarly) { cap = 0; guests = 0; if (i === HOUR_WEIGHTS.length - plan.closeEarly) events.push("🧽 Закрылись на генеральную уборку."); }
     let served = Math.min(guests, cap);
     if (guests - served >= 3) events.push(`😤 Очередь! ${guests - served} гостей ушли.`);
+    // зерно: кончилось — гости с кофейными напитками уходят
+    if (stock) {
+      const beansNeed = served * kgCup;
+      use.beansNeed += beansNeed;
+      if (beansNeed > beansLeft) {
+        const leaveB = beansNeed > 0 ? Math.round(served * bShare * (1 - beansLeft / beansNeed) * COSTS.stock.beansLeaveShare) : 0;
+        served = Math.max(0, served - leaveB);
+        if (!use.out.beans && (leaveB > 0 || (beansNeed > 0 && beansLeft <= 0.001))) {
+          use.out.beans = true; ratingAdj -= 0.35; events.push(STOCK_TEXT.out.beans);
+        }
+      }
+      const bUsed = Math.min(beansLeft, served * kgCup);
+      use.beansUsed += bUsed; beansLeft = Math.max(0, beansLeft - bUsed);
+    }
     // молоко: кончилось — часть гостей с молочными напитками уходит
     const milkNeed = served * mlCup;
     use.milkNeed += milkNeed;
     if (milkNeed > milkLeft) {
-      const leave = Math.round(served * mShare * (1 - milkLeft / milkNeed) * COSTS.stock.leaveShare);
-      served -= leave;
+      const leaveM = milkNeed > 0 ? Math.round(served * mShare * (1 - milkLeft / milkNeed) * COSTS.stock.leaveShare) : 0;
+      served = Math.max(0, served - leaveM);
       use.milkUsed += milkLeft; milkLeft = 0;
-      if (!use.out.milk && leave > 0) { use.out.milk = true; events.push(STOCK_TEXT.out.milk); }
+      if (!use.out.milk && leaveM > 0) { use.out.milk = true; events.push(STOCK_TEXT.out.milk); }
     } else { use.milkUsed += milkNeed; milkLeft -= milkNeed; }
     const lost = guests - served;
-    const pastryWant = Math.round(served * s.pastry.rate);
-    const pastrySold = Math.min(pastryWant, Math.floor(pastryLeft));
-    use.pastryNeed += pastryWant; use.pastryUsed += pastrySold; pastryLeft -= pastrySold;
-    if (pastrySold < pastryWant && !use.out.pastry) { use.out.pastry = true; events.push(STOCK_TEXT.out.pastry); }
-    const revenue = served * price + pastrySold * s.pastry.price;
-    const cogs = served * cupCost + pastrySold * s.pastry.cost * (1 - bonus("economy") / 100);
 
+    // еда: круассаны, сэндвичи, десерты со склада (или единый расчёт для авто-точки)
+    let pastrySold = 0, foodRev = 0, foodCogs = 0;
+    const pastryWant = Math.round(served * s.pastry.rate);
+    if (!stock) {
+      pastrySold = pastryWant;
+      foodRev = pastrySold * s.pastry.price;
+      foodCogs = pastrySold * s.pastry.cost;
+    } else if (pastryWant > 0 && foods.length) {
+      for (let q = 0; q < pastryWant; q++) {
+        const want = pickWeighted(foods, (it) => it.pop);
+        use.foodNeed[want.id] = (use.foodNeed[want.id] || 0) + 1;
+        if ((foodLeft[want.id] || 0) >= 1) {
+          foodLeft[want.id] -= 1;
+          use.foodUsed[want.id] = (use.foodUsed[want.id] || 0) + 1;
+          foodSoldMap[want.id] = (foodSoldMap[want.id] || 0) + 1;
+          pastrySold++; foodRev += foodPrice(want);
+        } else {
+          const avail = foods.filter((it) => (foodLeft[it.id] || 0) >= 1);
+          if (avail.length && Math.random() < COSTS.stock.foodSubChance) {
+            const sub = pickWeighted(avail, (it) => it.pop);
+            foodLeft[sub.id] -= 1;
+            use.foodUsed[sub.id] = (use.foodUsed[sub.id] || 0) + 1;
+            foodSoldMap[sub.id] = (foodSoldMap[sub.id] || 0) + 1;
+            pastrySold++; foodRev += foodPrice(sub);
+          } else if ((hadFood[want.id] || 0) > 0 || !avail.length) {
+            use.out.foodIds[want.id] = true;
+          }
+        }
+      }
+      if (pastrySold < pastryWant && !foods.some((it) => (foodLeft[it.id] || 0) >= 1) && !use.out.pastry) {
+        use.out.pastry = true; events.push(STOCK_TEXT.out.pastry);
+      }
+    }
+    const revenue = served * price + foodRev;
+    if (stock) {
+      const nc = served * nonStockCupCost;
+      t.nonStockCogs += nc;
+      t.cogs += nc;
+    } else {
+      t.cogs += served * cupCost + foodCogs;
+    }
     t.guests += guests; t.served += served; t.lost += lost;
-    t.revenue += revenue; t.cogs += cogs; t.pastry += pastrySold;
+    t.revenue += revenue; t.pastry += pastrySold;
     hours.push({ h, guests, served, lost, revenue, events });
   });
 
@@ -128,13 +181,14 @@ function simulateDay(d, weather, opts = {}) {
     1, 5) * 10) / 10;
 
   const top = s.mix.map((x) => ({ id: x.id, n: Math.round(t.served * x.share) })).sort((a, b) => b.n - a.n);
+  const foodTop = Object.entries(foodSoldMap).filter(([, n]) => n > 0).map(([id, n]) => ({ id, n })).sort((a, b) => b.n - a.n);
   const tax = t.revenue * CONFIG.taxRate * (1 + effectSum("tax") / 100);
   if (plan.cost) unexpectedList.unshift([`План дня: ${plan.name}`, plan.cost]);
   unexpected += plan.cost || 0;
   const profit = t.revenue + tips - t.cogs - unexpected; // без аренды и налога — они отдельно
 
   return {
-    dayNum: d, weather, hours, totals: t, top, unexpected, unexpectedList, tips, tax, profit, rating, plan: plan.id,
+    dayNum: d, weather, hours, totals: t, top, foodTop, unexpected, unexpectedList, tips, tax, profit, rating, plan: plan.id,
     weekday: weekdayIdx(d), weekendPct, decision: null, decisionLines: [],
     demand, quality: s.quality, capacity, effectsToday: state.effects.map((e) => ({ ...e })),
     cashBefore: state.cash, cashAfter: state.cash + profit, at: state.at, use,
@@ -190,15 +244,26 @@ function startDay() {
     day.cashAfter += day.branchProfit;
     day.tax += brRev * CONFIG.taxRate;
   }
-  // этап 16: списания, комиссия банка, ТО и поломки — уходят из кассы в тот же день
-  const waste = (mainPlayed ? stockEvening(dayNum, day.use) : 0) + brCogs * COSTS.stock.autoWaste;
+  // этап 16: списание склада (зерно, молоко, еда — без повторного списания денег с кассы), просрочка, эквайринг, ТО и поломки
+  const brWaste = brCogs * COSTS.stock.autoWaste;
+  let mainWaste = 0;
+  if (mainPlayed) {
+    const stRes = stockEvening(dayNum, day.use);
+    day.totals.cogs = day.totals.nonStockCogs + stRes.usedCost;
+    day.stockUsed = stRes.usedCost;
+    day.stockWaste = stRes.wasteCost;
+    mainWaste = stRes.wasteCost;
+  } else {
+    shiftStockExp();
+  }
+  const waste = mainWaste + brWaste;
   const worn = wearEvening(mainPlayed ? day.totals.served : mainAuto?.served || 0);
   if (worn.events.length) day.hours[day.hours.length - 1].events.push(...worn.events);
   const maint = broke.cost + worn.cost;
   const fees = (day.totals.revenue + brRev) * feeRate();
-  day.ops = [[FEE_ROW, fees], ["🗑️ Списания: пропавшие молоко и выпечка", waste], ["🛠️ Обслуживание и ремонт техники", maint]].filter(([, v]) => v >= 1);
-  day.profit -= fees + waste + maint;
-  day.cashAfter -= fees + waste + maint;
+  day.ops = [[FEE_ROW, fees], ["🗑️ Списания: просрочка со склада", waste], ["🛠️ Обслуживание и ремонт техники", maint]].filter(([, v]) => v >= 1);
+  day.profit = day.totals.revenue + day.tips - day.totals.cogs - day.unexpected - fees - waste - maint;
+  day.cashAfter = day.cashBefore + day.profit + (day.stockUsed || 0) + mainWaste + (day.branchProfit || 0);
   day.atName = pointById(played).name;
 
   // Конкурент: если ты лучше — его дела хуже
@@ -232,6 +297,7 @@ function startDay() {
   L.days++; L.guests += t.guests; L.served += t.served; L.lost += t.lost; L.pastry += t.pastry;
   L.revenue += t.revenue; L.tips += day.tips; L.cogs += t.cogs; L.unexpected += day.unexpected; L.taxAccrued += day.tax;
   L.waste = (L.waste || 0) + waste; L.acq = (L.acq || 0) + fees; L.maint = (L.maint || 0) + maint;
+  if (mainPlayed) { L.stockUsed = (L.stockUsed || 0) + (day.stockUsed || 0); L.stockWaste = (L.stockWaste || 0) + mainWaste; }
   L.branchRevenue = (L.branchRevenue || 0) + brRev; L.branchCogs = (L.branchCogs || 0) + brCogs;
   L.ratingSum += day.rating;
   if (!L.best || day.profit > L.best.profit) L.best = { day: dayNum, profit: day.profit, served: t.served };
@@ -632,7 +698,7 @@ function openDoors() {
   notify("success");
   window.scrollTo(0, 0);
   go({
-    screen: "hub", cash: budget().left, econVer: 1, realVer: 1, graceUntil: COSTS.grace.days, realNews: null, ...freshOps(), opsVer: 1, dayNum: 0, pop: 0, effects: [], ratings: [], history: [], evSeen: {}, lvlDay1: false,
+    screen: "hub", cash: budget().left, econVer: 1, realVer: 1, graceUntil: COSTS.grace.days, realNews: null, ...freshOps(), opsVer: 2, dayNum: 0, pop: 0, effects: [], ratings: [], history: [], evSeen: {}, lvlDay1: false,
     upgrades: {}, openCups: 0, winback: null, taxOwed: 0, taxReserve: 0, ledger: emptyLedger(1, budget().left), reports: [], queue: [], menu: startMenu(), rival: null, rivalDay: randInt(RIVAL.appearDay[0], RIVAL.appearDay[1]),
     lastLogin: "", streak: 0, dailyPending: null,
     mp: freshState().mp, mpVer: 1,
@@ -642,5 +708,6 @@ function openDoors() {
     at: "main", netVer: 1, netWelcome: false, netSel: "", openSel: null, brSel: "", brHire: false, chest: null, branches: [],
     nextWeather: pickWeather(1), toast: "🎉 Двери открыты! Жми «Начать день».",
   });
+  seedStarterStock(0, false);
   checkDaily(); render();
 }

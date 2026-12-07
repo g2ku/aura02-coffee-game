@@ -266,7 +266,7 @@ function affordableUpgrade(reserve) {
 // Деньги — в одной карточке выше (payStrip), бонус за вход и задания всегда на виду. Остальное уходит в свёрнутый блок «Показатели».
 function nowImportant(need, w) {
   const cands = [
-    ["real", realNewsCard()], ["winback", winbackCard()], ["why", whyCard()],
+    ["real", realNewsCard()], ["stock", stockAlertCard()], ["winback", winbackCard()], ["why", whyCard()],
     ["hint", !state.hintsOff && HINTS[state.dayNum + 1] ? `<div class="hint"><p>${HINTS[state.dayNum + 1]}</p><button class="hint-x" data-action="hints-off" aria-label="Скрыть подсказки">✕</button></div>` : ""],
     ["soft", softCard()],
   ].filter((c) => c[1]);
@@ -492,6 +492,7 @@ const screens = {
         ${state.toast ? `<p class="note">${state.toast}</p>` : ""}
         ${daily}
         ${payStrip()}
+        ${stockStrip()}
         <p class="now-k">Сейчас важно</p>
         ${now.main}
         ${questMini()}
@@ -546,7 +547,9 @@ const screens = {
           </div>
         </details>
       </section>
-      ${bar(`<button class="btn ${daily ? "ghost" : "primary"} big" data-action="start-day">☀️ Начать день ${state.dayNum + 1}${branchList().length ? ` · ${esc(curPoint().short)}` : ""}</button>`)}`;
+      ${bar(atMain() && stockSum(state.stock?.beans) <= 0.01
+        ? `<button class="btn ghost" data-action="start-day">Открыть без зерна</button><button class="btn primary" data-action="open-supply">📦 Закупить зерно</button>`
+        : `<button class="btn ${daily ? "ghost" : "primary"} big" data-action="start-day">☀️ Начать день ${state.dayNum + 1}${branchList().length ? ` · ${esc(curPoint().short)}` : ""}</button>`)}`;
   },
 
   // ===== Развитие: «Можно купить» → «Скоро» → «Готово» (свёрнуто, с золотой галочкой) =====
@@ -610,8 +613,9 @@ const screens = {
     const onCount = MENU_ITEMS.filter((it) => menu[it.id]?.on).length;
     return `
       <section class="screen">
-        <p class="step">Меню · ${seasonOf(state.dayNum + 1).icon} ${seasonOf(state.dayNum + 1).name}</p>
+        ${menuNav("price")}
         <h2>Напитки и цены</h2>
+        <p class="step">${seasonOf(state.dayNum + 1).icon} ${seasonOf(state.dayNum + 1).name}</p>
         <div class="hud">
           <div><small>Средний чек</small><b class="gold">${money(m.price)}</b></div>
           <div><small>Себест.</small><b>${money(m.cupCost)}</b></div>
@@ -651,7 +655,7 @@ const screens = {
               ${state.cupSel === it.id ? cupCard(it, mi.price) : ""}
             </div>`;
         }).join("")}
-        <button class="menu-btn wide" data-action="open-supply"><span>📦</span><div><b>Склад и оборудование</b><small>молоко, выпечка, ТО, Kaspi QR</small></div></button>
+        <button class="menu-btn wide" data-action="open-supply"><span>📦</span><div><b>Закупки и склад</b><small>зерно, молоко, выпечка, сэндвичи, десерты</small></div></button>
       </section>
       ${bar(backBtn())}`;
   },
@@ -835,7 +839,8 @@ const screens = {
         <div class="panel">
           <div class="kv"><span>Пришло гостей</span><b>${t.guests}</b></div>
           <div class="kv"><span>Ушли из-за очереди</span><b class="${t.lost ? "neg" : ""}">${t.lost}</b></div>
-          <div class="kv"><span>Продано выпечки</span><b>${t.pastry}</b></div>
+          <div class="kv"><span>Продано еды и выпечки</span><b>${t.pastry}</b></div>
+          ${d.foodTop?.length ? `<p class="muted food-hits">${d.foodTop.slice(0, 4).map((x) => { const it = FOOD_ITEMS.find((f) => f.id === x.id); return it ? `${it.icon} ${it.name} ×${x.n}` : ""; }).filter(Boolean).join(" · ")}</p>` : ""}
           ${d.top?.length ? `<div class="kv stack"><span>Хиты дня</span><div class="hits">${d.top.filter((x) => x.n && MENU_ITEMS.some((i) => i.id === x.id)).slice(0, 3).map((x) => { const it = MENU_ITEMS.find((i) => i.id === x.id); return `<div class="kv"><span>${drinkIco(it)} ${it.name}</span><b>${x.n}</b></div>`; }).join("")}</div></div>` : ""}
           <div class="kv"><span>Оценка гостей за день</span><b class="gold">${stars(d.rating)} ${String(d.rating).replace(".", ",")}</b></div>
           ${(d.peaks || []).map((x) => `<div class="kv"><span>🔥 Час пик ${x.hour}:00 · верно ${x.correct}/${x.total} · серия ${x.best}</span>${x.training ? '<b class="muted">тренировка</b>' : `<b class="${x.revBonus + x.tips >= 0 ? "pos" : "neg"}">${signMoney(x.revBonus + x.tips)}</b>`}</div>`).join("")}

@@ -90,9 +90,11 @@ function statement(r) {
   ];
   const expenses = rows.reduce((s, x) => s + x.v, 0);
   const net = gross + tips + other - expenses;
-  // Мост от прибыли к кассе: вложения, налог (начислен ≠ уплачен), долги, копилка
+  // Мост от прибыли к кассе: вложения, налог (начислен ≠ уплачен), долги, копилка, изменение склада
+  const stockDelta = R(r.stockBuy) - R(r.stockUsed) - R(r.stockWaste);
   const bridge = [
     { name: "🎁 Бонусы игры", v: bonus },
+    { name: stockDelta > 0 ? "📦 Закуплено в запас на склад" : "📦 Расходовано со склада", v: -stockDelta },
     { name: "📈 Вложения в развитие", v: -R(r.upgrades) },
     { name: "🧾 Налог начислен, но ещё не списан", v: R((r.taxAccrued || 0) + (r.penalty || 0)) },
     { name: "🧾 Уплачен налог со счёта", v: -R(r.taxPaid) },

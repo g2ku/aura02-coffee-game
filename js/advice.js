@@ -67,7 +67,7 @@ function breakEven(bills = monthlyBills()) {
   const tax = CONFIG.taxRate + feeRate();
   const price = s.price * s.checkMul;
   const margin = price * (1 - tax) - s.cupCost
-    + s.pastry.rate * (s.pastry.price * (1 - tax) - s.pastry.cost * (1 - bonus("economy") / 100));
+    + s.pastry.rate * (s.pastry.price * (1 - tax) - s.pastry.cost);
   let fixed;
   if (!(bills.branches > 0)) fixed = bills.total;
   else if (bills.mainTotal != null) fixed = bills.mainTotal;
@@ -123,8 +123,9 @@ function dayFacts(day, s) {
 function dayReasons(d) {
   const f = d.facts || {}, t = d.totals, out = [];
   const add = (w, bad, text, fix, label) => out.push({ w, bad, text, fix, label });
-  if (d.use?.out?.milk) add(90, true, "Кончилось молоко — часть гостей с латте и капучино ушла.", "open-supply", "Увеличить заказ");
-  if (d.use?.out?.pastry) add(55, true, "Кончилась выпечка — недопродали к кофе.", "open-supply", "Увеличить заказ");
+  if (d.use?.out?.beans) add(98, true, "Закончилось зерно — гости ушли без кофе!", "open-supply", "Закупить зерно");
+  if (d.use?.out?.milk) add(90, true, "Кончилось молоко — часть гостей с латте и капучино ушла.", "open-supply", "Закупить на складе");
+  if (d.use?.out?.pastry) add(55, true, "Витрина еды опустела — недопродали к кофе.", "open-supply", "Закупить на складе");
   if (f.priceGap > 0.08 && !f.full) add(80 + f.priceGap * 50, true, `${f.priceName ? `${f.priceName} дороже ожиданий` : "Цены выше ожиданий"} — гости берут реже и ставят оценки ниже.`, "open-menu-price", "Проверить цены");
   if (t.lost > t.guests * 0.1 && t.lost >= 5) add(70, true, `Очередь: ${t.lost} ${plural(t.lost, "гость ушёл", "гостя ушли", "гостей ушли")}.`, "open-upgrades", "Ускорить стойку");
   if (f.quality < 55) add(65, true, `Качество кофе ${f.quality}/100 — гости реже возвращаются.`, "open-upgrades", "Поднять качество");
@@ -164,7 +165,7 @@ function whyCard() {
   const s = shopStats();
   const open = dayReasons(d).filter((r) => r.bad && r.fix).filter((r) =>
     r.fix === "open-menu-price" ? s.priceGap > 0.08 :
-    r.fix === "open-supply" ? state.order.milk == null && state.order.pastry == null :
+    r.fix === "open-supply" ? (d.use?.out?.beans && stockSum(state.stock?.beans) < dailyEst().beans) || (d.use?.out?.milk && stockSum(state.stock?.milk) < dailyEst().milk) || (d.use?.out?.pastry && totalFoodQty() < 1) :
     r.label === "Поднять качество" ? s.quality < 55 : true);
   if (!open.length) return "";
   return `<div class="panel why"><h3>🔎 Вчера пошло не так</h3>${open.slice(0, 2).map((r) => whyItem(r)).join("")}</div>`;
@@ -234,21 +235,15 @@ function profitPanel() {
 }
 
 // ---------- Склад человеческим языком ----------
-const WEEKDAY_IN = ["в понедельник", "во вторник", "в среду", "в четверг", "в пятницу", "в субботу", "в воскресенье"];
 function stockWords(kind) {
-  const have = stockSum(state.stock[kind]), avg = useAvg(kind), manual = state.order[kind];
-  if (avg == null) return ADVICE.stock.counting;
-  const C = COSTS.stock;
-  const next = state.dayNum + 1;
-  const dueDay = kind === "pastry" ? next : Math.max(next, state.stock.milkDay + C.milkEvery);
-  const q = manual ?? usualOrder(kind);
-  const days = avg > 0 ? Math.floor((have + (q || 0)) / avg) : 0;
-  const when = dueDay === next ? "завтра утром" : WEEKDAY_IN[weekdayIdx(dueDay)];
-  const lasts = days >= 1 ? `хватит на ${daysWord(days)}` : "не хватит даже на день";
-  if (q > 0) return `Заказано ${qtyText(kind, q)}, приедет ${when}. Вместе с остатком ${qtyText(kind, have)} ${lasts}.`;
-  return manual === 0
-    ? `Ничего не заказано. На складе ${qtyText(kind, have)} — ${lasts}.`
-    : `Заказывать пока не нужно: на складе ${qtyText(kind, have)}, ${lasts}.`;
+  const S = ensureStockShape(), have = stockSum(S[kind]), avg = dailyEst()[kind];
+  if (have <= 0.01) return kind === "beans" ? ADVICE.stock.emptyBeans : ADVICE.stock.emptyMilk;
+  const days = avg > 0 ? Math.floor(have / avg) : 0;
+  const e = minExp(S[kind]);
+  const expLeft = e != null ? Math.max(1, e - state.dayNum) : 99;
+  const lasts = days >= 1 ? `Хватит примерно на ${daysWord(days)}` : "Меньше, чем на один день работы";
+  const warn = expLeft === 1 && days > 1 ? ` · ⚠️ часть испортится завтра, лучше не перебарщивать.` : ".";
+  return `${lasts} (на складе ${qtyText(kind, have)})${warn}`;
 }
 
 // ---------- Выборы: плюс и минус ----------
