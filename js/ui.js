@@ -328,8 +328,7 @@ const screens = {
           <p class="splash-lead">${SPLASH.lead}</p>
         </div>
         <div class="splash-foot">
-          <button class="btn primary splash-go" data-action="quick-start">${SPLASH.button}</button>
-          <button class="splash-link" data-action="start">${SPLASH.choose}</button>
+          <button class="btn primary splash-go" data-action="start">${SPLASH.button}</button>
         </div>
       </section>`;
   },
@@ -414,9 +413,6 @@ const screens = {
         ${state.setupStep === 0 ? citySetupBanner() : ""}
         <p class="muted">${step.desc}</p>
         ${budgetBar()}
-        ${state.setupStep === 0
-          ? `<button class="btn primary rec" data-action="rec-all">⚡ Рекомендуемый набор — всё сразу</button><p class="muted rec-note">${RECOMMENDED.note} Ниже можно выбрать вручную.</p>`
-          : `<button class="btn ghost rec" data-action="rec-step">⚡ Рекомендуемое</button>`}
         ${step.groups.map((g) => {
           const sel = chosen(g.key);
           const canBargain = !g.noBargain && sel && !state.bargained[g.key] && (sel.upfront || sel.monthly || sel.perCup);
@@ -464,7 +460,7 @@ const screens = {
           <div class="kv"><span>✨ Привлекательность</span><b>+${s.attract + s.promo}%</b></div>
           ${allGroups().map((g) => `<div class="kv"><span class="muted">${g.title}</span><b>${chosen(g.key).name}</b></div>`).join("")}
         </details>
-        <p class="note">Аренда, зарплаты и коммуналка платятся раз в ${CONFIG.monthDays} дней. Первый месяц аренда за полцены (${moneyShort(monthlyBills(1).rent)}), с ${COSTS.grace.days + 1}-го дня — полная (${moneyShort(monthlyBills(COSTS.grace.days + 1).rent)}).</p>
+        <p class="note">Аренда, зарплаты и коммуналка платятся раз в ${CONFIG.monthDays} дней.${COSTS.grace.days ? ` Первый месяц аренда за полцены (${moneyShort(monthlyBills(1).rent)}), с ${COSTS.grace.days + 1}-го дня — полная (${moneyShort(monthlyBills(COSTS.grace.days + 1).rent)}).` : ` Полная аренда (${moneyShort(monthlyBills(1).rent)}), износ и поломки — с первого дня, без поблажек.`}</p>
         ${b.left < b.monthly ? `<p class="note bad">⚠️ Остаток меньше месячных расходов. Если первые недели будут слабыми — денег может не хватить.</p>` : ""}
       </section>
       ${bar(`<button class="btn ghost" data-action="summary-back">Изменить</button><button class="btn primary" data-action="open-doors">Открыть двери!</button>`)}`;

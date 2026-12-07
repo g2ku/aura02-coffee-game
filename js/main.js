@@ -263,7 +263,7 @@ const keepScroll = (patch) => { const y = window.scrollY; go(patch); window.scro
 
 // ---------- Действия ----------
 const actions = {
-  start: () => { const st = state.style; state = { ...freshState(), style: st, screen: "choose" }; save(); render(); },
+  start: () => { state = { ...freshState(), style: state.style, sound: state.sound, vibro: state.vibro, ambient: state.ambient, screen: "choose" }; save(); render(); },
   pick: (el) => {
     haptic(); go({ characterId: el.dataset.id });
     // Показать описание, но не уводить выбранную карточку за верх экрана (этап 18.5)
@@ -316,24 +316,7 @@ const actions = {
   },
   "summary-back": () => go({ screen: "setup", setupStep: SETUP_STEPS.length - 1 }),
   "open-doors": () => { openDoors(); },
-  // Быстрый старт и «Рекомендуемый набор» (этап 8)
-  "quick-start": () => {
-    haptic("medium");
-    state = { ...freshState(), style: state.style, sound: state.sound, vibro: state.vibro, ambient: state.ambient, characterId: "barista", name: tgName() || "Бариста", difficulty: "normal", screen: "setup" };
-    state.choices = recommendedChoices();
-    openDoors();
-    // этап 20: быстрый старт ведёт сразу в первый день, где ждёт первый гость
-    state.firstGuest = "wait"; state.toast = "";
-    window.scrollTo(0, 0);
-    Sound.bell(); startDay();
-  },
   "serve-first": () => serveFirst(),
-  "rec-all": () => { haptic("medium"); window.scrollTo(0, 0); go({ choices: recommendedChoices(), screen: "summary" }); },
-  "rec-step": () => {
-    haptic();
-    const rec = recommendedChoices(), keys = SETUP_STEPS[state.setupStep].groups.map((g) => g.key);
-    keepScroll({ choices: { ...state.choices, ...Object.fromEntries(keys.map((k) => [k, rec[k]])) } });
-  },
 
   // --- главный экран ---
   "start-day": () => { notify("success"); Sound.bell(); startDay(); },
