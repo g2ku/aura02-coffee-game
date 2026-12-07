@@ -42,8 +42,8 @@ function unlockCard(u) {
   switch (u.type) {
     case "drink": { const x = find(MENU_ITEMS); return { icon: drinkIco(x, "inl"), name: x.name, kind: "Напиток — уже в меню", where: "open-menu-price" }; }
     case "plan": { const x = find(DAY_PLANS); return { icon: x.icon, name: x.name, kind: "План дня", where: null }; }
-    case "upgrade": { const x = find(UPGRADES); return { icon: x.icon, name: x.name, kind: "Улучшение", where: "open-upgrades" }; }
-    case "decor": { const x = find(DECOR); return { icon: x.icon, name: x.name, kind: "Декор", where: "open-style" }; }
+    case "upgrade": { const x = find(UPGRADES); return { icon: upIco(x), name: x.name, kind: "Улучшение", where: "open-upgrades" }; }
+    case "decor": { const x = find(DECOR); return { icon: decorIco(x), name: x.name, kind: "Декор", where: "open-style" }; }
     case "theme": { const x = find(THEMES); return { icon: "🎨", name: `Стены: ${x.name}`, kind: "Покраска", where: "open-style" }; }
     case "perk": return { icon: u.icon, name: u.name, kind: u.desc, where: null, perk: true };
     default: return { icon: u.icon || "✨", name: u.name || u.id, kind: u.kind || "Новое", where: u.where || null };
@@ -230,16 +230,16 @@ function countUps() {
     const key = el.dataset.count, to = +el.dataset.v, from = CountUp.last[key];
     CountUp.last[key] = to;
     if (!(to > from) || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const t0 = performance.now();
+    const t0 = performance.now(), show = el.dataset.short ? moneyTile : money;
     const step = (now) => {
       if (!el.isConnected || +el.dataset.v !== to) return;
       const k = Math.min(1, (now - t0) / 600);
-      el.textContent = money(from + (to - from) * (1 - (1 - k) ** 3));
+      el.textContent = show(from + (to - from) * (1 - (1 - k) ** 3));
       if (k < 1) requestAnimationFrame(step);
     };
-    el.textContent = money(from);
+    el.textContent = show(from);
     requestAnimationFrame(step);
-    setTimeout(() => { if (el.isConnected && +el.dataset.v === to) el.textContent = money(to); }, 700); // если кадры не идут (вкладка в фоне)
+    setTimeout(() => { if (el.isConnected && +el.dataset.v === to) el.textContent = show(to); }, 700); // если кадры не идут (вкладка в фоне)
   });
 }
 
@@ -278,8 +278,9 @@ function showLevelCard(n, welcome = false, since = 0, back = false) {
       <p class="muted">${welcome ? "Мы посчитали твой путь: дни работы, цели и истории. Всё, что ты уже купил и включил, осталось с тобой." : since ? `Теперь ты — «${esc(L.title)}».` : esc(L.text)}</p>
       ${!welcome && beans ? `<div class="lvl-reward">Награда: +${beans} ${beanIco()}</div>` : ""}
       ${!welcome && hero ? `<div class="lvl-hero"><span class="lvl-hero-ico">${hero.icon}</span><b>${esc(hero.name)}</b><small class="muted">${esc(hero.kind)}</small></div>` : ""}
-      ${!welcome && rest.length ? `<div class="lvl-more">${rest.slice(0, since ? 11 : 6).map((c, i) => `
-        <span class="lvl-chip" style="animation-delay:${0.4 + i * 0.07}s"><span class="ico">${c.icon}</span>${esc(c.name)}</span>`).join("")}${rest.length > (since ? 11 : 6) ? `<span class="lvl-chip">ещё ${rest.length - (since ? 11 : 6)}</span>` : ""}</div>` : ""}
+      ${!welcome && rest.length ? `<div class="lvl-more">${rest.map((c, i) => `
+        <span class="lvl-chip ${i < 3 ? "" : "extra"}" style="animation-delay:${0.4 + Math.min(i, 8) * 0.07}s"><span class="ico">${c.icon}</span>${esc(c.name)}</span>`).join("")}</div>
+        ${rest.length > 3 ? `<button class="lvl-all" data-all>Показать ещё ${rest.length - 3}</button>` : ""}` : ""}
       <div class="lvl-btns"><button class="btn primary" data-close>${welcome ? "Отлично" : "Дальше"}</button></div>
     </div>`;
   document.body.appendChild(el);
@@ -289,6 +290,8 @@ function showLevelCard(n, welcome = false, since = 0, back = false) {
   if (!matchMedia("(prefers-reduced-motion: reduce)").matches) startConfetti(el.querySelector("canvas"));
   el.addEventListener("click", (e) => {
     Sound.unlock();
+    const all = e.target.closest("[data-all]");
+    if (all) { el.querySelector(".lvl-more").classList.add("all"); all.remove(); return; }
     if (!e.target.closest("[data-close]")) return;
     closeLevelCard(n, welcome);
   });

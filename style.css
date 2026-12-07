@@ -416,7 +416,7 @@ details[open].panel summary::after { content: " ▴"; }
 .alb-card.friend { box-shadow: 0 0 14px var(--rar-glow); }
 .alb-card.closed { border-style: dashed; opacity: .85; }
 .alb-ico { font-size: 28px; line-height: 1.1; }
-.alb-card.closed .alb-ico, .alb-big.closed { filter: brightness(0) opacity(.5); }
+.alb-card.closed .alb-ico, .alb-big.closed { filter: grayscale(1) brightness(.4) contrast(1.3) opacity(.7); } /* этап 22: силуэт из портрета, а не серый квадрат */
 .alb-hearts { font-size: 12px; letter-spacing: 1px; }
 .alb-card small { font-size: 12px; line-height: 1.25; color: var(--muted); font-weight: 500; text-align: center; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
 .alb-card b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -458,28 +458,19 @@ details[open].panel summary::after { content: " ▴"; }
 .map-park { fill: #c9d9b8; opacity: .9; }
 .map-road { stroke: #e3cfb6; stroke-width: 6; stroke-linecap: round; opacity: 1; }
 .mp { cursor: pointer; }
-.mp-c { fill: rgba(255,250,243,.14); stroke: #fffaf3; stroke-width: 2.5; transition: fill .15s; }
-.mp:active .mp-c, .mp:hover .mp-c { fill: rgba(255,250,243,.4); }
+.mp-hit { fill: transparent; }
 .mp-lb { fill: #fffaf3; stroke: #3a2619; stroke-width: 1.5; pointer-events: none; }
 .mp-l { font: 700 12px "Manrope", sans-serif; fill: #3a2619; pointer-events: none; }
 .mp-b { font-size: 14px; fill: #8a5a00; pointer-events: none; paint-order: stroke; stroke: #fffaf3; stroke-width: 3px; }
 .mp-b.tree { fill: #35722f; }
-.mp-bd { fill: #fffaf3; stroke: #3a2619; stroke-width: 1.5; pointer-events: none; }
-.mp-bd.ok { fill: #6f9a73; }
 .mp-bm { fill: none; stroke: #3a2619; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 .mp-bf { fill: #3a2619; pointer-events: none; }
-.mp.open .mp-bm { stroke: #fff; }
-.mp-sel { fill: none; stroke: #3a2619; stroke-width: 2.5; stroke-dasharray: 5 4; opacity: 0; pointer-events: none; }
-.mp.sel .mp-sel { opacity: 1; }
-.mp.sel .mp-c { stroke: #f0c766; }
-.mp.lock { opacity: .78; }
-.mp.lock .mp-c { stroke-dasharray: 4 4; }
-.mp.main .mp-c, .mp.open .mp-c { fill: rgba(240,199,102,.3); stroke: #f0c766; }
-.mp-pole { stroke: #3a2619; stroke-width: 2.6; stroke-linecap: round; pointer-events: none; }
-.mp-pen { fill: #c96f4a; stroke: #3a2619; stroke-width: 1.8; stroke-linejoin: round; pointer-events: none; transform-box: fill-box; transform-origin: left center; animation: mpWave 2.4s ease-in-out infinite; }
-@keyframes mpWave { 0%, 100% { transform: skewY(0deg) scaleX(1); } 50% { transform: skewY(-7deg) scaleX(.9); } }
-.mp-glow { fill: rgba(240,199,102,.22); animation: mpGlow 2.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; pointer-events: none; }
-@keyframes mpGlow { 0%, 100% { opacity: .5; transform: scale(.94); } 50% { opacity: 1; transform: scale(1.1); } }
+.mp.main .mp-lb, .mp.open .mp-lb { fill: #f0c766; stroke-width: 2; }
+.mp.sel .mp-lb { stroke: #c96f4a; stroke-width: 3; }
+.mp:active .mp-lb { fill: #f6e0b4; }
+.mp.lock .mp-lb { fill: #eadfd3; }
+.mp-flag { pointer-events: none; }
+.mp-flagtxt { font-size: 20px; }
 
 .dcard h3 { margin-top: 2px; }
 .dstats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
@@ -504,7 +495,7 @@ details[open].panel summary::after { content: " ▴"; }
 @keyframes chestShake { 0%, 100% { transform: rotate(0) scale(1); } 15% { transform: rotate(-6deg) scale(1.06); } 30% { transform: rotate(6deg) scale(1.06); } 45% { transform: rotate(-3deg); } 60% { transform: rotate(0) scale(1); } }
 .chest-amt { font: 700 28px "Unbounded", sans-serif; color: var(--gold-t); }
 .chest-rows { width: 100%; display: flex; flex-direction: column; gap: 6px; text-align: left; }
-@media (prefers-reduced-motion: reduce) { .mp-glow, .chest-ico, .mp-pen { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .chest-ico { animation: none; } }
 
 /* ===== Этап 5: задания, недельный трек, зёрна ✨, события ===== */
 .beans-chip { font-weight: 700; font-size: 14px; color: var(--gold-t); background: rgba(240,199,102,.12); border: 1px solid rgba(240,199,102,.3); border-radius: 999px; padding: 3px 10px; white-space: nowrap; }
@@ -1012,3 +1003,71 @@ details.panel > summary { min-height: 44px; display: flex; align-items: center; 
 .breakeven { font-size: 14px; line-height: 1.45; }
 .stock-words { font-size: 14px; line-height: 1.45; }
 .ai.inl.disc:not(.has-img), .drink-name .ai.disc:not(.has-img) { font-size: 12px; } /* значки-заглушки — тоже по шкале шрифта */
+
+
+/* ===== Этап 22: исправления дизайн-аудита 2 ===== */
+/* широкие строки меню: значок слева, название и подпись, стрелка справа */
+.menu-btn.wide { flex-direction: row; justify-content: flex-start; min-height: 64px; }
+.menu-btn.wide > div { flex: 1; min-width: 0; }
+.menu-btn.wide::after { content: "›"; font-size: 20px; line-height: 1; color: var(--muted); }
+.menu-btn small span { font-size: inherit; }
+.menu-btn small .ai-img { width: 18px; height: 18px; vertical-align: -4px; }
+/* числа не ломаются, статистика района — 2×2, название района — во всю ширину */
+.hud b, .dstats b { white-space: nowrap; overflow-wrap: normal; }
+.hud div { padding-left: 8px; padding-right: 8px; }
+.dstats { grid-template-columns: 1fr 1fr; }
+.dstats b { font-size: 14px; }
+.dhead { display: flex; flex-direction: column; gap: 2px; padding-right: 34px; }
+/* промежутки между кнопками в ряду */
+.row { display: flex; gap: 8px; }
+.row.wrap { row-gap: 8px; }
+/* значки-картинки вместо эмодзи */
+.tab .ti .ai { display: grid; place-items: center; }
+.tab .ti .ai-img { width: 28px; height: 28px; }
+.tab:not(.active) .ti .ai-img { opacity: .8; }
+.opt-ico .ai-img { width: 36px; height: 36px; }
+.done-row .ai.inl .ai-img, .now-up .ai.inl .ai-img, .daily .kv .ai.inl .ai-img { width: 24px; height: 24px; vertical-align: -6px; }
+.lvl-hero-ico .ai { display: grid; place-items: center; }
+.lvl-more:not(.all) .lvl-chip.extra { display: none; }
+.lvl-all { min-height: 44px; padding: 0 16px; border: var(--b) solid var(--line); border-radius: 22px; background: var(--bg-2); color: var(--text); font: 700 14px "Manrope", sans-serif; cursor: pointer; }
+.weather .ai { display: block; }
+.weather .ai-img { width: 36px; height: 36px; }
+.dd b { font-size: 14px; white-space: nowrap; }
+.dd .ai.inl .ai-img { width: 24px; height: 24px; }
+.tap-hint .ai.inl .ai-img, .hero-box .ai.inl .ai-img { width: 26px; height: 26px; vertical-align: -7px; }
+/* подсказка дня читается: обычный цвет на плашке; «+XP» — золотой */
+.tap-hint { font-size: 14px; color: var(--text); background: var(--card); border: var(--b) solid var(--gold); border-radius: 12px; padding: 8px 10px; animation: none; }
+.pop-xp { color: var(--gold-t); text-shadow: 0 0 3px var(--card), 0 0 3px var(--card), 0 0 6px var(--card); }
+.goal-strip .pay-top b { color: var(--gold-t); }
+.loan-sums { display: flex; gap: 8px; }
+.loan-sum { flex: 1; min-width: 0; min-height: 44px; padding: 0 2px; border: var(--b) solid var(--line); border-radius: 12px; background: var(--card); color: var(--text); font: 700 12px "Manrope", sans-serif; cursor: pointer; }
+.dd.got { color: var(--text); }
+.loan-sum.on { background: var(--gold); color: #3a2619; border-color: #3a2619; }
+/* кнопки напитков в часе пик: на узком телефоне — короткое название, без обрезки */
+.peak-btn b i { font-style: normal; }
+.peak-btn .pb-short { display: none; }
+@media (max-width: 359px) { .peak-btn .pb-full { display: none; } .peak-btn .pb-short { display: inline; } .peak-btns { gap: 6px; } }
+/* «Подробнее» — строка 48px без пустых полей; белый кружок переключателя; подзаголовок заставки на подложке */
+details.panel:not([open]) { padding-top: 0; padding-bottom: 0; }
+details.panel:not(.fold):not(.done-fold) > summary { min-height: 48px; display: flex; align-items: center; cursor: pointer; }
+.switch i, .switch.on i { background: #fffaf3; }
+.switch.on i { box-shadow: 0 0 0 1.5px #3a2619; }
+.splash-lead { display: inline-block; background: rgba(255,250,243,.92); border-radius: 14px; padding: 6px 12px; }
+/* рабочий день: узкая строка, крупная сцена, журнал свёрнут */
+.day-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 16px; white-space: nowrap; }
+.day-line .day-hour { font: 700 20px "Unbounded", sans-serif; }
+.day-sub { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); margin-top: -8px; }
+.day-sub .ai-img { width: 24px; height: 24px; vertical-align: middle; }
+.scene-slot.day { margin: 0 -16px; }
+.scene-slot.day canvas.scene { margin: 0 auto; display: block; border-radius: 0; }
+.day-log .log { margin-top: 4px; margin-bottom: 10px; }
+.day-log .log-hour { background: var(--bg-2); }
+/* бонус за вход на низком экране — компактно, чтобы «Забрать» не уходила под нижнюю кнопку */
+@media (max-width: 359px), (max-height: 640px) { .daily { gap: 6px; padding: 10px; } .daily > p { display: none; } .daily .dd { padding: 3px 1px; } .daily-row { gap: 3px; } .dd b { font-size: 12px; } }
+/* 320px: длинное значение переносится на свою строку, а не уезжает за экран */
+@media (max-width: 359px) { .kv { flex-wrap: wrap; } .kv > b:last-child { margin-left: auto; max-width: 100%; text-align: right; white-space: normal; } }
+/* первый постоянный гость — портрет крупно */
+.reg-portrait.first { width: min(240px, 70vw); height: min(240px, 70vw); flex-shrink: 0; border-radius: 28px; font-size: 96px; }
+.reg-portrait.first .ai, .reg-portrait.first .ai-img { border-radius: 24px; }
+/* 3-й шаг истории: крупно рука с ключами у пустого помещения — человек со спины не спорит с героиней */
+.story-pic.keys .ai-img { inset: auto; left: -13.6%; top: -57.6%; width: 181.8%; height: 181.8%; }

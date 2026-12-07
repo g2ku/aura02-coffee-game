@@ -302,6 +302,8 @@ const money = (n) => fmt(n) + "\u00a0" + CONFIG.currency; // неразрывн�
 // Десятичное число по-русски: запятая и настоящий минус (этап 18.5)
 // Короткие деньги: «250 тыс. ₸», «1,5 млн ₸» (вместо «250k», «1 000k»)
 const moneyShort = (n) => { const a = Math.abs(n), s = n < 0 ? "−" : ""; return a >= 1e6 ? s + dec(a / 1e6).replace(",0", "") + "\u00a0млн\u00a0" + CONFIG.currency : a >= 1000 ? s + fmt(a / 1000) + "\u00a0тыс.\u00a0" + CONFIG.currency : money(n); };
+// Этап 22: в узких плитках большие суммы — коротко («10,3 млн ₸»), чтобы число не ломалось пополам
+const moneyTile = (n) => (Math.abs(n) >= 1e6 ? moneyShort(n) : money(n));
 const dec = (v, d = 1) => v.toFixed(d).replace(".", ",").replace("-", "−");
 // Число с запятой, как пишут по-русски (0.6 → «0,6»)
 const numRu = (v) => String(v).replace(".", ",");

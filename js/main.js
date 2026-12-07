@@ -27,28 +27,36 @@ function tabsLayout() {
   app.classList.toggle("has-tabs", on);
   if (!on) { app.classList.remove("no-bar"); return; }
   const to = state.screen === "supply" ? "open-menu-price" : tabOfScreen() === "more" && state.screen !== "more" ? "open-more" : ""; // «Назад» ведёт на уровень выше: из «Ещё»-разделов — в «Ещё», со склада — в «Меню»
+  const from = BACK_MEMO_SCREENS.includes(state.screen) ? BACK_ACTION[backMemo[state.screen]] : "";
   app.querySelectorAll(".bar").forEach((b) => {
     const btns = b.querySelectorAll("button");
     if (btns.length === 1 && btns[0].dataset.action === "to-hub") {
-      if (to) btns[0].dataset.action = to;
+      if (from || to) btns[0].dataset.action = from || to;
+      if (from) btns[0].textContent = "← Назад";
       b.classList.add("back-only");
     }
   });
   app.classList.toggle("no-bar", !app.querySelector(".bar:not(.back-only)"));
 }
 let lastScreen = null;
+// Этап 22: откуда открыт экран — «Назад» возвращает туда же
+const BACK_MEMO_SCREENS = ["franchise", "mydrink", "levels"];
+const BACK_ACTION = { hub: "to-hub", more: "open-more", network: "open-network", finance: "open-finance", price: "open-menu-price" };
+const backMemo = {};
 let lastDecisionScrolled = -1;
 function render() {
   clearTimeout(dayTimer);
   syncCity();
   syncMyDrinks();
   app.classList.toggle("no-anim", state.screen === lastScreen && state.screen !== "story");
+  if (lastScreen && lastScreen !== state.screen && BACK_ACTION[lastScreen]) backMemo[state.screen] = lastScreen;
   lastScreen = state.screen;
   logScreen();
   if (state.screen === "day") preparePeak();
   if (state.screen === "hub") { questTick(); socClaim(); }
   const sheetTop = document.querySelector(".dcard.sheet")?.scrollTop || 0; // шторка района не прыгает вверх при выборе внутри неё
   app.innerHTML = (screens[state.screen] || screens.intro)() + tabBar();
+  preloadFirst();
   if (sheetTop) { const sh = document.querySelector(".dcard.sheet"); if (sh) sh.scrollTop = sheetTop; }
   tabsLayout();
   if (state.screen === "name") {
@@ -90,11 +98,30 @@ function syncAmbient() { Sound.ambient(state.ambient !== false && !document.hidd
 // ---------- Системная кнопка «Назад» в Telegram ----------
 const BACK_SELECTOR = '.bar [data-action="to-hub"], .bar [data-action="open-quests"], .bar [data-action="open-finance"], .bar [data-action="setup-back"], .bar [data-action="back-choose"], .bar [data-action="summary-back"], .bar [data-action="open-network"], .bar [data-action="open-franchise"], .bar [data-action="fr-perks-back"], .bar [data-action="open-more"], .bar [data-action="open-reports"], .bar [data-action="open-menu-price"]';
 const tgBack = tg?.BackButton && tg.isVersionAtLeast?.("6.1") ? tg.BackButton : null;
-tgBack?.onClick(() => app.querySelector(BACK_SELECTOR)?.click());
+// Этап 22: сначала закрывается верхнее окно или шторка, потом — на уровень выше
+const OVERLAY_CLOSE = ['.day-card [data-card="close"]', '.alb-detail [data-action="album-close"]', ".lvl-overlay [data-close]", ".lvl-overlay [data-claim]", ".sheet-x"];
+const topClose = () => OVERLAY_CLOSE.map((q) => [...document.querySelectorAll(q)].pop()).find(Boolean);
+const goBack = () => (topClose() || app.querySelector(BACK_SELECTOR))?.click();
+tgBack?.onClick(goBack);
 function updateBackButton() {
   if (!tgBack) return;
-  app.querySelector(BACK_SELECTOR) ? tgBack.show() : tgBack.hide();
+  topClose() || app.querySelector(BACK_SELECTOR) ? tgBack.show() : tgBack.hide();
 }
+if (tgBack) new MutationObserver(updateBackButton).observe(document.body, { childList: true });
+
+// ---------- Заранее: первый гость, чашка и вид из окна (этап 22) ----------
+const FIRST_ASSETS = ["scene_c_1", "st_c_barista", "st_c_drink", "window_day", "window_evening", "guest_1", "guest_1_stand", "guest_2", "guest_2_stand"];
+let preloaded = false;
+function preloadFirst() {
+  if (preloaded || state.dayNum > 0) return;
+  preloaded = true;
+  FIRST_ASSETS.forEach((k) => Assets.load(k));
+}
+const firstGuestReady = () => ["guest_1", "guest_1_stand"].every((k) => Assets.state(k) !== "load");
+Assets.onChange(() => {
+  const box = state.firstGuest === "wait" && state.screen === "day" && document.getElementById("heroBox");
+  if (box) box.innerHTML = heroBox(state.day);
+});
 
 // ---------- Сцена ----------
 const HOUR_MS = 1100;
@@ -124,7 +151,7 @@ function setupScene() {
     theme: ptTheme(), decor: atMain() ? { ...(state.decor || {}), ...cosmDecor(), ...flagDecor(), ...projDecor() } : {},
     event: activeEvent()?.deco || "",
     level: curLevel(), hour: sceneHour(), style: state.style || "",
-    interactive: state.screen === "day", upsell: RUSH.upsellChance, upsellIcon: upsellItem(s).icon,
+    interactive: state.screen === "day", frame43: state.screen === "day", upsell: RUSH.upsellChance, upsellIcon: upsellItem(s).icon,
   });
   if (state.screen === "style") { if (scene.mode !== "style") { scene.clear(); scene.mode = "style"; } scene.idle(6); }
   if (state.screen === "hub") { if (scene.mode !== "hub") { scene.clear(); scene.mode = "hub"; } scene.idle(Math.max(4, Math.min(16, (state.pop || 40) / 8))); scene.configure({ broken: false }); }
@@ -194,7 +221,7 @@ function heroAction(kind, n) {
   addDayFee(d, fee);
   d.handCash = (d.handCash || 0) + profit - fee;
   const hud = document.getElementById("hudCash");
-  if (hud) { hud.dataset.v = Math.round(d.cashBefore + d.handCash); hud.textContent = money(d.cashBefore + d.handCash); countUps(); }
+  if (hud) { hud.dataset.v = Math.round(d.cashBefore + d.handCash); hud.textContent = moneyTile(d.cashBefore + d.handCash); countUps(); }
   d.profit += profit - fee; d.cashAfter += profit - fee; d.tax += tax;
   const last = state.history[state.history.length - 1];
   if (last) { last.served = t.served; last.profit = d.profit; }
@@ -225,7 +252,7 @@ function serveFirst() {
 
 // ---------- Поделиться ----------
 function shareText(text) {
-  const link = `https://t.me/share/url?url=${encodeURIComponent(CONFIG.shareUrl)}&text=${encodeURIComponent(text)}`;
+  const link = `https://t.me/share/url?url=${encodeURIComponent(SOCIAL.appLink || CONFIG.shareUrl)}&text=${encodeURIComponent(text)}`;
   haptic();
   const inTelegram = tg?.platform && tg.platform !== "unknown";
   try { if (inTelegram && tg.openTelegramLink) return tg.openTelegramLink(link); } catch (_) {}
@@ -375,6 +402,7 @@ const actions = {
   decide: (el) => applyDecision(+el.dataset.idx),
   "set-plan": (el) => { if (!isUnlocked("plan", el.dataset.id)) return; haptic(); keepScroll({ dayPlan: el.dataset.id }); },
   "take-loan": (el) => takeLoan(el.dataset.id, +el.dataset.amount),
+  "loan-sum": (el) => { haptic(); LOAN_PICK[el.dataset.id] = +el.dataset.amount; keepScroll({}); },
   "sell-upgrade": (el) => sellUpgrade(el.dataset.id),
   "open-loans": () => { window.scrollTo(0, 0); go({ screen: "rescue", loanMode: "voluntary", rescueMsg: "" }); },
   repay: (el) => {
@@ -500,6 +528,8 @@ const actions = {
   "after-day": () => { socPoke(); state.fixTo = ""; state.queue = afterDayQueue(); proceed(); },
   "day-fix": (el) => { socPoke(); state.fixTo = el.dataset.to; state.queue = afterDayQueue(); proceed(); },
   "event-choice": (el) => applyChoice(currentEvent(), +el.dataset.idx),
+  // этап 22: один вариант — это не выбор: применяем и сразу идём дальше, без второго экрана
+  "event-ok": () => { applyChoice(currentEvent(), 0); proceed(); },
   proceed: () => proceed(),
   reset: () => resetGame(),
 };

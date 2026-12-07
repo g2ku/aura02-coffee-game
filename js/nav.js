@@ -27,7 +27,7 @@ function tabBar() {
   const netLock = typeof netAvailable === "function" && !netAvailable();
   return `<nav class="tabs" aria-label="Разделы">${TABS.map((t) => `
     <button class="tab ${t.id === cur ? "active" : ""}" data-action="tab" data-tab="${t.id}" aria-current="${t.id === cur ? "page" : "false"}">
-      <span class="ti">${t.id === "net" && netLock ? "🔒" : t.icon}</span>${t.name}${t.id === "money" && gap ? '<i class="tdot" aria-label="Не хватает на платежи"></i>' : ""}
+      <span class="ti">${t.id === "net" && netLock ? aimg("ui_tab_lock", "🔒") : aimg("ui_tab_" + t.id, t.icon)}</span>${t.name}${t.id === "money" && gap ? '<i class="tdot" aria-label="Не хватает на платежи"></i>' : ""}
     </button>`).join("")}</nav>`;
 }
 

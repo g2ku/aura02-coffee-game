@@ -200,6 +200,7 @@ function regOpen(id) {
   Sound.unlock(); haptic("medium"); Sound.bell();
   const r = regById(id);
   RegFx.open = true; RegFx.id = id; RegFx.res = null;
+  RegFx.first = !regMet().length; // этап 22: самый первый постоянный гость — крупным портретом на всю карточку
   RegFx.opts = regOptions(r, regOf(id));
   scene.cfg.regHold = true;
   const el = document.createElement("div");
@@ -216,8 +217,8 @@ function regDraw(stage) {
   if (!card) return;
   const fav = MENU_ITEMS.find((it) => it.id === r.fav);
   const head = (cls = "") => `
-    <div class="lvl-kicker">⭐ Постоянный гость · ${GUESTS.rarity[r.rarity].name}</div>
-    <div class="reg-portrait ${cls}">${regIco(r, "port")}</div>
+    <div class="lvl-kicker">⭐ ${RegFx.first ? "Твой первый постоянный гость!" : `Постоянный гость · ${GUESTS.rarity[r.rarity].name}`}</div>
+    <div class="reg-portrait ${RegFx.first && stage === "ask" ? "first" : ""} ${cls}">${regIco(r, "port")}</div>
     <h2>${esc(r.name)}</h2><p class="muted">${esc(r.title)}</p>`;
   if (stage === "ask") {
     card.innerHTML = `${head()}
@@ -273,6 +274,7 @@ function regClose() {
 // Праздник 3-й дружбы, когда гость стал другом не через диалог (час пик)
 function regCelebrate(id) {
   if (RegFx.open) return;
+  RegFx.first = false;
   const r = regById(id);
   RegFx.open = true; RegFx.id = id;
   RegFx.res = { ok: true, fr: GUESTS.friendMax, maxed: true, xp: XP.regRight + XP.regFriend, cash: GUESTS.friendCash[r.rarity] || 0 };

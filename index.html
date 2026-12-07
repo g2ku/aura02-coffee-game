@@ -9,13 +9,14 @@
   <meta property="og:description" content="Налей первую чашку и построй свою сеть кофеен." />
   <meta property="og:image" content="https://g2ku.github.io/aura02-coffee-game/promo/og-1200x630.jpg" />
   <link rel="icon" href="assets/drinks/drink_latte.png" />
-  <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Manrope:wght@400;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Manrope:wght@400;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+  <style>.boot { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: #f6ece2; color: #3a2619; font: 700 16px system-ui, sans-serif; text-align: center; } .boot b { font-size: 32px; line-height: 1.1; } .boot b small { display: block; font-size: 16px; letter-spacing: .45em; padding-left: .45em; color: #a4552f; text-transform: uppercase; }</style>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <div id="app"></div>
+  <div id="app"><div class="boot"><b>Aura02<small>coffee</small></b><span>Завариваем кофе…</span></div></div>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script src="data.js"></script>
   <script src="scene.js"></script>
   <script src="js/scenec.js"></script>

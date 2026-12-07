@@ -9,45 +9,48 @@
 
 const SC = {
   w: 960, h: 556,
-  // Многоугольник стойки (столешница + передняя и боковая панели): после бариста ступень перерисовывается по нему
-  counter: [[0, 350], [140, 350], [146, 341], [322, 336], [326, 362], [318, 448], [205, 528], [200, 556], [0, 556]],
-  // Прямоугольники кофемашин и витрины: они стоят на стойке ближе к зрителю, чем бариста
-  machines: [[10, 256, 178, 372]],
-  machine2: [178, 262, 268, 342],
-  showcase: [226, 280, 312, 350],
-  cups: [228, 326, 314, 352],
-  // где стоят бариста: x — по центру, top — макушка, h — высота фигуры (px картинки). Талия ≈ 55% высоты.
-  // Бариста стоят ТОЛЬКО там, где перед торсом нет высокого предмета: на ступени 1 — между кофемолкой и краем стойки
-  // (столешница режет фигуру по талии), с ступени 2 свободного места нет, поэтому фигуры «подняты» за машинами:
-  // видны голова, плечи, грудь и фартук до верхнего края машины/витрины. Меньше бариста, чем мест — лишние места пустые.
-  baristaSlotsFor: (stage) => stage >= 2
-    ? [{ x: 222, top: 176, h: 196 }, { x: 96, top: 156, h: 196 }, { x: 288, top: 176, h: 184 }]
-    : [{ x: 222, top: 238, h: 192 }, { x: 286, top: 246, h: 180 }],
+  // Этап 22: стойка фронтальная. Всё, что ниже верха стойки, перерисовывается поверх бариста — они видны по пояс.
+  counter: [[0, 361], [553, 361], [553, 556], [0, 556]],
+  showcase: [456, 307, 545, 376],       // витрина на стойке — перед бариста
+  machines: (stage) => (stage >= 2 ? [[10, 248, 214, 368]] : [[10, 248, 180, 368]]),
+  // где стоят бариста: x — центр фигуры; waist — доля высоты, которая видна над стойкой
+  baristaH: 262, baristaWaist: 0.52, counterY: 362,
+  baristaX: (n) => (n <= 1 ? [322] : n === 2 ? [290, 378] : n === 3 ? [258, 337, 416] : [244, 305, 366, 427]),
   baristaKeys: ["st_c_barista", "barista_c_2", "barista_c_3"],
-  lamps: [[159, 150], [205, 158], [243, 180], [718, 182], [745, 185], [815, 160], [855, 145]],
-  steam: [[103, 330], [252, 337]],      // кофемашина 1 и чашки на стойке (вторая машина — в steam2)
-  steam2: [213, 322],
-  neon: [270, 215],
+  lamps: [[158, 146], [206, 158], [242, 180], [718, 188], [745, 172], [816, 160], [856, 138]],
+  steam: [[74, 318]], steam2: [172, 316],
+  neon: [78, 68],
   floor: { y0: 420, y1: 552 },          // по глубине: дальше от зрителя — выше
   gh: 205,                              // высота гостя на передней линии пола (y1), px картинки
-  speed: 130,                           // скорость ходьбы, px картинки в секунду — постоянная
+  speed: 150,                           // скорость ходьбы, px картинки в секунду — постоянная
   stepMs: 166,                          // смена кадра ходьбы: шаг ↔ ноги вместе (≈3 раза в секунду)
-  queue: (i) => ({ x: 338 + i * 16, y: 448 + i * 18 }),
-  peakSlot: (i) => ({ x: 345 + i * 125, y: 462 + i * 14 }),   // гости часа пик стоят шире — над каждым пузырь заказа
+  door: [585, 640],                     // вход — проход между стойкой и столиками
+  queueMax: 5,                          // видно не больше пяти, остальные — табличка «+N»
+  queue: (i) => ({ x: 486 - i * 78, y: 552 - (i % 2) * 6 }),
+  more: [62, 428],                      // табличка «+N»
+  peek: (i) => ({ x: 596 - i * 70, y: 553 }),
+  peakZoom: 4 / 3,                      // в час пик сцену приближаем
+  dayCropX: 20,                         // рабочий день: кадр 4:3, левый край кадра в пикселях картинки
+  peakSlot: (i) => ({ x: 100 + i * 172, y: 553 }),
   // Куда садятся — стулья, нарисованные на ступени. x, sit — середина и верх сиденья; floor — линия пола у стула (порядок по глубине);
   // dir — куда смотрит сидящий (1 вправо, −1 влево: картинка зеркалится); at — откуда гость подходит и куда встаёт.
   seats: (stage) => [
-    { x: 710, sit: 462, floor: 531, dir: 1, at: [640, 540] },
-    { x: 884, sit: 461, floor: 540, dir: -1, at: [908, 552] },
-  ].concat(stage >= 3 ? [
-    { x: 405, sit: 463, floor: 541, dir: 1, at: [342, 552] },
-    { x: 562, sit: 463, floor: 541, dir: -1, at: [632, 552] },
-  ] : []),
+    { x: 708, sit: 462, floor: 531, dir: 1, at: [652, 553] },
+    stage >= 4 ? { x: 904, sit: 446, floor: 538, dir: -1, at: [904, 555] } : { x: 886, sit: 461, floor: 540, dir: -1, at: [904, 555] },
+  ].concat(stage >= 3 ? [{ x: 630, sit: 430, floor: 482, dir: 1, at: [586, 500] }] : []),
   sitH: 0.88,                            // высота сидящего относительно стоящего
   sitAnchor: [0.34, 0.71],               // где на картинке guest_N_sit низ бёдер (доли ширины и высоты)
-  tutorSpot: { x: 468, y: 505 },         // первый гость быстрого старта
-  // Препятствия для маршрута: столы, стулья и растения (x0, y0, x1, y1 — по линии ног)
-  obstacles: (stage) => [[664, 404, 880, 548]].concat(stage >= 3 ? [[362, 404, 612, 552]] : []),
+  tutorSpot: { x: 420, y: 552 },         // первый гость быстрого старта
+  // Препятствия для маршрута: столы, стулья и скамья (x0, y0, x1, y1 — по линии ног). Низ кадра — свободный проход.
+  obstacles: () => [[610, 380, 960, 536]],
+  // Купленный декор (картинки decor_c_*): центр и ширина, px картинки
+  decor: (stage) => ({
+    painting: stage >= 4 ? [773, 262, 62] : [868, 212, 112],
+    neon: [773, 138, 78],
+    shelf: stage >= 3 ? [773, 332, 70] : [884, 314, 122],
+    vinyl: [584, 452, 76],
+    cat: [586, 528, 78],
+  }),
 };
 const SC_K = 360 / SC.w;
 
@@ -60,9 +63,8 @@ const SC_K = 360 / SC.w;
   // ---------- ступень сцены по купленному и уровню ----------
   P.stageC = function () {
     const c = this.cfg, lv = c.level || 1, d = c.decor || {};
-    let st = lv >= 15 ? 4 : lv >= 10 ? 3 : lv >= 5 ? 2 : 1;
-    if (c.machines >= 2 || c.pastry) st = Math.max(st, 2);       // вторая машина или витрина куплены
-    if (d.neon || d.shelf || c.lights) st = Math.max(st, 3);       // вывеска, полка, гирлянда/веранда
+    let st = lv >= 15 ? 4 : lv >= 10 ? 3 : lv >= 4 ? 2 : 1;      // этап 22: первая перемена — в первые дни
+    if (c.machines >= 2) st = Math.max(st, 2);                    // вторая машина куплена
     if (d.fl1) st = Math.max(st, 4);                               // флагман
     return st;
   };
@@ -99,7 +101,8 @@ const SC_K = 360 / SC.w;
   const _configure = P.configure;
   P.configure = function (cfg) {
     _configure.call(this, cfg);
-    const wantH = this.cfg.style === "c" ? this.W * SC.h / SC.w : 220;
+    // в рабочем дне кадр 4:3 — кофейня крупнее, правый край зала уходит за кадр
+    const wantH = this.cfg.style === "c" ? this.cfg.frame43 ? this.W * 0.75 : this.W * SC.h / SC.w : 220;
     if (Math.abs(this.H - wantH) > 0.01) { this.H = wantH; this.resize(); this.bgKey = ""; }
   };
 
@@ -108,7 +111,7 @@ const SC_K = 360 / SC.w;
   P.addGuest = function (lost, value, group = 1) {
     const g = _addGuest.call(this, lost, value, group);
     if (this.isC()) { // входят снизу кадра (из-за спины зрителя), а не справа
-      g.x = 400 + Math.random() * 60; g.y = 600; g.cx = true; g.path = []; g.dest = null; g.walkT = Math.random() * 400; g.flip = false;
+      g.x = SC.door[0] + Math.random() * 20 - 10; g.y = SC.door[1]; g.cx = true; g.path = []; g.dest = null; g.walkT = Math.random() * 400; g.flip = false;
       g.state = lost ? "peek" : "enter";
     }
     return g;
@@ -119,21 +122,42 @@ const SC_K = 360 / SC.w;
     if (this.isC() && x <= 360 && y <= 220) { x /= SC_K; y /= SC_K; }
     _float.call(this, text, x, y, color);
   };
+  // масштаб и сдвиг картинки в кадре — общие для рисования и касаний
+  P.view = function () {
+    const f = this.cfg.frame43;
+    const z = f ? this.H / (SC.h * SC_K) : this.zoom || 1;
+    return { z, x: f ? SC.dayCropX : 0, y: SC.h - this.H / (SC_K * z) };
+  };
   const _clear = P.clear;
-  P.clear = function () { _clear.call(this); this.peakIds = null; };
+  P.clear = function () { _clear.call(this); this.peakIds = null; this.zoom = 1; };
+
+  // одна сумма на сцене за раз: новые продажи складываются в ту, что ещё не растаяла
+  P.moneyFloat = function (v) {
+    let f = this.floats.find((x) => x.money != null && this.t - x.born < 1200);
+    const sum = (f ? f.money : 0) + v, text = "+" + fmt(Math.round(sum)) + " ₸";
+    if (f) { f.money = sum; f.text = text; f.born = this.t - 200; return; }
+    this.floats = this.floats.filter((x) => x.money == null);
+    this.floats.push({ text, money: sum, x: 600, y: 300, color: "#fff", life: 1600, born: this.t });
+  };
 
   // первый гость быстрого старта (этап 20): подходит, ждёт с пузырём «капучино», пока его не обслужат
   P.addTutor = function () {
     if (this.guests.some((g) => g.tutor)) return;
     const g = _addGuest.call(this, false, 0, 1);
-    Object.assign(g, { x: 430, y: 600, cx: true, path: [], dest: null, walkT: 0, flip: false, state: "tutorIn", tutor: true });
+    g.upsell = false;
+    Object.assign(g, { x: 430, y: SC.door[1], cx: true, path: [], dest: null, walkT: 0, flip: false, state: "tutorIn", tutor: true });
   };
   P.tutorServed = function () {
     const g = this.guests.find((x) => x.tutor);
     if (!g) return;
     g.tutor = false; g.cup = true; g.say = "Спасибо!"; g.sayUntil = this.t + 1600; g.dest = null;
-    g.seat = SC.seats(this.stageC())[0]; g.state = "toTable"; g.stay = 14000;
+    g.seat = this.freeSeat(g); g.state = g.seat ? "toTable" : "leave"; g.stay = 14000; this.emote(g, "heart");
   };
+  // один стул — один гость
+  P.freeSeat = function (me) {
+    return SC.seats(this.stageC()).find((s) => !this.guests.some((o) => o !== me && o.seat?.x === s.x)) || null;
+  };
+  P.emote = function (g, kind, ms = 1500) { g.emo = kind; g.emoUntil = this.t + ms; };
 
   // путь в обход препятствий: прямая, если чисто; иначе через углы прямоугольников (кратчайший по узлам)
   P.route = function (x0, y0, x1, y1) {
@@ -187,7 +211,8 @@ const SC_K = 360 / SC.w;
     const ids = new Set(src.map((x) => x.id));
     for (const x of src) if (!this.guests.some((g) => g.peakId === x.id)) {
       const g = _addGuest.call(this, false, 0, 1);
-      Object.assign(g, { x: 380 + Math.random() * 50, y: 600, cx: true, path: [], dest: null, walkT: 0, state: "peakIn", peakId: x.id, peakRef: x });
+      g.upsell = false;
+      Object.assign(g, { x: SC.door[0] - 60 + Math.random() * 50, y: SC.door[1], cx: true, path: [], dest: null, walkT: 0, state: "peakIn", peakId: x.id, peakRef: x });
     }
     for (const g of this.guests) if (g.peakId && !ids.has(g.peakId) && g.state !== "leave") { g.state = "leave"; g.peakRef = null; g.cup = !g.peakAngry; g.dest = null; }
   };
@@ -196,7 +221,7 @@ const SC_K = 360 / SC.w;
     const g = id && this.guests.find((x) => x.peakId === id), col = cls === "bad" ? "#ffd6c8" : "#fff";
     this.floatText(text.replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF\uFE0F]/gu, "").trim() || "!", g ? g.x : 420, g ? g.y - (g.sh || 190) - 90 : 260, col);
   };
-  P.peakMark = function (id, res) { const g = this.guests.find((x) => x.peakId === id); if (g) { g.peakAngry = res === "angry"; if (g.peakAngry) { g.say = "Долго!"; g.sayUntil = this.t + 1200; } } };
+  P.peakMark = function (id, res) { const g = this.guests.find((x) => x.peakId === id); if (g) { g.peakAngry = res === "angry"; this.emote(g, g.peakAngry ? "angry" : "heart"); } };
 
   const _update = P.update;
   P.update = function (dt) {
@@ -216,25 +241,32 @@ const SC_K = 360 / SC.w;
     const queue = this.guests.filter((g) => g.state === "queue" || g.state === "enter");
     const service = (this.serviceMs || 1400 / Math.max(1, cfg.baristas)) * (cfg.broken ? 2 : 1);
     const stage = this.stageC(), seats = SC.seats(stage);
-    queue.forEach((g, i) => { const s = SC.queue(i + (peakN ? 3 : 0)); g.tx = s.x; g.ty = s.y; });
+    // видимых в очереди — не больше пяти; остальные ждут за кадром (в час пик обычная очередь скрыта)
+    queue.forEach((g, i) => { const vis = !peakN && i < SC.queueMax, s = SC.queue(Math.min(i, SC.queueMax - 1)); g.hidden = !vis; g.tx = s.x; g.ty = s.y; if (!vis && !peakN) { g.x = SC.door[0]; g.y = SC.door[1]; g.dest = null; g.path = []; } });
+    this.queueMore = peakN ? 0 : Math.max(0, queue.length - SC.queueMax);
+    this.guests.filter((g) => g.state === "peek" || g.state === "angry").forEach((g, i) => { g.peekAt = i; g.hidden = i > 1 || peakN > 0; });
     const peakG = this.guests.filter((g) => g.peakId && g.state !== "leave").sort((a, b) => a.peakId - b.peakId);
 
     for (const g of this.guests) {
       g.phase += dt * 0.012;
+      // гость пошёл к столу, пока картинка стиля ещё грузилась (старая сцена не знает наших мест) — пусть уходит
+      if ((g.state === "toTable" || g.state === "sit") && !g.seat) { g.state = "leave"; g.dest = null; }
       if (g.state === "enter") {
+        if (g.hidden) continue;
         this.goTo(g, g.tx, g.ty);
-        if (this.stepGuest(g, dt)) { g.state = "queue"; g.flip = true; }
+        if (this.stepGuest(g, dt)) { g.state = "queue"; g.flip = false; }
       } else if (g.state === "queue") {
         this.goTo(g, g.tx, g.ty);
-        const arrived = this.stepGuest(g, dt);
-        if (arrived) g.flip = true; // лицом к стойке
+        const arrived = g.hidden ? true : this.stepGuest(g, dt);
+        if (arrived) g.flip = false; // лицом к витрине
         if (queue[0] === g && arrived) {
           g.timer += dt;
           if (g.timer > service) {
             g.cup = true; g.timer = 0; g.upsell = false;
             this.onServe?.();
-            this.floatText("+" + Math.round(g.value || cfg.price).toLocaleString("ru-RU").replace(/,/g, " ") + " ₸", 345, 310);
-            const free = seats.find((s) => !this.guests.some((o) => o.seat?.x === s.x));
+            this.moneyFloat(g.value || cfg.price);
+            if (Math.random() < 0.3) this.emote(g, "heart");
+            const free = this.freeSeat(g);
             if (free && Math.random() < 0.55) { g.state = "toTable"; g.seat = free; g.dest = null; }
             else { g.state = "leave"; g.dest = null; }
           }
@@ -246,29 +278,35 @@ const SC_K = 360 / SC.w;
         g.timer -= dt;
         if (g.timer <= 0) this.standUp(g);
       } else if (g.state === "leave") {
-        this.goTo(g, 380 + (g.phase * 7 % 90), 640);
+        this.goTo(g, SC.door[0] + (g.phase * 7 % 30) - 15, SC.door[1]);
         if (this.stepGuest(g, dt) || g.y > 612) g.dead = true;
       } else if (g.state === "regIn") {
-        if (!g.seat) g.seat = seats.find((s) => !this.guests.some((o) => o !== g && o.seat?.x === s.x)) || seats[0];
+        if (!g.seat) { // постоянному гостю всегда есть место: если всё занято, кто-то из обычных встаёт
+          g.seat = this.freeSeat(g);
+          if (!g.seat) { const o = this.guests.find((x) => x.state === "sit" && !x.reg) || this.guests.find((x) => x.state === "toTable" && !x.reg); const s = o?.seat; if (o) this.standUp(o); g.seat = s || seats[0]; }
+        }
         this.goTo(g, g.seat.at[0], g.seat.at[1]);
         if (this.stepGuest(g, dt)) this.sitDown(g, "regSit");
       } else if (g.state === "regSit") {
         if (g.regDone || !cfg.regHold) g.timer -= dt;
         if (g.timer <= 0) this.standUp(g);
       } else if (g.state === "peek") {
-        this.goTo(g, 470, 520);
-        if (this.stepGuest(g, dt)) { g.state = "angry"; g.timer = cfg.interactive ? 1500 : 900; g.say = "!"; g.sayUntil = this.t + g.timer + 900; }
+        const s = SC.peek(Math.min(1, g.peekAt || 0));
+        this.goTo(g, s.x, s.y);
+        if (this.stepGuest(g, dt)) { g.state = "angry"; g.timer = cfg.interactive ? 2200 : 1200; this.emote(g, "angry", g.timer + 900); }
       } else if (g.state === "angry") {
         g.timer -= dt; if (g.timer <= 0) { g.state = "leave"; g.dest = null; }
       } else if (g.state === "tutorIn") {
         this.goTo(g, SC.tutorSpot.x, SC.tutorSpot.y);
-        if (this.stepGuest(g, dt)) g.flip = true;
+        if (this.stepGuest(g, dt)) g.flip = false;
       } else if (g.state === "peakIn") {
         const i = peakG.indexOf(g), s = SC.peakSlot(Math.max(0, i));
         this.goTo(g, s.x, s.y);
-        if (this.stepGuest(g, dt)) g.flip = true;
+        if (this.stepGuest(g, dt)) g.flip = false;
       }
     }
+    const zt = peakN ? SC.peakZoom : 1;
+    this.zoom = REDUCED ? zt : (this.zoom || 1) + (zt - (this.zoom || 1)) * Math.min(1, dt / 260);
     for (const g of this.guests) if (g.dead && g.reg) this.onRegLeave?.(g.reg.id);
     this.guests = this.guests.filter((g) => !g.dead);
     this.floats = this.floats.filter((f) => this.t - f.born < f.life);
@@ -369,13 +407,57 @@ const SC_K = 360 / SC.w;
   };
 
   // перерисовать часть картинки ступени поверх бариста
-  P.fgC = function (im, k) {
+  P.fgC = function (im, k, st) {
     const c = this.ctx;
     c.save(); c.beginPath(); SC.counter.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); c.clip();
     c.drawImage(im, 0, 0, SC.w, SC.h); c.restore();
-    const rects = [...SC.machines, SC.cups];
-    if (this.stageC() >= 2) rects.push(SC.machine2, SC.showcase);
-    for (const [x0, y0, x1, y1] of rects) { c.drawImage(im, x0 * k, y0 * k, (x1 - x0) * k, (y1 - y0) * k, x0, y0, x1 - x0, y1 - y0); }
+    for (const [x0, y0, x1, y1] of [...SC.machines(st), SC.showcase]) { c.drawImage(im, x0 * k, y0 * k, (x1 - x0) * k, (y1 - y0) * k, x0, y0, x1 - x0, y1 - y0); }
+  };
+
+  // Покраска стен: светлые «кремовые» пиксели верхней части картинки окрашиваются в цвет темы (маска считается один раз на пару ступень+тема)
+  P.wallC = function (st, im) {
+    const t = this.cfg.theme;
+    if (!t || !t.id || t.id === "classic") return null;
+    const key = st + ":" + t.id;
+    this._walls = this._walls || {};
+    if (key in this._walls) return this._walls[key];
+    try {
+      const W = im.naturalWidth, H = Math.round(im.naturalHeight * 0.64);
+      const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+      const x = cv.getContext("2d", { willReadFrequently: true }); x.drawImage(im, 0, 0);
+      const d = x.getImageData(0, 0, W, H), p = d.data, [r, g, b] = hex2rgb(t.wall[1]);
+      const lum = 0.3 * r + 0.59 * g + 0.11 * b, mix = lum < 100 ? 0.42 : 0.2; // тёмные цвета светлим сильнее — рисунок остаётся читаемым
+      const tint = [r, g, b].map((v) => v + (255 - v) * mix);
+      for (let i = 0; i < p.length; i += 4) {
+        const wall = p[i + 3] > 200 && p[i] > 215 && p[i + 1] > 200 && p[i + 2] > 178 && p[i] - p[i + 2] < 62;
+        if (!wall) { p[i + 3] = 0; continue; }
+        const shade = (p[i] + p[i + 1] + p[i + 2]) / 720;
+        p[i] = tint[0] * shade; p[i + 1] = tint[1] * shade; p[i + 2] = tint[2] * shade;
+      }
+      x.putImageData(d, 0, 0);
+      return (this._walls[key] = { cv, h: H / im.naturalHeight * SC.h });
+    } catch (_) { return (this._walls[key] = null); }
+  };
+
+  // Купленный декор: картинки на своих местах; редкий декор без картинки — значком на плашке над окном
+  P.decorC = function (st) {
+    const c = this.ctx, d = this.cfg.decor || {}, spots = SC.decor(st);
+    for (const [id, [x, y, w]] of Object.entries(spots)) {
+      if (!d[id]) continue;
+      const img = Assets.get("decor_c_" + id);
+      if (!img) { this.plaqueC((DECOR.find((v) => v.id === id) || {}).icon, x, y); continue; }
+      const h = w * img.naturalHeight / img.naturalWidth;
+      c.drawImage(img, x - w / 2, y - h / 2, w, h);
+    }
+    const extra = [...BEAN_DECOR, ...WEEK_DECOR, ...(typeof passDecorAll === "function" ? passDecorAll() : [])].filter((v) => d[v.id] && !spots[v.id]);
+    extra.slice(0, 8).forEach((v, i) => this.plaqueC(v.icon, 308 + i * 48, 96));
+  };
+  P.plaqueC = function (icon, x, y) {
+    if (!icon) return;
+    const c = this.ctx;
+    c.fillStyle = "#fffaf3"; c.strokeStyle = "#3a2619"; c.lineWidth = 2.4; c.beginPath(); c.arc(x, y, 21, 0, 7); c.fill(); c.stroke();
+    c.font = "24px sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "#3a2619"; c.fillText(icon, x, y + 1);
+    c.textAlign = "start"; c.textBaseline = "alphabetic";
   };
 
   P.drawC = function (S) {
@@ -384,20 +466,25 @@ const SC_K = 360 / SC.w;
     const sky = skyAt(this.hour), night = sky.night, h = this.hour;
     const eve = smooth(15.5, 18, h) * (1 - smooth(19, 20.5, h));
     c.clearRect(0, 0, this.W, this.H);
-    c.save(); c.scale(SC_K, SC_K);
+    const v = this.view();
+    c.save(); c.scale(SC_K * v.z, SC_K * v.z); c.translate(-v.x, -v.y);
     const r = this.glassRect = this.glassOf(st, im);
     this.drawWindowC(r, night);
     c.drawImage(im, 0, 0, SC.w, SC.h);
+    const wall = this.wallC(st, im);
+    if (wall) c.drawImage(wall.cv, 0, 0, SC.w, wall.h);
 
-    // бариста за стойкой
-    const slots = SC.baristaSlotsFor(st), nb = Math.min(slots.length, Math.max(1, cfg.baristas));
+    // бариста по пояс за стойкой — все нанятые (до четырёх)
+    const nb = Math.min(4, Math.max(1, cfg.baristas)), xs = SC.baristaX(nb);
     for (let i = 0; i < nb; i++) {
-      const sl = slots[i], img = Assets.get(SC.baristaKeys[i]);
+      const img = Assets.get(SC.baristaKeys[i % SC.baristaKeys.length]);
       if (!img) continue;
-      const hh = sl.h, w = hh * img.naturalWidth / img.naturalHeight, bob = Math.sin(this.t / 420 + i * 1.7) * 1.2, sway = Math.sin(this.t / 900 + i * 1.3) * 0.012;
-      c.save(); c.translate(sl.x, sl.top + hh * 0.55); c.rotate(REDUCED ? 0 : sway); c.drawImage(img, -w / 2, -hh * 0.55 + (REDUCED ? 0 : bob), w, hh); c.restore();
+      const hh = SC.baristaH, w = hh * img.naturalWidth / img.naturalHeight, vis = hh * SC.baristaWaist;
+      const bob = REDUCED ? 0 : Math.sin(this.t / 420 + i * 1.7) * 1.4, sway = REDUCED ? 0 : Math.sin(this.t / 900 + i * 1.3) * 0.012;
+      c.save(); c.translate(xs[i], SC.counterY); c.rotate(sway); if (i >= SC.baristaKeys.length) c.scale(-1, 1); c.drawImage(img, -w / 2, -vis + bob, w, hh); c.restore();
     }
-    this.fgC(im, k);   // стойка и машины — поверх бариста
+    this.fgC(im, k, st);   // стойка, машины и витрина — поверх бариста
+    this.decorC(st);
 
     // пар над кофемашинами и чашками
     if (!REDUCED && !cfg.broken) {
@@ -415,15 +502,22 @@ const SC_K = 360 / SC.w;
     for (let i = 1; i <= ASSET_COUNTS.guests; i++) { // гости подгружаются по одному: следующий — когда готов предыдущий
       if (Assets.has("guest_" + i) && Assets.has(`guest_${i}_stand`)) gs.push(i); else break;
     }
-    const sorted = [...this.guests].sort((a, b) => a.y - b.y);
+    const sorted = this.guests.filter((g) => !g.hidden).sort((a, b) => a.y - b.y);
+    for (const g of this.guests) if (g.hidden) g.sw = g.sh = 0;
     for (const g of sorted) this.personC(g, gs);
     for (const g of sorted) this.bubbleC(g);
+    if (this.queueMore > 0) { // остальная очередь
+      const [x, y] = SC.more, text = "+" + this.queueMore;
+      c.font = "800 34px Manrope, sans-serif"; const w = Math.max(66, c.measureText(text).width + 28);
+      c.fillStyle = "#fffaf3"; c.strokeStyle = "#3a2619"; c.lineWidth = 3; c.beginPath(); c.roundRect(x - w / 2, y - 28, w, 52, 18); c.fill(); c.stroke();
+      c.fillStyle = "#3a2619"; c.textAlign = "center"; c.fillText(text, x, y + 11); c.textAlign = "start";
+    }
 
     // поломка кофемашины — предупреждающий знак
     if (cfg.broken) {
       const bob = Math.sin(this.t / 200) * 3; c.fillStyle = "#f0c766"; c.strokeStyle = "#3a2619"; c.lineWidth = 3;
-      c.beginPath(); c.moveTo(80, 215 + bob); c.lineTo(104, 258 + bob); c.lineTo(56, 258 + bob); c.closePath(); c.fill(); c.stroke();
-      c.fillStyle = "#3a2619"; c.font = "bold 26px Manrope, sans-serif"; c.textAlign = "center"; c.fillText("!", 80, 252 + bob); c.textAlign = "start";
+      c.beginPath(); c.moveTo(80, 205 + bob); c.lineTo(104, 248 + bob); c.lineTo(56, 248 + bob); c.closePath(); c.fill(); c.stroke();
+      c.fillStyle = "#3a2619"; c.font = "bold 26px Manrope, sans-serif"; c.textAlign = "center"; c.fillText("!", 80, 242 + bob); c.textAlign = "start";
     }
 
     this.lightC(r, night, eve, st);
@@ -431,7 +525,7 @@ const SC_K = 360 / SC.w;
     c.textAlign = "center"; c.lineJoin = "round";
     for (const f of this.floats) {
       const kk = (this.t - f.born) / f.life, y = f.y - kk * 60;
-      c.globalAlpha = 1 - kk * kk; c.font = "800 28px Manrope, sans-serif";
+      c.globalAlpha = 1 - kk * kk; c.font = "800 34px Manrope, sans-serif";
       c.lineWidth = 5; c.strokeStyle = "#3a2619"; c.strokeText(f.text, f.x, y);
       c.fillStyle = "#fff"; c.fillText(f.text, f.x, y); c.globalAlpha = 1;
     }
@@ -452,7 +546,8 @@ const SC_K = 360 / SC.w;
     const flick = REDUCED ? 1 : 0.94 + 0.06 * Math.sin(this.t / 260);
     for (const [x, y] of SC.lamps) halo(x, y, 70, "255,196,110", (0.1 + 0.34 * warm) * glow * flick);
     if (st >= 3) halo(SC.neon[0], SC.neon[1], 120, "255,150,90", (0.1 + 0.3 * night) * flick);
-    if (st >= 2) halo(268, 318, 60, "255,214,150", (0.06 + 0.22 * warm));
+    halo(500, 340, 60, "255,214,150", (0.06 + 0.22 * warm));
+    if (this.cfg.decor?.neon) { const [x, y] = SC.decor(st).neon; halo(x, y, 80, "255,150,90", (0.14 + 0.32 * night) * flick); }
     // тёплое пятно света из окна на полу — на закате
     if (eve > 0.02) {
       c.save(); c.translate(r.x + r.w * 0.5, 480); c.scale(1, 0.26);
@@ -536,11 +631,16 @@ const SC_K = 360 / SC.w;
       c.fillStyle = "#c96f4a"; c.fillRect(cx - s * 0.2, cy - s * 0.12, s * 0.4, s * 0.3);
     };
     if (g.peakRef && g.state === "peakIn") {
-      const pk = g.peakRef, left = Math.max(0, Math.min(1, pk.left / pk.patience)), cy = top - 40, rad = 52;
+      const pk = g.peakRef, left = Math.max(0, Math.min(1, pk.left / pk.patience)), rad = 66, cy = top - 56;
       const ring = pk.kind?.id === "vip" ? "#e0a93a" : pk.kind?.id === "critic" ? "#c96f4a" : left < 0.3 ? "#c96f4a" : "#6f9a73";
-      bubble(g.x, cy, rad, "#fffaf3");
-      c.strokeStyle = ring; c.lineWidth = 7; c.lineCap = "round"; c.beginPath(); c.arc(g.x, cy, rad - 5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left); c.stroke();
-      drinkIcon(pk.order, g.x, cy, 64);
+      c.fillStyle = "#fffaf3"; c.strokeStyle = "#3a2619"; c.lineWidth = 3; c.beginPath(); c.arc(g.x, cy, rad, 0, 7); c.fill(); c.stroke();
+      c.strokeStyle = ring; c.lineWidth = 8; c.lineCap = "round"; c.beginPath(); c.arc(g.x, cy, rad - 6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left); c.stroke();
+      drinkIcon(pk.order, g.x, cy - 3, 96);
+      const name = (typeof PEAK_SHORT !== "undefined" && PEAK_SHORT[pk.order]) || peakIcon(pk.order)?.name || "";
+      c.font = "800 28px Manrope, sans-serif"; const w = c.measureText(name).width + 18, x = Math.max(w / 2 + 3, g.x), y = cy + rad - 8;
+      c.fillStyle = "#f0c766"; c.strokeStyle = "#3a2619"; c.lineWidth = 3; c.beginPath(); c.roundRect(x - w / 2, y, w, 38, 14); c.fill(); c.stroke();
+      c.fillStyle = "#3a2619"; c.textAlign = "center"; c.fillText(name, x, y + 29); c.textAlign = "start";
+      if (g.emo && this.t < g.emoUntil) this.emoteC(g.emo, g.x + rad - 4, cy - rad + 8, 22);
       return;
     }
     if (g.tutor && g.state === "tutorIn") { // «налей мне капучино»: пузырь и кольцо-приглашение под ногами
@@ -550,10 +650,12 @@ const SC_K = 360 / SC.w;
       drinkIcon("cappuccino", g.x, cy, 70);
       return;
     }
-    if (g.upsell && !(g.say && this.t < g.sayUntil)) {
-      const p = 1 + Math.sin(this.t / 160) * 0.07; c.save(); c.translate(g.x, top - 22); c.scale(p, p); bubble(0, 0, 26, "#f0c766");
-      c.fillStyle = "#3a2619"; c.font = "800 26px Manrope, sans-serif"; c.textAlign = "center"; c.fillText("+", 0, 9); c.restore(); c.textAlign = "start";
+    const saying = g.say && this.t < g.sayUntil;
+    if (g.upsell && !saying) { // «предложи выпечку» — тот же значок, что и в подсказке
+      const p = 1 + Math.sin(this.t / 160) * 0.07; c.save(); c.translate(g.x, top - 30); c.scale(p, p); bubble(0, 0, 36, "#f0c766");
+      this.iconC("ui_bubble_pastry", "🥐", 0, 0, 56); c.restore();
     }
+    if (g.emo && this.t < g.emoUntil && !saying) this.emoteC(g.emo, g.x, top - 24 + Math.sin(this.t / 220) * 2, g.emo === "angry" ? 36 : 22);
     if (g.reg && !g.regDone && !(g.say && this.t < g.sayUntil)) {
       const p = 1 + Math.sin(this.t / 180) * 0.08; c.save(); c.translate(g.x, top - 22 + Math.sin(this.t / 300) * 3); c.scale(p, p); bubble(0, 0, 28, "#f0c766");
       c.fillStyle = "#3a2619"; c.beginPath();
@@ -567,12 +669,27 @@ const SC_K = 360 / SC.w;
     }
   };
 
+  P.iconC = function (key, fallback, x, y, size) {
+    const c = this.ctx, img = Assets.get(key);
+    if (img) { const a = img.naturalWidth / img.naturalHeight, w = a >= 1 ? size : size * a, h = a >= 1 ? size / a : size; c.drawImage(img, x - w / 2, y - h / 2, w, h); return; }
+    c.font = Math.round(size * 0.7) + "px sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "#3a2619"; c.fillText(fallback, x, y); c.textAlign = "start"; c.textBaseline = "alphabetic";
+  };
+  // эмоция над головой: злое лицо в пузыре или сердечко
+  P.emoteC = function (kind, x, y, r) {
+    const c = this.ctx;
+    if (kind === "angry") { c.fillStyle = "#fffaf3"; c.strokeStyle = "#3a2619"; c.lineWidth = 3; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); c.stroke(); this.iconC("ui_bubble_angry", "😤", x, y, r * 1.6); return; }
+    const s = r * 0.8;
+    c.fillStyle = "#e8685a"; c.strokeStyle = "#3a2619"; c.lineWidth = 3; c.beginPath(); c.moveTo(x, y + s);
+    c.bezierCurveTo(x - s * 1.7, y - s * 0.1, x - s * 0.8, y - s * 1.5, x, y - s * 0.45);
+    c.bezierCurveTo(x + s * 0.8, y - s * 1.5, x + s * 1.7, y - s * 0.1, x, y + s); c.closePath(); c.fill(); c.stroke();
+  };
+
   // ---------- касание ----------
   const _tap = P.tap;
   P.tap = function (e) {
     if (!this.isC()) return _tap.call(this, e);
     const r = this.canvas.getBoundingClientRect(), k = this.scale * SC_K;
-    const x = (e.clientX - r.left) / k, y = (e.clientY - r.top) / k;
+    const v = this.view(), x = (e.clientX - r.left) / (k * v.z) + v.x, y = (e.clientY - r.top) / (k * v.z) + v.y;
     const hit = (g, pad = 0) => g.sw && Math.abs(g.x - x) < g.sw * 0.5 + pad && y > g.y - g.sh - pad && y < g.y + 12;
     if (this.cfg.interactive) {
       // первый гость: попасть легко — по нему самому или по пузырю над головой
@@ -584,12 +701,13 @@ const SC_K = 360 / SC.w;
       if (lost) {
         lost.lost = false; lost.state = "enter"; lost.value = this.cfg.price; lost.dest = null;
         lost.say = ["Ладно, подожду!", "Ну раз так…", "Уговорили"][(Math.random() * 3) | 0]; lost.sayUntil = this.t + 1500;
+        this.emote(lost, "heart");
         this.floatText("Остался!", lost.x, lost.y - lost.sh - 40);
         this.onSave?.(lost.group || 1);
         return;
       }
       const up = this.guests.find((g) => g.upsell && hit(g, 14));
-      if (up) { up.upsell = false; up.say = "Давайте!"; up.sayUntil = this.t + 1200; this.floatText("+ " + (this.cfg.upsellName || "выпечка"), up.x, up.y - up.sh - 40); this.onUpsell?.(up.group || 1); return; }
+      if (up) { up.upsell = false; this.emote(up, "heart"); up.say = "Давайте!"; up.sayUntil = this.t + 1200; this.floatText("+ " + (this.cfg.upsellName || "выпечка"), up.x, up.y - up.sh - 40); this.onUpsell?.(up.group || 1); return; }
     }
     const g = this.guests.find((gg) => !gg.peakId && hit(gg, 6));
     const lines = ["Вкусно!", "Можно овсяное?", "Wi-Fi есть?", "Ещё один, пожалуйста", "Отличное место", "Долго…", "Флэт уайт!"];

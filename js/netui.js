@@ -57,7 +57,6 @@ const MAP_ROADS = [["center", "tech"], ["center", "uni"], ["center", "bc"], ["ce
 const MAP_LABEL_UP = new Set(["bc"]); // подпись над кружком, если снизу тесно (Вокзал — ТРЦ, Офисы — Вокзал)
 // Этап 19б: карта — иллюстрация (слот map_city, квадрат 340×340); районы — нажимаемые «пятна» на домиках: подпись-плашка, значок состояния кодом, у своей кофейни — флажок.
 // Координаты mx, my лежат в DISTRICTS (data.js). Нет картинки — те же пятна на нарисованной схеме.
-const MAP_CHECK = "M-5 0 L-1.5 3.6 L5.5 -4";
 function cityMap() {
   const open = new Set(branchList().map((b) => b.locId)), mainD = mainDistId();
   const P = (id) => distById(id);
@@ -66,19 +65,19 @@ function cityMap() {
     const isMain = d.id === mainD, isOpen = open.has(d.id);
     const lock = !isMain && !isOpen && openBlock(d.id) && !openBlock(d.id).startsWith("Все");
     const cls = ["mp", isMain ? "main" : "", isOpen ? "open" : "", state.netSel === d.id ? "sel" : "", lock ? "lock" : ""].join(" ");
-    const up = MAP_LABEL_UP.has(d.id), lw = Math.round(d.short.length * 6.9 + 16);
-    const badge = isOpen ? `<circle class="mp-bd ok" cx="17" cy="-17" r="9"/><path class="mp-bm" d="${MAP_CHECK}" transform="translate(17 -17)"/>`
-      : lock ? `<circle class="mp-bd" cx="17" cy="-17" r="9"/><rect class="mp-bf" x="12.5" y="-18" width="9" height="7" rx="1.6"/><path class="mp-bm" d="M14.5 -18 v-2.4 a2.5 2.5 0 0 1 5 0 v2.4"/>`
-      : !isMain ? `<circle class="mp-bd" cx="17" cy="-17" r="9"/><path class="mp-bm" d="M-4 0 H4 M0 -4 V4" transform="translate(17 -17)"/>` : "";
-    const flag = isMain ? `<g class="mp-flag"><line class="mp-pole" x1="0" y1="-8" x2="0" y2="-40"/><path class="mp-pen" d="M0 -40 L24 -33 L0 -25 Z"/></g>` : "";
+    // этап 22: колец нет — только плашка под домиком (в ней «+», замок или галочка), у своих точек — флажок и золотая плашка
+    const up = MAP_LABEL_UP.has(d.id), own = isMain || isOpen;
+    const mark = own ? "" : lock ? "lock" : "add";
+    const tw = Math.round(d.short.length * 6.9 + 16), lw = tw + (mark ? 15 : 0);
+    const ic = mark === "add" ? `<path class="mp-bm" d="M-3.5 0 H3.5 M0 -3.5 V3.5"/>`
+      : mark === "lock" ? `<rect class="mp-bf" x="-3.5" y="-1" width="7" height="5.5" rx="1.2"/><path class="mp-bm" d="M-2 -1 v-1.6 a2 2 0 0 1 4 0 v1.6"/>` : "";
+    const flag = own ? `<g class="mp-flag" transform="translate(7 -17)"><text data-a="map_flag" data-asz="${isMain ? 42 : 34}" class="mp-flagtxt" text-anchor="middle" y="6">🚩</text></g>` : "";
     const star = isMain && flagStage() ? `<text class="mp-b" x="-18" y="-14" text-anchor="middle">★</text>` : "";
     const hood = (isMain ? state.late?.hood?.main : branchList().find((b) => b.locId === d.id)?.hood) ? `<text class="mp-b tree" x="-18" y="${isMain && flagStage() ? 6 : -14}" text-anchor="middle">♣</text>` : "";
-    return `<g class="${cls}" data-action="map-pick" data-id="${d.id}" transform="translate(${d.mx} ${d.my})" role="button" aria-label="${esc(d.name)}">
-      ${isMain || isOpen ? `<circle class="mp-glow" r="31"/>` : ""}
-      <circle class="mp-sel" r="30"/>
-      <circle class="mp-c" r="25"/>
-      ${flag}${badge}${star}${hood}
-      <g transform="translate(0 ${up ? -45 : 31})"><rect class="mp-lb" x="${-lw / 2}" y="0" width="${lw}" height="19" rx="9.5"/><text class="mp-l" y="13.5" text-anchor="middle">${esc(d.short)}</text></g>
+    return `<g class="${cls}" data-action="map-pick" data-id="${d.id}" transform="translate(${d.mx} ${d.my})" role="button" aria-label="${esc(d.name)}${lock ? " — закрыт" : own ? " — твоя точка" : " — можно открыть"}">
+      <circle class="mp-hit" r="30"/>
+      ${flag}${star}${hood}
+      <g transform="translate(0 ${up ? -45 : 20})"><rect class="mp-lb" x="${-lw / 2}" y="0" width="${lw}" height="20" rx="10"/><text class="mp-l" x="${mark ? -7 : 0}" y="14" text-anchor="middle">${esc(d.short)}</text>${mark ? `<g transform="translate(${lw / 2 - 11} 10)">${ic}</g>` : ""}</g>
     </g>`;
   }).join("");
   return `
@@ -114,11 +113,11 @@ function districtCard(id) {
   const q = shopStats().quality;
   const tol = L.fx.tolerance;
   const head = `
-    <div class="kv"><h3>${d.icon} ${esc(d.name)}</h3><span class="muted">${esc(d.aud)}</span></div>
+    <div class="dhead"><h3>${d.icon} ${esc(d.name)}</h3><span class="muted">${esc(d.aud)}</span></div>
     <p class="muted">${esc(d.desc)}</p>
     <div class="dstats">
       <div><small>Поток</small><b>до ~${Math.round(L.fx.maxDaily * BRANCH.share)}</b><span class="muted">гостей в день</span></div>
-      <div><small>Аренда</small><b>${money(L.monthly)}</b><span class="muted">в месяц</span></div>
+      <div><small>Аренда</small><b>${moneyTile(L.monthly)}</b><span class="muted">в месяц</span></div>
       <div><small>Чек</small><b>${tol >= 1.2 ? "высокий" : tol >= 1 ? "средний" : "скромный"}</b><span class="muted">${tol >= 1.2 ? "платят хорошо" : tol >= 1 ? "нормально" : "считают деньги"}</span></div>
       <div><small>Выходные</small><b class="${L.fx.weekend >= 0 ? "pos" : "neg"}">${L.fx.weekend > 0 ? "+" : ""}${L.fx.weekend}%</b><span class="muted">к гостям</span></div>
     </div>

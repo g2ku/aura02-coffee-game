@@ -75,6 +75,10 @@ const drinkIco = (it, cls = "inl") => aimg(it.id === "cappuccino" ? "st_c_drink"
 const regIco = (r, cls = "") => aimg("regular_" + r.id, r.icon, cls);
 const distIco = (d, cls = "") => (d ? aimg("district_" + d.id, d.icon, cls) : "");
 const beanIco = () => aimg("ui_beans", BEANS.icon, "inl");
+// Этап 22: значки улучшений, декора и погоды
+const upIco = (u, cls = "inl") => aimg("upg_" + u.id, u.icon, cls);
+const decorIco = (d, cls = "inl") => aimg("decor_c_" + d.id, d.icon, cls);
+const weatherIco = (w, cls = "inl") => aimg("ui_weather_" + (w.id === "cloud" ? "partly" : w.id), w.icon, cls);
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 function hydrateAssets(root = document) {

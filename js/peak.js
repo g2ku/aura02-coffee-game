@@ -97,11 +97,20 @@ function peakSection(d) {
   }
   if (pk.stage === "result" && pk.res) {
     const x = pk.res;
+    // этап 22: тренировка не заканчивается «поражением» — без процентов и нулей, только то, что получилось
+    if (x.training) return `
+      <div class="peak result" id="peakBox">
+        <div class="kv"><b>🔥 Тренировка · ${time}</b></div>
+        <p><b>${PEAK.text.trainResult}</b></p>
+        ${x.correct ? `<div class="kv"><span>Налито верно</span><b class="pos">${x.correct}</b></div>` : ""}
+        ${x.tips + x.revBonus > 0 ? `<div class="kv"><span>💰 Чаевые и выручка</span><b class="pos">+${money(x.tips + x.revBonus)}</b></div>` : ""}
+        ${Math.round(x.xp) > 0 ? `<div class="kv"><span>🎓 Опыт</span><b class="gold">+${Math.round(x.xp)} XP</b></div>` : ""}
+        <p class="muted">${PEAK.text.trainDone}</p>
+      </div>`;
     return `
       <div class="peak result" id="peakBox">
         <div class="kv"><b>🔥 Час пик · ${time} — итог</b><b class="${x.q >= 0.6 ? "pos" : x.q >= 0.3 ? "gold" : "neg"}">${Math.round(x.q * 100)}% довольных</b></div>
         <div class="kv"><span class="muted">Верно ${x.correct} из ${x.total}</span><b>лучшая серия ${x.best}</b></div>
-        ${x.training ? `<p class="muted">${PEAK.text.trainDone}</p>` : ""}
         <div class="kv"><span>💰 Чаевые</span><b class="pos">+${money(x.tips)}</b></div>
         <div class="kv"><span>${x.revBonus >= 0 ? "📈 Бонус к выручке часа" : "📉 Минус к выручке часа"}</span><b class="${x.revBonus >= 0 ? "pos" : "neg"}">${signMoney(x.revBonus)}</b></div>
         <div class="kv"><span>⭐ Оценка дня</span><b class="${x.rating >= 0 ? "pos" : "neg"}">${x.rating > 0 ? "+" : ""}${dec(x.rating, 2)}</b></div>
@@ -117,7 +126,7 @@ function peakBar() {
   const pk = state.day.peak;
   if (!pk) return "";
   if (pk.stage === "ask") return bar(`<button class="btn ghost" data-action="peak-skip">Бариста справятся сами</button><button class="btn primary" data-action="peak-start">🔥 Встать за стойку</button>`);
-  if (pk.stage === "play" && Peak.run) return bar(`<div class="peak-btns">${Peak.run.drinks.map((it) => `<button class="peak-btn" data-action="peak-order" data-id="${it.id}"><span>${drinkIco(it, "")}</span><b>${it.name}</b></button>`).join("")}</div>`);
+  if (pk.stage === "play" && Peak.run) return bar(`<div class="peak-btns">${Peak.run.drinks.map((it) => `<button class="peak-btn" data-action="peak-order" data-id="${it.id}"><span>${drinkIco(it, "")}</span><b><i class="pb-full">${it.name}</i><i class="pb-short">${PEAK_SHORT[it.id] || it.name}</i></b></button>`).join("")}</div>`);
   return bar(`<button class="btn primary" data-action="peak-continue">Продолжить день →</button>`);
 }
 

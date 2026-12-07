@@ -43,6 +43,10 @@ function makeGame(seed, difficulty, o = {}) {
     const regIco = (r) => r.icon;
     const distIco = (d) => (d ? d.icon : "");
     const beanIco = () => "✨";
+    const upIco = (u) => u.icon;
+    const decorIco = (d) => d.icon;
+    const weatherIco = (w) => w.icon;
+    const firstGuestReady = () => true;
     const keepScroll = (p) => go(p);
   `, "prelude");
   for (const f of files) {
