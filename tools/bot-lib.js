@@ -4,7 +4,7 @@ const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
 const ROOT = path.join(__dirname, "..");
-const FILES = ["data.js", "js/core.js", "js/log.js", "js/level.js", "js/peak.js", "js/guests.js", "js/network.js", "js/quests.js", "js/sim.js", "js/ui.js", "js/econ.js", "js/ops.js", "js/netui.js", "js/questui.js", "js/season.js", "js/franchise.js", "js/growth.js", "js/content.js", "js/dev.js", "js/social.js", "js/nav.js"];
+const FILES = ["data.js", "js/core.js", "js/log.js", "js/level.js", "js/peak.js", "js/guests.js", "js/network.js", "js/quests.js", "js/sim.js", "js/ui.js", "js/econ.js", "js/ops.js", "js/advice.js", "js/netui.js", "js/questui.js", "js/season.js", "js/franchise.js", "js/growth.js", "js/content.js", "js/dev.js", "js/social.js", "js/nav.js"];
 
 function mulberry(a) { return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
@@ -16,7 +16,7 @@ function makeGame(seed, difficulty, o = {}) {
   const store = {};
   const ctx = {
     console, Math: Object.create(Math), Date, JSON, Intl, setTimeout: noop, clearTimeout: noop, setInterval: noop, clearInterval: noop,
-    performance: { now: () => ctx.__t }, __t: 0, __tap: tap, __buf: o.buf, __weak: o.weak,
+    performance: { now: () => ctx.__t }, __t: 0, __tap: tap, __buf: o.buf, __weak: o.weak, __choice: o.choice,
     requestAnimationFrame: noop, cancelAnimationFrame: noop,
     localStorage: { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } },
     location: { search: "?test", href: "http://localhost/?test" },
@@ -176,7 +176,11 @@ const TAPMS = globalThis.__tap || 1500;
   out.rows = [];
   out.rescues = 0;
 
-  const pickChoice = (choices, cashOf) => {
+  const pickChoice = (choices, key) => {
+    const costOf = (c) => (c.cost || 0) + (c.rentDeposit ? monthlyBills().rent * c.rentDeposit : 0) + (c.cash < 0 ? -c.cash : 0);
+    // --choice first: «жмёт первую кнопку на экране», не читая; --choice random: наугад (средний игрок)
+    if (globalThis.__choice === "first") { const order = choiceOrder(key, choices.length); return order.find((i) => costOf(choices[i]) <= state.cash) ?? order[0]; }
+    if (globalThis.__choice === "random") { const ok = choices.map((c, i) => i).filter((i) => costOf(choices[i]) <= state.cash); return ok.length ? ok[Math.floor(Math.random() * ok.length)] : 0; }
     if (WEAK) return Math.floor(Math.random() * choices.length); // не раздумывая
     let bi = 0, bs = -1e12;
     choices.forEach((c, i) => {
@@ -231,7 +235,7 @@ const TAPMS = globalThis.__tap || 1500;
     if (out.smart) playPeaks(out.acc);
     // ситуация во время дня
     const d = state.day;
-    if (d.decision && !d.decision.result) applyDecision(pickChoice(DAY_DECISIONS.find((x) => x.id === d.decision.id).choices));
+    if (d.decision && !d.decision.result) applyDecision(pickChoice(DAY_DECISIONS.find((x) => x.id === d.decision.id).choices, d.decision.id));
     finishDayXp();
     const g0 = goalCount();
     // аккуратный игрок откладывает налог каждый день (копилка в «Финансах»)
@@ -244,7 +248,7 @@ const TAPMS = globalThis.__tap || 1500;
       const s = state.screen;
       if (s === "hub") break;
       if (s === "victory") { out.victoryDay = out.victoryDay || state.dayNum; state.screen = "hub"; state.won = true; break; }
-      if (s === "event") { const e = currentEvent(); applyChoice(e, pickChoice(e.choices)); proceed(); continue; }
+      if (s === "event") { const e = currentEvent(); applyChoice(e, pickChoice(e.choices, e.chainId || e.id)); proceed(); continue; }
       if (s === "rescue") {
         out.rescues++;
         let ok = false;

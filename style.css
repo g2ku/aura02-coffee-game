@@ -929,9 +929,9 @@ details.panel > summary { min-height: 44px; display: flex; align-items: center; 
 .acc-face .ai-img { width: 100%; height: 100%; object-fit: cover; vertical-align: top; }
 .acc-port p { margin: 2px 0 0; }
 .pie-box { position: relative; flex: none; width: 130px; height: 130px; }
-.pie-box .pie { width: 130px; display: block; }
+.pie-box .pie { width: 140px; display: block; }
 .pie-mid { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; pointer-events: none; }
-.pie-mid small { font-size: 12px; color: var(--muted); } .pie-mid b { font: 700 14px "Unbounded", sans-serif; }
+.pie-mid small { font-size: 12px; color: var(--muted); } .pie-mid b { font: 700 12px "Unbounded", sans-serif; white-space: nowrap; }
 .mr-details > summary { min-height: 44px; display: flex; align-items: center; justify-content: space-between; cursor: pointer; font-weight: 700; list-style: none; }
 .mr-details > summary::-webkit-details-marker { display: none; }
 .mr-details > summary::after { content: "▾"; font-size: 16px; transition: transform .2s; }
@@ -992,3 +992,23 @@ details.panel > summary { min-height: 44px; display: flex; align-items: center; 
 .lvl-card > * { flex-shrink: 0; }
 .lvl-card:not(.chest-card) .lvl-btns { position: sticky; bottom: -18px; background: var(--card); padding: 6px 0 8px; margin-bottom: -8px; }
 @media (max-height: 640px) { .lvl-card .lvl-num { width: 64px; height: 64px; } .lvl-hero-ico { width: 72px; height: 72px; font-size: 38px; } .lvl-hero-ico .ai-img { width: 54px; height: 54px; } }
+
+/* ===== Этап 21: объяснения и честные деньги ===== */
+.pay-strip { display: flex; flex-direction: column; gap: 6px; width: 100%; min-height: 44px; padding: 10px 14px; text-align: left; font-size: 14px; color: var(--text); background: var(--card); border: var(--b) solid var(--outline); border-radius: var(--r); cursor: pointer; }
+.pay-strip .pay-top { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 10px; font-weight: 700; }
+.pay-strip .pay-top b { color: var(--pos); }
+.pay-strip.short .pay-top b { color: var(--neg); }
+.pay-strip small { font-size: 12px; color: var(--muted); }
+.pay-strip .meter { width: 100%; }
+.why-row { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; font-size: 14px; line-height: 1.4; padding-left: 10px; border-left: 3px solid var(--sage); }
+.why-row.bad { border-left-color: var(--neg); }
+.why-row .btn { width: auto; }
+.wb-ways { display: flex; flex-direction: column; gap: 8px; }
+.hits { width: 100%; display: flex; flex-direction: column; gap: 4px; }
+.opt-body .pros, .opt-body .cons { font-size: 12px; line-height: 1.4; }
+.opt-body .pros { color: var(--pos); }
+.opt-body .cons { color: var(--neg); }
+.st-line.bonus { margin-top: 6px; padding: 8px 10px; border: var(--b) dashed var(--line); border-radius: 12px; }
+.breakeven { font-size: 14px; line-height: 1.45; }
+.stock-words { font-size: 14px; line-height: 1.45; }
+.ai.inl.disc:not(.has-img), .drink-name .ai.disc:not(.has-img) { font-size: 12px; } /* значки-заглушки — тоже по шкале шрифта */

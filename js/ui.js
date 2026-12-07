@@ -160,7 +160,7 @@ function goalsPanel() {
       <div class="kv"><h3>🏆 Цели</h3><span class="muted">${done.size}/${GOALS.length}</span></div>
       ${open.map((x) => {
         const [cur, max] = x.progress(g);
-        return `<div class="goal"><div class="kv"><span>${x.icon} ${x.name}</span><b class="muted">${cur}/${max}${x.reward ? ` · +${moneyShort(x.reward)}` : ""}</b></div>
+        return `<div class="goal"><div class="kv"><span>${x.icon} ${x.name}</span><b class="muted">${progressText(x, cur, max)}${x.reward ? ` · +${moneyShort(x.reward)}` : ""}${x.beans ? ` · +${x.beans} ✨` : ""}</b></div>
           <span class="meter"><i style="width:${clamp(cur / max * 100, 0, 100)}%"></i></span></div>`;
       }).join("")}
     </div>`;
@@ -201,12 +201,12 @@ function decisionPanel(d) {
     <div class="event decision">
       <div class="kv"><b>${def.icon} ${def.title}</b><span class="muted">${OPEN_HOUR + d.decision.hour}:00</span></div>
       <p>${def.text}</p>
-      ${r ? `<p class="muted">Ты выбрал: ${esc(r.choice)}</p><p><b>${r.note || ""}</b></p>${r.lines.map((l) => `<p>${l}</p>`).join("")}` : `
+      ${r ? `<p class="muted">Твой выбор: ${esc(r.choice)}</p><p><b>${r.note || ""}</b></p>${r.lines.map((l) => `<p>${l}</p>`).join("")}` : `
       <div class="list">
-        ${def.choices.map((c, i) => `
+        ${choiceOrder(def.id, def.choices.length).map((i) => { const c = def.choices[i]; return `
           <button class="opt choice" data-action="decide" data-idx="${i}" ${c.cash && c.cash < 0 && -c.cash > state.cash ? "disabled" : ""}>
-            <span class="opt-body"><b>${c.label}</b>${c.roll ? `<span class="muted">🎲 Шанс ${rollChance(c.roll)}%</span>` : ""}</span>
-          </button>`).join("")}
+            <span class="opt-body"><b>${choiceLabel(c)}</b>${choiceInfo(c, def.choices.length === 1)}</span>
+          </button>`; }).join("")}
       </div>`}
     </div>`;
 }
@@ -227,7 +227,7 @@ function affordableUpgrade(reserve) {
 // Остальные карточки не теряются, а уходят в свёрнутый блок «Показатели».
 function nowImportant(need, dm, w) {
   const cands = [
-    ["real", realNewsCard()], ["gap", gapCard(need, dm)], ["daily", dailyCard()],
+    ["real", realNewsCard()], ["gap", gapCard(need, dm)], ["winback", winbackCard()], ["why", whyCard()], ["daily", dailyCard()],
     ["quest", questPending() ? questMini() : ""],
     ["hint", !state.hintsOff && HINTS[state.dayNum + 1] ? `<div class="hint"><p>${HINTS[state.dayNum + 1]}</p><button class="hint-x" data-action="hints-off" aria-label="Скрыть подсказки">✕</button></div>` : ""],
     ["soft", softCard()],
@@ -300,7 +300,7 @@ const screens = {
     const c = character();
     return `
       <section class="screen">
-        <p class="step">Шаг 1 из 2</p>
+        <p class="step">Шаг 1 из ${2 + SETUP_STEPS.length}</p>
         <h2>Кто ты?</h2>
         <p class="muted">Характер даёт бонусы на всю игру. Можно собрать свой.</p>
         <div class="list">
@@ -326,7 +326,7 @@ const screens = {
     const c = character();
     return `
       <section class="screen">
-        <p class="step">Шаг 2 из 2</p>
+        <p class="step">Шаг 2 из ${2 + SETUP_STEPS.length}</p>
         <h2>Имя и сложность</h2>
         <p class="muted">${c.emoji} ${c.title}</p>
         <input id="nameInput" class="input" maxlength="20" placeholder="Твоё имя" value="${esc(state.name || tgName())}" autocomplete="off" />
@@ -371,7 +371,7 @@ const screens = {
     return `
       <section class="screen">
         <div class="progress"><span style="width:${((state.setupStep + 1) / SETUP_STEPS.length) * 100}%"></span></div>
-        <p class="step">Подготовка · ${state.setupStep + 1}/${SETUP_STEPS.length}</p>
+        <p class="step">Шаг ${state.setupStep + 3} из ${2 + SETUP_STEPS.length} · подготовка</p>
         <h2>${step.title}</h2>
         ${state.setupStep === 0 ? citySetupBanner() : ""}
         <p class="muted">${step.desc}</p>
@@ -455,6 +455,7 @@ const screens = {
         ${pointTabs()}
         <div class="scene-slot"></div>
         ${state.toast ? `<p class="note">${state.toast}</p>` : ""}
+        ${payStrip()}
         <p class="now-k">Сейчас важно</p>
         ${now.main}
         <details class="panel fold" data-fold="plan" ${UI_OPEN.plan ? "open" : ""}>
@@ -484,7 +485,7 @@ const screens = {
               <div class="tile"><small>🙂 Постоянный поток</small><b>${state.dayNum >= 2 ? `~${Math.round(curPop())}` : "—"}</b><span class="muted">гостей в день</span></div>
               <div class="tile"><small>🏷️ Средний чек</small><b>${money(s.price)}</b><span class="muted">ждут ~${money(s.expected)}</span></div>
             </div>
-            ${last ? `<div class="panel compact"><div class="kv"><span>Вчера: ☕ ${last.served} · ★ ${last.rating}</span><b class="${last.profit >= 0 ? "pos" : "neg"}">${signMoney(last.profit)}</b></div></div>` : ""}
+            ${last ? `<div class="panel compact"><div class="kv"><span>Вчера: ☕ ${last.served} · ★ ${numRu(last.rating)}</span><b class="${last.profit >= 0 ? "pos" : "neg"}">${signMoney(last.profit)}</b></div></div>` : ""}
             ${state.effects.length ? `<div class="panel"><h3>Действует сейчас</h3>${effectChips(state.effects)}</div>` : ""}
             <div class="panel">
               <div class="kv"><span>🏠 Ежемесячные платежи</span><b>через ${daysWord(dm)}</b></div>
@@ -579,6 +580,7 @@ const screens = {
           <div><small>Выбор</small><b class="${m.factor < 0.9 ? "neg" : "pos"}">${Math.round(m.factor * 100)}%</b></div>
         </div>
         <p class="muted">Нажми на название напитка — увидишь, из чего складывается его цена. Дороже ожиданий — гости берут реже и ставят оценки ниже. Мало напитков — часть гостей уходит туда, где выбор больше. Сезонные напитки продаются лучше в свой сезон.</p>
+        ${profitPanel()}
         ${MENU_ITEMS.map((it) => {
           const mi = menu[it.id];
           if (!isUnlocked("drink", it.id)) return `
@@ -664,6 +666,7 @@ const screens = {
           ${bills.loans ? `<div class="kv"><span>Платежи по долгам</span><b>${money(bills.loans)}</b></div>` : ""}
           ${bills.branches ? `<div class="kv"><span>Филиалы: аренда и команды</span><b>${money(bills.branches)}</b></div>` : ""}
           <div class="kv total"><span>Итого · через ${daysWord(daysToMonthEnd())}</span><b>${money(bills.total)}</b></div>
+          ${breakEvenLine()}
           ${state.investor?.success ? `<p class="muted">💼 Инвестор забирает ${INVESTOR_OFFER.share}% прибыли месяца, если она есть.</p>` : ""}
         </div>
 
@@ -686,7 +689,7 @@ const screens = {
           <div class="kv"><span>Закупки (кофе, молоко, стаканы, еда)</span><b class="neg">−${money(state.ledger.cogs)}</b></div>
           <div class="kv"><span>Списания, эквайринг, ТО</span><b class="neg">−${money((state.ledger.waste || 0) + (state.ledger.acq || 0) + (state.ledger.maint || 0))}</b></div>
           <div class="kv"><span>Непредвиденные расходы</span><b class="neg">−${money(state.ledger.unexpected + state.ledger.events)}</b></div>
-          <div class="kv"><span>Вложения в развитие</span><b class="neg">−${money(state.ledger.upgrades)}</b></div>
+          <div class="kv"><span>Вложения в развитие</span><b class="${state.ledger.upgrades >= 0.5 ? "neg" : ""}">${state.ledger.upgrades >= 0.5 ? "−" : ""}${money(state.ledger.upgrades)}</b></div>
         </div>
       </section>
       ${bar(backBtn())}`;
@@ -712,7 +715,7 @@ const screens = {
         <div class="panel">
           <h3>По дням</h3>
           <p class="muted">Дни без аренды и зарплат — они списываются раз в ${CONFIG.monthDays} дней, поэтому дни почти все в плюсе, а месяц может быть в минусе.</p>
-          ${state.history.slice().reverse().slice(0, 30).map((h) => `<div class="kv"><span>День ${h.day} · ☕ ${h.served} · ★ ${h.rating}</span><b class="${h.profit >= 0 ? "pos" : "neg"}">${signMoney(h.profit)}</b></div>`).join("") || `<p class="muted">Пока пусто.</p>`}
+          ${state.history.slice().reverse().slice(0, 30).map((h) => `<div class="kv"><span>День ${h.day} · ☕ ${h.served} · ★ ${numRu(h.rating)}</span><b class="${h.profit >= 0 ? "pos" : "neg"}">${signMoney(h.profit)}</b></div>`).join("") || `<p class="muted">Пока пусто.</p>`}
         </div>
       </section>
       ${bar(backBtn())}`;
@@ -765,9 +768,14 @@ const screens = {
     const t = d.totals;
     const prev = state.history[state.history.length - 2];
     const monthSoon = state.dayNum % CONFIG.monthDays === 0;
+    // этап 21: строки складываются в итог (по округлённым суммам), а «реально заработал» — за вычетом доли платежей месяца
+    const rows = [d.totals.revenue, d.tips || 0, -d.totals.cogs, ...(d.ops || []).map(([, v]) => -v), ...d.unexpectedList.map(([, v]) => -v), d.net?.length ? d.branchProfit : 0];
+    const before = rows.reduce((a, v) => a + Math.round(v), 0);
+    const share = d.share ?? dayShareOfBills(d.dayNum);
+    const real = before - share;
     const verdict =
-      d.dayNum === 2 ? "Ажиотаж открытия прошёл. Теперь начинается настоящая работа." :
-      d.profit > 0 ? "День в плюсе!" : "День в минусе.";
+      d.dayNum === 2 ? "Ажиотаж открытия начал спадать. Пора делать своих гостей." :
+      real > 0 ? "День в плюсе!" : "День не окупил свою долю аренды и зарплат.";
     const tips = [];
     if (t.lost > t.guests * 0.15) tips.push("Много гостей ушло из-за очереди — найми бариста или купи вторую машину в «Развитии».");
     if (d.quality < 50) tips.push("Качество кофе низкое — гости не возвращаются. Прокачай скилл или обучи команду.");
@@ -776,17 +784,18 @@ const screens = {
       <section class="screen">
         ${shopHud()}
         <p class="step">Итоги дня ${d.dayNum} · ${WEEKDAYS[d.weekday ?? 0]} · ${d.weather.icon} ${d.weather.name}${d.net?.length ? ` · играл: ${esc(d.atName || "")}` : ""}</p>
-        <h2>${d.profit >= 0 ? "🎉" : "😮‍💨"} ${verdict}</h2>
-        ${isRecordDay(d) ? `<p class="record">🏅 Новый рекорд: ${t.served} чашек за день!</p>` : ""}
+        <h2>${real >= 0 ? "🎉" : "😮‍💨"} ${verdict}</h2>
+        ${isRecordDay(d) ? `<p class="record">🏅 Новый рекорд: ${t.served} ${plural(t.served, "чашка", "чашки", "чашек")} за день!</p>` : ""}
         <div class="hud two">
           <div><small>Чашек продано</small><b>${t.served}${prev ? ` <span class="${t.served >= prev.served ? "pos" : "neg"}">${t.served >= prev.served ? "▲" : "▼"}${Math.abs(t.served - prev.served)}</span>` : ""}</b></div>
-          <div><small>Заработано за день</small><b class="${d.profit >= 0 ? "pos" : "neg"}">${signMoney(d.profit)}</b></div>
+          <div><small>Реально заработал ≈</small><b class="${real >= 0 ? "pos" : "neg"}">${signMoney(real)}</b></div>
         </div>
+        ${whyPanel(d)}
         <div class="panel">
           <div class="kv"><span>Пришло гостей</span><b>${t.guests}</b></div>
           <div class="kv"><span>Ушли из-за очереди</span><b class="${t.lost ? "neg" : ""}">${t.lost}</b></div>
           <div class="kv"><span>Продано выпечки</span><b>${t.pastry}</b></div>
-          ${d.top?.length ? `<div class="kv stack"><span>Хиты дня</span><b class="wrap">${d.top.filter((x) => x.n && MENU_ITEMS.some((i) => i.id === x.id)).slice(0, 3).map((x) => { const it = MENU_ITEMS.find((i) => i.id === x.id); return `${drinkIco(it)} ${it.name} ${x.n}`; }).join(" · ")}</b></div>` : ""}
+          ${d.top?.length ? `<div class="kv stack"><span>Хиты дня</span><div class="hits">${d.top.filter((x) => x.n && MENU_ITEMS.some((i) => i.id === x.id)).slice(0, 3).map((x) => { const it = MENU_ITEMS.find((i) => i.id === x.id); return `<div class="kv"><span>${drinkIco(it)} ${it.name}</span><b>${x.n}</b></div>`; }).join("")}</div></div>` : ""}
           <div class="kv"><span>Оценка гостей за день</span><b class="gold">${stars(d.rating)} ${String(d.rating).replace(".", ",")}</b></div>
           ${(d.peaks || []).map((x) => `<div class="kv"><span>🔥 Час пик ${x.hour}:00 · верно ${x.correct}/${x.total} · серия ${x.best}</span><b class="${x.revBonus + x.tips >= 0 ? "pos" : "neg"}">${signMoney(x.revBonus + x.tips)}</b></div>`).join("")}
           ${regDayLine(d)}
@@ -799,9 +808,11 @@ const screens = {
           ${(d.ops || []).map(([txt, v]) => `<div class="kv"><span>${txt}</span><b class="neg">−${money(v)}</b></div>`).join("")}
           ${d.unexpectedList.map(([txt, v]) => `<div class="kv"><span>${txt}</span><b class="${v > 0 ? "neg" : "pos"}">${signMoney(-v)}</b></div>`).join("")}
           ${d.net?.length ? `<div class="kv"><span>🏙️ Остальные точки (после закупок)</span><b class="${d.branchProfit >= 0 ? "pos" : "neg"}">${signMoney(d.branchProfit)}</b></div>` : ""}
-          <div class="kv total"><span>Заработано за день</span><b class="${d.profit + (d.branchProfit || 0) >= 0 ? "pos" : "neg"}">${signMoney(d.profit + (d.branchProfit || 0))}</b></div>
-          <div class="kv"><span class="muted">🧾 Налог начислен (не списан)</span><b class="muted">${money(d.tax)}</b></div>
-          <div class="kv"><span class="muted">🏠 Аренда и зарплаты</span><b class="muted">${monthSoon ? "сегодня" : `через ${daysWord(daysToMonthEnd())}`}</b></div>
+          <div class="kv total"><span>До аренды и зарплат</span><b class="${before >= 0 ? "pos" : "neg"}">${signMoney(before)}</b></div>
+          <div class="kv"><span>🏠 Доля аренды и зарплат за день</span><b class="neg">−${money(share)}</b></div>
+          <div class="kv total"><span>≈ Реально заработал</span><b class="${real >= 0 ? "pos" : "neg"}">${signMoney(real)}</b></div>
+          <div class="kv"><span class="muted">🧾 Налог ${CONFIG.taxRate * 100}% начислен, спишется позже</span><b class="muted">${money(d.tax)}</b></div>
+          <div class="kv"><span class="muted">Сами аренда и зарплаты уйдут одним платежом</span><b class="muted">${monthSoon ? "сегодня" : `через ${daysWord(daysToMonthEnd())}`}</b></div>
         </div>
         ${netDayPanel(d)}
         ${xpPanel(d)}
@@ -855,17 +866,17 @@ const screens = {
         </div>
         ${r ? `
           <div class="panel">
-            <p class="muted">Ты выбрал: ${esc(r.choice)}</p>
+            <p class="muted">Твой выбор: ${esc(r.choice)}</p>
             ${r.text ? `<p><b>${r.text}</b></p>` : ""}
             ${r.lines.map((l) => `<p>${l}</p>`).join("")}
           </div>` : `
           <div class="list">
-            ${e.choices.map((c, i) => `
+            ${choiceOrder(e.chainId || e.id, e.choices.length).map((i) => { const c = e.choices[i]; return `
               <button class="opt choice" data-action="event-choice" data-idx="${i}" ${choiceCost(c) > state.cash ? "disabled" : ""}>
-                <span class="opt-body"><b>${c.label}</b>
-                  <span class="muted">${c.hint || (c.roll ? `🎲 Шанс успеха ${rollChance(c.roll)}%` : choiceCost(c) ? `Стоит ${money(choiceCost(c))}` : "")}</span>
+                <span class="opt-body"><b>${e.choices.length > 1 ? choiceLabel(c) : c.label}</b>
+                  ${choiceInfo(c, e.choices.length === 1)}
                 </span>
-              </button>`).join("")}
+              </button>`; }).join("")}
           </div>`}
       </section>
       ${r ? bar(`<button class="btn primary" data-action="proceed">Дальше →</button>`) : ""}`;

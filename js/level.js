@@ -67,10 +67,7 @@ function levelUpOne() {
   logLevel(state.level);
   if (typeof socPoke === "function") socPoke();
   const L = LEVELS[state.level - 1];
-  if (L.cash) {
-    state.cash += L.cash;
-    state.ledger = { ...state.ledger, eventIncome: (state.ledger.eventIncome || 0) + L.cash };
-  }
+  if (L.beans) addBeans(L.beans); // этап 21: за уровень дают зёрна ✨, а не деньги
   // Новые напитки сразу попадают в меню
   for (const u of L.unlock || []) {
     if (u.type === "drink" && state.menu?.[u.id] && !state.menu[u.id].on) state.menu = { ...state.menu, [u.id]: { ...state.menu[u.id], on: true } };
@@ -124,9 +121,28 @@ function finishDayXp() {
 const dayXpTotal = (d) => d.xp ? Object.values(d.xp).reduce((a, b) => a + b, 0) : 0;
 
 // ---------- Миграция старых сохранений ----------
+// Этап 21: пороги уровней выросли. Уровень не отнимаем, опыт переносим на новую шкалу (та же доля пути до следующего уровня).
+function migrateXpCurve() {
+  if (state.xpCurve === 2) return;
+  if (state.xpVer !== 1) { if (PLAYING.includes(state.screen)) state.xpCurve = 2; return; } // уровни ещё не считали — migrateXp посчитает сразу по новой шкале
+  state.xpCurve = 2;
+  const l = curLevel();
+  if (!(state.xp > 0) || l < 1) return;
+  const old = [0];
+  let step = LEVEL_STEPS_V1[LEVEL_STEPS_V1.length - 1];
+  for (let i = 1; i < MAX_LEVEL; i++) {
+    step = i <= LEVEL_STEPS_V1.length ? LEVEL_STEPS_V1[i - 1] : Math.round(step * LEVEL_GROWTH / 10) * 10;
+    old.push(old[i - 1] + step);
+  }
+  if (l >= MAX_LEVEL) { state.xp = LEVELS[l - 1].xp + Math.max(0, state.xp - old[l - 1]); return; }
+  const frac = clamp((state.xp - old[l - 1]) / (old[l] - old[l - 1]), 0, 0.99);
+  state.xp = Math.round((LEVELS[l - 1].xp + frac * (LEVELS[l].xp - LEVELS[l - 1].xp)) * 10) / 10;
+}
+
 // Уровень по прожитым дням: считаем опыт по истории дней (чашки, оценки), плюс цели и истории.
 // Ничего не отнимаем: купленное и включённое остаётся доступным (см. isUnlocked).
 function migrateXp() {
+  migrateXpCurve();
   if (state.xpVer === 1) { if (!(state.lvlSeen >= 1)) state.lvlSeen = curLevel(); return; } // старое сохранение без lvlSeen не перепоказывает карточки уровней
   if (!PLAYING.includes(state.screen)) return; // ещё в подготовке — уровни включатся при открытии дверей
   if (!(state.dayNum > 0)) { state.xpVer = 1; state.xp = 0; state.level = 1; state.lvlSeen = 1; return; }
@@ -231,7 +247,8 @@ function countUps() {
 const LevelFx = { open: false, raf: 0, el: null, played: false }; // played — уже проверяли уровни после запуска игры
 
 function maybeShowLevelUp() {
-  if (LevelFx.open || RegFx.open || !state.xpVer || !PLAYING.includes(state.screen)) return;
+  // этап 21: посреди рабочего дня окно не всплывает — все уровни за день покажем одним окном после него
+  if (LevelFx.open || RegFx.open || !state.xpVer || !PLAYING.includes(state.screen) || state.screen === "day") return;
   if (state.xpWelcome) return showLevelCard(curLevel(), true);
   const seen = state.lvlSeen || curLevel();
   const back = !LevelFx.played; LevelFx.played = true; // первая проверка после запуска — игрок вернулся после перерыва
@@ -244,7 +261,7 @@ function showLevelCard(n, welcome = false, since = 0, back = false) {
   const L = LEVELS[n - 1];
   const rows = since ? LEVELS.slice(since, n) : [L];
   const cards = rows.flatMap((x) => x.unlock || []).map(unlockCard);
-  const cash = rows.reduce((s, x) => s + (x.cash || 0), 0);
+  const beans = rows.reduce((s, x) => s + (x.beans || 0), 0);
   const hero = cards.find((c) => !c.perk) || cards[0];
   const rest = cards.filter((c) => c !== hero);
   const added = n - since;
@@ -259,7 +276,7 @@ function showLevelCard(n, welcome = false, since = 0, back = false) {
       <div class="lvl-num" data-abg="ui_level">${n}</div>
       <h2>${since ? `+${added} ${plural(added, "уровень", "уровня", "уровней")}` : esc(L.title)}</h2>
       <p class="muted">${welcome ? "Мы посчитали твой путь: дни работы, цели и истории. Всё, что ты уже купил и включил, осталось с тобой." : since ? `Теперь ты — «${esc(L.title)}».` : esc(L.text)}</p>
-      ${!welcome && cash ? `<div class="lvl-reward">Награда: +${money(cash)}</div>` : ""}
+      ${!welcome && beans ? `<div class="lvl-reward">Награда: +${beans} ${beanIco()}</div>` : ""}
       ${!welcome && hero ? `<div class="lvl-hero"><span class="lvl-hero-ico">${hero.icon}</span><b>${esc(hero.name)}</b><small class="muted">${esc(hero.kind)}</small></div>` : ""}
       ${!welcome && rest.length ? `<div class="lvl-more">${rest.slice(0, since ? 11 : 6).map((c, i) => `
         <span class="lvl-chip" style="animation-delay:${0.4 + i * 0.07}s"><span class="ico">${c.icon}</span>${esc(c.name)}</span>`).join("")}${rest.length > (since ? 11 : 6) ? `<span class="lvl-chip">ещё ${rest.length - (since ? 11 : 6)}</span>` : ""}</div>` : ""}

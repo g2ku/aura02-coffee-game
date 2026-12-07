@@ -176,7 +176,7 @@ function autoClaimQuests() {
   (q?.list || []).forEach((it, i) => { if (it.done && !it.claimed) b += questClaim(i, false)?.beans || 0; });
   return b;
 }
-const weekCash = (s) => (s.cashDays ? Math.round(Math.max(WEEKLY.cashMin, avgProfit() * s.cashDays) / 1000) * 1000 : 0);
+const weekCash = (s) => (s.cashDays ? WEEKLY.cashMin * s.cashDays : 0); // этап 21: маленькая фиксированная сумма, а не доля прибыли
 const weekFinaleKind = () => WEEKLY.finale[weekNo() % WEEKLY.finale.length];
 const weekFreeDecor = () => WEEK_DECOR.filter((x) => !ownsCosm(x.id));
 function legendTarget() {
@@ -315,7 +315,7 @@ function boostChest() {
   state.cash += amount;
   const tax = amount * CONFIG.taxRate;
   state.taxOwed += tax;
-  state.ledger = { ...state.ledger, eventIncome: state.ledger.eventIncome + amount, taxAccrued: state.ledger.taxAccrued + tax };
+  state.ledger = { ...state.ledger, offline: (state.ledger.offline || 0) + amount, taxAccrued: state.ledger.taxAccrued + tax };
   state.toast = `💰 Досрочная выручка: +${money(amount)}`;
   return "";
 }

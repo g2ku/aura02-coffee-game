@@ -275,7 +275,7 @@ function claimChest() {
   if (!c) return 0;
   state.cash += c.amount;
   state.taxOwed += c.amount * CONFIG.taxRate;
-  state.ledger = { ...state.ledger, eventIncome: state.ledger.eventIncome + c.amount, taxAccrued: state.ledger.taxAccrued + c.amount * CONFIG.taxRate };
+  state.ledger = { ...state.ledger, offline: (state.ledger.offline || 0) + c.amount, taxAccrued: state.ledger.taxAccrued + c.amount * CONFIG.taxRate };
   state.chest = null;
   save();
   return c.amount;

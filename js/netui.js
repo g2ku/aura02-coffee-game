@@ -29,7 +29,7 @@ function networkPanel() {
       ${points().map((p) => {
         const b = p.b;
         const last = p.main ? state.history[state.history.length - 1] : null;
-        return `<div class="kv net-row" data-action="${p.main ? "set-at" : "br-open"}" data-id="${p.id}"><span>${p.icon} ${esc(p.name)}${p.main ? " · главная" : ""}<br/><small class="muted">${b ? `${b.rating ? "★ " + dec(b.rating) + " · " : ""}${specOf(b) ? specOf(b).icon + " " + specOf(b).name : ""}` : last ? `★ ${last.rating}` : ""}</small></span>
+        return `<div class="kv net-row" data-action="${p.main ? "set-at" : "br-open"}" data-id="${p.id}"><span>${p.icon} ${esc(p.name)}${p.main ? " · главная" : ""}<br/><small class="muted">${b ? `${b.rating ? "★ " + dec(b.rating) + " · " : ""}${specOf(b) ? specOf(b).icon + " " + specOf(b).name : ""}` : last ? `★ ${numRu(last.rating)}` : ""}</small></span>
           <b class="${b ? ((branchNetDay(b) || 0) >= 0 ? "pos" : "neg") : "muted"}">${b ? (b.lastProfit != null ? signMoney(branchNetDay(b)) + "/д" : "открытие") : "ты здесь"}</b></div>`;
       }).join("")}
       ${nextBlock ? `<p class="muted">${nextBlock}</p>` : `<p class="muted">Все районы заняты 🎉</p>`}
@@ -46,7 +46,7 @@ function netDayPanel(d) {
   return `
     <div class="panel">
       <div class="kv"><h3>🏙️ Остальные точки сети</h3></div>
-      ${d.net.map((r) => `<div class="kv"><span>${r.icon} ${esc(r.name)}<br/><small class="muted">☕ ${r.guests - r.lost}${r.lost ? ` · ушли ${r.lost}` : ""} · ★ ${r.rating}</small></span><b class="${r.profit >= 0 ? "pos" : "neg"}">${signMoney(r.profit)}</b></div>`).join("")}
+      ${d.net.map((r) => `<div class="kv"><span>${r.icon} ${esc(r.name)}<br/><small class="muted">☕ ${r.guests - r.lost}${r.lost ? ` · ушли ${r.lost}` : ""} · ★ ${numRu(r.rating)}</small></span><b class="${r.profit >= 0 ? "pos" : "neg"}">${signMoney(r.profit)}</b></div>`).join("")}
       <div class="kv total"><span>Сеть сегодня${d.at && d.at !== "main" ? "" : " (без главной)"}</span><b class="${tot >= 0 ? "pos" : "neg"}">${signMoney(tot)}</b></div>
       <p class="muted">Выручка до аренды и зарплат — они платятся раз в ${CONFIG.monthDays} дней.</p>
     </div>`;
@@ -98,7 +98,7 @@ const mgrCardHtml = (m, spec, on, action, idx) => {
   const tr = traitOf(m);
   return `<button class="mgr ${on ? "active" : ""}" data-action="${action}" data-i="${idx}">
     <span class="mgr-ic">${m.ic}</span>
-    <div><b>${esc(m.n)}</b><small class="gold">${mgrStars(m.sk)}</small><small>${tr.icon} ${tr.name}: ${tr.desc}</small></div>
+    <div><b>${esc(m.n)}</b><small class="gold">${mgrStars(m.sk)}</small><small>${tr.icon} ${MGR_FEMALE.includes(m.n) && tr.nameF || tr.name}: ${tr.desc}</small></div>
     <em>${money(mgrPay(m, spec))}<small>/мес</small></em></button>`;
 };
 
@@ -145,7 +145,7 @@ function districtCard(id) {
     <div class="kv"><span>Открытие (${branchList().length + 1}-й филиал)</span><b class="${ok ? "gold" : "neg"}">${money(cost)}</b></div>
     <div class="kv"><span class="muted">Расходы в месяц: аренда, команда, управляющий, взносы, коммуналка</span><b>${money(branchFixed({ locId: sel.d, spec: sel.spec, mgr: cands[sel.mi] }).total)}</b></div>
     <p class="muted">Выходит на полную мощность постепенно — за ~${BRANCH.rampDays} дней.</p>
-    ${risk.risky && ok ? `<p class="note bad">⚠️ После открытия останется ${money(risk.after)} — меньше 1,5 месяцев платежей (нужно ≈ ${money(risk.need)}${risk.taxSoon ? `, и ещё налог ${money(risk.taxSoon)} через ${daysWord(risk.dt)}` : ""}). Копи ещё или потом налог придётся платить в долг.</p>` : ""}
+    ${risk.risky && ok ? `<p class="note bad">⚠️ После открытия останется ${money(risk.after)} — меньше 1,5 месяца платежей (нужно ≈ ${money(risk.need)}${risk.taxSoon ? `, и ещё налог ${money(risk.taxSoon)} через ${daysWord(risk.dt)}` : ""}). Копи ещё или потом налог придётся платить в долг.</p>` : ""}
     ${risk.risky && ok && state.openOk !== id
       ? `<button class="btn ghost" data-action="open-pt-ok">⚠️ Понимаю риск — открыть всё равно</button>`
       : `<button class="btn primary" data-action="open-pt" ${ok ? "" : "disabled"}>${ok ? `🏙️ Открыть здесь · ${money(cost)}` : `Не хватает ${money(cost - state.cash)}`}</button>`}
@@ -157,7 +157,7 @@ function netBonusesPanel() {
     <div class="kv"><h3>🎁 Бонусы сети</h3><span class="muted">по числу точек</span></div>
     ${NET_BONUSES.map((n) => {
       const on = pointCount() >= n.n;
-      return `<div class="kv ${on ? "" : "dim"}"><span>${on ? n.icon : "🔒"} ${n.name}<br/><small class="muted">${n.desc}</small></span><b class="${on ? "pos" : "muted"}">${on ? "работает" : `${n.n} точки`}</b></div>`;
+      return `<div class="kv ${on ? "" : "dim"}"><span>${on ? n.icon : "🔒"} ${n.name}<br/><small class="muted">${n.desc}</small></span><b class="${on ? "pos" : "muted"}">${on ? "работает" : `${n.n} ${plural(n.n, "точка", "точки", "точек")}`}</b></div>`;
     }).join("")}
   </div>`;
 }
@@ -167,7 +167,7 @@ function netGoalsPanel() {
   return `<div class="panel"><div class="kv"><h3>🏆 Путь к империи</h3></div>
     ${list.map((x) => {
       const [cur, max] = x.progress(g), ok = done.has(x.id);
-      return `<div class="goal ${ok ? "done" : ""}"><div class="kv"><span>${x.icon} ${x.name}</span><b class="${ok ? "pos" : "muted"}">${ok ? "✓" : `${cur}/${max}`}${!ok && x.reward ? ` · +${moneyShort(x.reward)}` : ""}</b></div>${ok ? "" : `<span class="meter"><i style="width:${clamp(cur / max * 100, 0, 100)}%"></i></span>`}</div>`;
+      return `<div class="goal ${ok ? "done" : ""}"><div class="kv"><span>${x.icon} ${x.name}</span><b class="${ok ? "pos" : "muted"}">${ok ? "✓" : progressText(x, cur, max)}${!ok && x.reward ? ` · +${moneyShort(x.reward)}` : ""}${!ok && x.beans ? ` · +${x.beans} ✨` : ""}</b></div>${ok ? "" : `<span class="meter"><i style="width:${clamp(cur / max * 100, 0, 100)}%"></i></span>`}</div>`;
     }).join("")}</div>`;
 }
 
@@ -232,7 +232,7 @@ const netScreens = {
           <div><small>Чистыми/день</small><b class="${(branchNetDay(b) || 0) >= 0 ? "pos" : "neg"}">${b.lastProfit != null ? moneyShort(branchNetDay(b)) : "—"}</b></div>
         </div>
         <div class="panel">
-          <div class="kv"><span>🙂 Постоянный поток</span><b>~${Math.round(b.pop)} из ${Math.round(cap)}</b></div>
+          <div class="kv"><span>🙂 Постоянный поток</span><b>~${Math.round(Math.min(b.pop, cap))} из ${Math.round(cap)}</b></div>
           <span class="meter"><i style="width:${clamp(b.pop / cap * 100, 0, 100)}%"></i></span>
           <p class="muted">${b.pop >= cap * 0.95 ? "Точка вышла на полную мощность." : `Растёт постепенно. Управляющий и качество кофе ускоряют рост.`}</p>
           <div class="kv"><span>⚔️ Конкурент «${esc(d.rival.name)}»</span><b class="neg">−${rv}% гостей</b></div>

@@ -275,7 +275,7 @@ function closeBranch(id) {
   const r = branchRefund(b);
   if (state.cash + r.net < 0) return false;
   state.cash += r.net;
-  state.ledger = { ...state.ledger, eventIncome: (state.ledger.eventIncome || 0) + r.net };
+  flow("sold", r.net); // продажа оборудования — не прибыль кофейни
   state.branches = branchList().filter((x) => x.id !== id);
   if (state.at === id) state.at = "main";
   state.brSel = ""; state.brClose = false; state.netSel = ""; state.openSel = null;

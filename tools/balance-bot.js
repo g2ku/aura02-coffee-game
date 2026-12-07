@@ -24,7 +24,7 @@ const { makeGame, BOT, ROOT } = require("./bot-lib");
 // «Слабый игрок» (этап 17): цены не по качеству, без мастера по графику, на налог копит лишь половину; в боте — оставляет только полмесяца платежей и берёт случайный выбор на событиях
 const WEAK_SETUP = `state.choices = { ...state.choices, furniture: "eco", price: "p1600", pastry: "showcase" };`;
 function runOne(seed, difficulty, cityId = "almaty", days = DAYS, smart = SMART) {
-  const { run } = makeGame(seed, difficulty, { tap: +opt("tap", 1500), buf: +opt("buf", 1.0), weak: !!opt("weak", false) });
+  const { run } = makeGame(seed, difficulty, { tap: +opt("tap", 1500), buf: +opt("buf", 1.0), weak: !!opt("weak", false), choice: opt("choice", "") });
   // быстрая «настройка»: рекомендуемый набор из data.js (RECOMMENDED) и открытие дверей
   run(`
     state = { ...freshState(), screen: "setup", fr: { ...freshState().fr, city: ${JSON.stringify(cityId)} }, characterId: ${JSON.stringify(CHAR)}, difficulty: ${JSON.stringify(difficulty)}, name: "Bot" };

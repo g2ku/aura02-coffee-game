@@ -191,6 +191,7 @@ function heroAction(kind, n) {
   L.revenue += rev; L.cogs += cogs; L.taxAccrued += tax;
   state.cash += profit; state.taxOwed += tax;
   const fee = payFee(rev); // комиссия банка (этап 16)
+  addDayFee(d, fee);
   d.handCash = (d.handCash || 0) + profit - fee;
   const hud = document.getElementById("hudCash");
   if (hud) { hud.dataset.v = Math.round(d.cashBefore + d.handCash); hud.textContent = money(d.cashBefore + d.handCash); countUps(); }
@@ -479,7 +480,7 @@ const actions = {
   "share-day": () => {
     const d = state.day, t = d.totals;
     const rec = isRecordDay(d) ? " Это мой рекорд!" : "";
-    shareText(`☕ Моя кофейня Aura02 Coffee, день ${d.dayNum}: ${t.served} чашек, ★ ${d.rating}, ${signMoney(d.profit)} за день.${rec} Сможешь лучше?`);
+    shareText(`☕ Моя кофейня Aura02 Coffee, день ${d.dayNum}: ${t.served} чашек, ★ ${numRu(d.rating)}, ${signMoney(d.profit)} за день.${rec} Сможешь лучше?`);
   },
   "share-month": (el) => {
     const r = (el?.dataset.month && (state.reports || []).find((x) => x.month === +el.dataset.month)) || state.report;
@@ -496,7 +497,8 @@ const actions = {
   "album-keep": () => {},
   "album-claim": (el) => albumClaim(+el.dataset.n),
   "open-levels": () => { window.scrollTo(0, 0); go({ screen: "levels", toast: "" }); document.querySelector(".lvl-row.next")?.scrollIntoView({ block: "center" }); },
-  "after-day": () => { socPoke(); state.queue = afterDayQueue(); proceed(); },
+  "after-day": () => { socPoke(); state.fixTo = ""; state.queue = afterDayQueue(); proceed(); },
+  "day-fix": (el) => { socPoke(); state.fixTo = el.dataset.to; state.queue = afterDayQueue(); proceed(); },
   "event-choice": (el) => applyChoice(currentEvent(), +el.dataset.idx),
   proceed: () => proceed(),
   reset: () => resetGame(),

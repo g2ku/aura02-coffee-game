@@ -273,6 +273,7 @@ function stockCard(kind, title) {
   return `
     <div class="up">
       <div class="stock-top"><b>${title}</b><span class="muted">${manual == null ? "заказ как обычно" : "свой заказ"}</span></div>
+      <p class="stock-words">${stockWords(kind)}</p>
       <div class="stepper wide" role="group" aria-label="Заказ: ${title}">
         <button class="pm" data-action="order-step" data-id="${kind}" data-v="${-step}" aria-label="Меньше на ${qtyText(kind, step)}" ${shown <= 0 ? "disabled" : ""}>−</button>
         <b>${Math.round(shown)} ${unit}</b>
@@ -280,7 +281,7 @@ function stockCard(kind, title) {
       </div>
       <div class="gauge" role="img" aria-label="На складе ${qtyText(kind, have)}${target ? ` из ~${qtyText(kind, target)}` : ""}"><i style="width:${clamp(have / cap * 100, 0, 100)}%"></i></div>
       <div class="gauge-cap"><span>на складе ${qtyText(kind, have)}${target ? ` из ~${Math.round(target)}` : ""}</span><span>расход в день: ${avg == null ? "ещё считаем" : qtyText(kind, avg)}</span></div>
-      <p class="muted">${kind === "milk" ? `Поставка раз в ${COSTS.stock.milkEvery} дня, годно ${COSTS.stock.milkLife} дня.` : "Свежая каждое утро, вечером пропадает."}${manual == null && usual != null ? ` Привезут ${qtyText(kind, usual)} (с учётом остатка).` : ""}</p>
+      <p class="muted">${kind === "milk" ? `Поставка раз в ${COSTS.stock.milkEvery} дня, годно ${COSTS.stock.milkLife} дня.` : "Свежая каждое утро, вечером пропадает."}</p>
       ${last && last[kind] >= 0.5 ? `<p class="muted">Вчера списали ${qtyText(kind, last[kind])}.</p>` : ""}
       ${last?.out?.[kind] ? `<p class="note bad">Вчера не хватило — увеличь заказ.</p>` : ""}
       <button class="btn small ${manual == null ? "ghost" : "primary"}" data-action="order-usual" data-id="${kind}" ${manual == null ? 'disabled data-why="Уже как обычно — по продажам прошлой недели"' : ""}>Как обычно</button>

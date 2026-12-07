@@ -95,7 +95,7 @@ function weekTrack() {
           </div>`;
         }).join("")}
       </div>
-      <div class="wk-final"><span>${prev.icon}</span><div><b>Главная награда недели: ${esc(prev.title)}</b><small class="muted">${esc(prev.text)} · за ${WEEK_TOTAL} заданий</small></div></div>
+      <div class="wk-final"><span>${prev.icon}</span><div><b>Главная награда недели: ${esc(prev.title)}</b><small class="muted">${esc(prev.text)} · за ${WEEK_TOTAL} ${plural(WEEK_TOTAL, "задание", "задания", "заданий")}</small></div></div>
       <p class="muted">Каждое задание — шаг к награде. Ступени дают зёрна ✨, опыт и деньги (💰 — дни средней прибыли). Тапни по светящемуся подарку, чтобы забрать.</p>
     </div>`;
 }

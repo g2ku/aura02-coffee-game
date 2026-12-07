@@ -67,7 +67,7 @@ function buyPerk(id) {
 // Стартовый уровень и меню для нового круга (перк «Опытный владелец»)
 function startLevelPatch() {
   const lvl = clamp(1 + Math.round(frFx("startLvl")), 1, MAX_LEVEL);
-  return { xp: LEVELS[lvl - 1].xp, level: lvl, lvlSeen: lvl };
+  return { xp: LEVELS[lvl - 1].xp, level: lvl, lvlSeen: lvl, xpCurve: 2 };
 }
 function startMenu() {
   const m = defaultMenu(), lvl = startLevelPatch().level;
@@ -223,8 +223,8 @@ const frScreens = {
           <h3>📊 Оценка сети</h3>
           ${calc.parts.map((p) => `<div class="kv fr-part"><span>${p.icon} ${p.name}<small class="muted"> · ${p.note}</small></span><b>${dec(p.v)}</b></div>`).join("")}
           <div class="kv"><span class="muted">Сумма</span><b>${dec(calc.base)}</b></div>
-          ${calc.full ? "" : `<div class="kv"><span class="muted">Меньше ${FRANCHISE.fullPoints} точек</span><b class="neg">×${FRANCHISE.reducedMul}</b></div>`}
-          ${calc.city.starMul !== 1 ? `<div class="kv"><span class="muted">Город ${calc.city.name}</span><b class="pos">×${calc.city.starMul}</b></div>` : ""}
+          ${calc.full ? "" : `<div class="kv"><span class="muted">Меньше ${FRANCHISE.fullPoints} точек</span><b class="neg">×${numRu(FRANCHISE.reducedMul)}</b></div>`}
+          ${calc.city.starMul !== 1 ? `<div class="kv"><span class="muted">Город ${calc.city.name}</span><b class="pos">×${numRu(calc.city.starMul)}</b></div>` : ""}
           ${calc.sold ? `<div class="kv"><span class="muted">Повторная продажа здесь</span><b class="neg">×${dec(calc.rep, 2)}</b></div>` : ""}
           <div class="kv fr-total"><span>Получишь</span><b class="gold">${starsText(calc.stars)}</b></div>
           <div class="kv"><span class="muted">Покупатель даёт за сеть ≈</span><b>${money(calc.value)}</b></div>
@@ -331,7 +331,7 @@ const frScreens = {
             <p class="muted">🌦️ ${c.climate}</p>
             ${open ? `<p class="muted">🏙️ ${DISTRICTS.map((d) => (c.districts?.[d.id]?.short || DIST_BASE.find((x) => x.id === d.id).short)).join(" · ")}</p>` : ""}
             ${gs.length ? `<div class="kv"><span>📖 Гости города</span><b>${cityFriends(c)} / ${gs.length}</b></div>` : ""}
-            ${c.starMul !== 1 ? `<div class="kv"><span class="muted">Звёзды за продажу здесь</span><b class="pos">×${c.starMul}</b></div>` : ""}
+            ${c.starMul !== 1 ? `<div class="kv"><span class="muted">Звёзды за продажу здесь</span><b class="pos">×${numRu(c.starMul)}</b></div>` : ""}
           </div>`; }).join("")}
       </section>
       ${bar(`<button class="btn ghost" data-action="open-franchise">← К франшизе</button>`)}`;

@@ -17,14 +17,23 @@ function cupCard(it, price) {
   const sum = (ids) => parts.filter((p) => ids.includes(p.id)).reduce((s, p) => s + p.v, 0);
   const segs = [["bean", sum(["bean"])], ["milk", sum(["milk"])], ["cup", sum(["cup"])], ["small", cost - sum(["bean", "milk", "cup"])], ["tax", tax], ["left", Math.max(0, left)]].filter((x) => x[1] > 0);
   const total = segs.reduce((s, x) => s + x[1], 0) || 1;
-  const cls = shareClass(share), word = cls === "pos" ? "норма" : cls === "warn" ? "многовато" : "дорого", mark = cls === "pos" ? "✓" : cls === "warn" ? "!" : "✕";
+  let cls = shareClass(share), word = cls === "pos" ? "норма" : cls === "warn" ? "многовато" : "дорого";
+  let verdict = `себестоимость ${Math.round(share)}% — ${word}`;
+  // этап 21: низкая доля себестоимости не значит «всё хорошо», если цена выше того, что гости готовы платить
+  const exp = itemExpected(it), over = price / exp - 1;
+  if (over > 0.12) {
+    verdict = cls === "pos" ? "себестоимость низкая, но дорого для гостей" : `себестоимость ${Math.round(share)}% и дорого для гостей`;
+    cls = over > 0.3 ? "neg" : "warn";
+  }
+  const mark = cls === "pos" ? "✓" : cls === "warn" ? "!" : "✕";
   const pct = (v) => `${(v / price * 100).toFixed(0)}%`;
   return `
     <div class="cup-card">
       <div class="cup-top">
         <span class="cup-big">${drinkIco(it, "")}</span>
         <div><small class="muted">${it.name} · цена</small><b class="cup-price gold">${money(price)}</b>
-          <span class="cup-verdict ${cls}"><i>${mark}</i> себестоимость ${Math.round(share)}% — ${word}</span></div>
+          <span class="cup-verdict ${cls}"><i>${mark}</i> ${verdict}</span>
+          ${over > 0.12 ? `<small class="muted block">Гости ждут около ${money(Math.round(exp / 50) * 50)}.</small>` : ""}</div>
       </div>
       <div class="cup-bar" role="img" aria-label="Из чего состоит цена: ${segs.map((x) => `${CUP_SEG[x[0]][0]} ${pct(x[1])}`).join(", ")}">${segs.map((x) => `<i style="flex:${x[1] / total};background:${CUP_SEG[x[0]][1]}"></i>`).join("")}</div>
       <div class="cup-legend">${segs.map((x) => `<div><i style="background:${CUP_SEG[x[0]][1]}"></i><span>${CUP_SEG[x[0]][0]}</span><b>${money(x[1])}</b></div>`).join("")}</div>
@@ -67,7 +76,8 @@ function realNewsCard() {
 function statement(r) {
   const R = (v) => Math.round(v || 0);
   const b = r.bills || {};
-  const revenue = R(r.revenue) + R(r.branchRevenue), tips = R(r.tips), other = R(r.eventIncome);
+  // Этап 21: награды игры (уровни, цели, задания, заказы-события, бонус за вход) — это не прибыль кофейни. Они идут отдельной строкой «Бонусы игры».
+  const revenue = R(r.revenue) + R(r.branchRevenue), tips = R(r.tips), other = R(r.offline), bonus = R(r.eventIncome);
   const cogs = R((r.cogs || 0) + (r.branchCogs || 0));
   const gross = revenue - cogs;
   const rows = [
@@ -90,13 +100,14 @@ function statement(r) {
   const net = gross + tips + other - expenses;
   // Мост от прибыли к кассе: вложения, налог (начислен ≠ уплачен), долги, копилка
   const bridge = [
+    { name: "🎁 Бонусы игры", v: bonus },
     { name: "📈 Вложения в развитие", v: -R(r.upgrades) },
     { name: "🧾 Налог начислен, но ещё не списан", v: R((r.taxAccrued || 0) + (r.penalty || 0)) },
     { name: "🧾 Уплачен налог со счёта", v: -R(r.taxPaid) },
     { name: "🏦 Получено в долг", v: R(r.loanIn) },
     { name: "🏦 Досрочное погашение долга", v: -R(r.loanOut) },
     { name: "🔨 Продажа улучшений", v: R(r.sold) },
-    { name: "🐷 В копилку на налог (минус) / из копилки", v: -R(r.reserve) },
+    { name: r.reserve > 0 ? "🐷 Отложено в копилку на налог" : "🐷 Из копилки на налог", v: -R(r.reserve) },
   ].filter((x) => x.v);
   let delta = null, rest = 0;
   if (r.cashStart != null) {
@@ -104,7 +115,7 @@ function statement(r) {
     rest = delta - net - bridge.reduce((s, x) => s + x.v, 0);
     if (rest) bridge.push({ name: Math.abs(rest) <= 50 ? "Округление" : "Прочее движение денег", v: rest });
   }
-  return { revenue, tips, other, cogs, gross, rows, expenses, net, bridge, delta, rest };
+  return { revenue, tips, other, bonus, cogs, gross, rows, expenses, net, bridge, delta, rest };
 }
 const shareOf = (v, st) => (st.revenue > 0 ? v / st.revenue * 100 : 0);
 
@@ -137,7 +148,7 @@ function moneyPie(st) {
   if (!total) return "";
   let at = 0;
   const arcs = list.map((x) => {
-    const len = x.v / total * 100, seg = `<circle r="15.915" cx="21" cy="21" fill="none" stroke="${x.color}" stroke-width="7" stroke-dasharray="${Math.max(0, len - 0.8)} ${100 - Math.max(0, len - 0.8)}" stroke-dashoffset="${25 - at}"/>`;
+    const len = x.v / total * 100, seg = `<circle r="15.915" cx="21" cy="21" fill="none" stroke="${x.color}" stroke-width="5" stroke-dasharray="${Math.max(0, len - 0.8)} ${100 - Math.max(0, len - 0.8)}" stroke-dashoffset="${25 - at}"/>`;
     at += len;
     return seg;
   }).join("");
@@ -145,9 +156,9 @@ function moneyPie(st) {
     <div class="panel"><h3>Куда ушли деньги</h3>
       <div class="pie-wrap">
         <div class="pie-box"><svg viewBox="0 0 42 42" class="pie" role="img" aria-label="Куда ушли деньги">${arcs}</svg><span class="pie-mid"><small>выручка</small><b>${moneyShort(st.revenue)}</b></span></div>
-        <div class="pie-legend">${list.map((x) => `<div><i style="background:${x.color}"></i><span>${x.name}</span><b>${Math.round(x.v / total * 100)}%</b></div>`).join("")}</div>
+        <div class="pie-legend">${list.map((x) => `<div><i style="background:${x.color}"></i><span>${x.name}</span><b>${Math.round(x.v / (st.revenue || total) * 100)}%</b></div>`).join("")}</div>
       </div>
-      <p class="muted">Доли от всех денег месяца${st.net < 0 ? " (прибыли нет — расходы больше доходов)" : ""}.</p>
+      <p class="muted">Проценты — доля выручки, как в таблице ниже${st.net < 0 ? ". Прибыли нет: расходы больше выручки" : ""}.</p>
     </div>`;
 }
 
@@ -166,24 +177,26 @@ function statementPanels(r) {
   return `
     <div class="panel accountant acc-port"><span class="acc-face">${aimg("ui_accountant", ACCOUNTANT.icon, "port")}</span><div><b>${ACCOUNTANT.name}</b><p>«${accountantLine(st)}»</p></div></div>
     ${moneyPie(st)}
+    <div class="panel">${breakEvenLine()}</div>
     <details class="panel mr-details"><summary>Подробно: отчёт по статьям и касса</summary>
     <div class="statement">
       <h3>Отчёт по статьям</h3>
       <p class="muted">${p ? "▲ — больше, чем в прошлом месяце, ▼ — меньше." : "Сравнение появится со следующего месяца."}</p>
       ${stLine("Выручка", st.revenue, st, p?.revenue, 1, "head")}
-      ${stLine(`☕ Себестоимость <span class="${shareClass(cogsPct)}">●</span>`, st.cogs, st, p?.cogs, -1)}
+      ${stLine(`☕ Себестоимость${cogsPct > ECON.shareBad ? ` <span class="neg">— дорого</span>` : ""}`, st.cogs, st, p?.cogs, -1)}
       ${stLine("Валовая прибыль", st.gross, st, p?.gross, 1, "head")}
       ${st.tips || p?.tips ? stLine("🙌 Чаевые", st.tips, st, p?.tips, 1) : ""}
-      ${st.other || p?.other ? stLine("🎁 Заказы, награды и прочие доходы", st.other, st, p?.other, 1) : ""}
+      ${st.other || p?.other ? stLine("🏙️ Выручка точек, пока тебя не было", st.other, st, p?.other, 1) : ""}
       ${rows.map((x) => stLine(x.name, x.v, st, p?.rows.find((y) => y.id === x.id).v, -1)).join("")}
-      ${stLine("Чистая прибыль", st.net, st, p?.net, 1, "head total")}
+      ${stLine("Чистая прибыль кофейни", st.net, st, p?.net, 1, "head total")}
+      ${st.bonus ? `<div class="st-line bonus"><div class="kv"><span>🎁 Бонусы игры</span><b>${signMoney(st.bonus)}</b></div><small>награды, заказы-события и подарки — в прибыль кофейни не входят</small></div>` : ""}
     </div>
     <div class="mr-cash">
       <h3>💵 Касса за месяц</h3>
       ${st.delta == null ? `<p class="muted">Этот месяц начался до обновления — сверка с кассой появится в следующем отчёте.</p>` : `
         <div class="kv"><span>Было на счету</span><b>${money(Math.round(r.cashStart))}</b></div>
         <div class="kv"><span>Чистая прибыль</span><b>${signMoney(st.net)}</b></div>
-        ${st.bridge.map((x) => `<div class="kv"><span>${x.name}${x.name === "Прочее движение денег" ? `<small class="muted block">Награды за уровни и задания, закупки впрок и подарки: деньги, которые пришли или ушли мимо прибыли.</small>` : ""}</span><b>${signMoney(x.v)}</b></div>`).join("")}
+        ${st.bridge.map((x) => `<div class="kv"><span>${x.name}${x.name === "Прочее движение денег" ? `<small class="muted block">Закупки впрок и подарки: деньги, которые пришли или ушли мимо прибыли.</small>` : ""}</span><b>${signMoney(x.v)}</b></div>`).join("")}
         <div class="kv total"><span>Стало на счету</span><b class="${r.cashEnd < 0 ? "neg" : "gold"}">${money(Math.round(r.cashEnd))}</b></div>`}
       <div class="kv"><span>В копилке на налог</span><b>${money(r.reserveEnd)}</b></div>
       ${r.note ? `<p class="note bad">${r.note}</p>` : ""}

@@ -106,7 +106,7 @@ function peakSection(d) {
         <div class="kv"><span>${x.revBonus >= 0 ? "📈 Бонус к выручке часа" : "📉 Минус к выручке часа"}</span><b class="${x.revBonus >= 0 ? "pos" : "neg"}">${signMoney(x.revBonus)}</b></div>
         <div class="kv"><span>⭐ Оценка дня</span><b class="${x.rating >= 0 ? "pos" : "neg"}">${x.rating > 0 ? "+" : ""}${dec(x.rating, 2)}</b></div>
         <div class="kv"><span>🎓 Опыт</span><b class="gold">+${Math.round(x.xp)} XP</b></div>
-        ${x.reg ? `<div class="kv"><span>⭐ ${regIco(regById(x.reg.id), "inl")} ${esc(firstName(regById(x.reg.id)))}</span><b class="${x.reg.ok ? "pos" : ""}">${x.reg.ok ? `дружба ${x.reg.fr}/${GUESTS.friendMax}` : "ушёл недовольный"}</b></div>` : ""}
+        ${x.reg ? `<div class="kv"><span>⭐ ${regIco(regById(x.reg.id), "inl")} ${esc(firstName(regById(x.reg.id)))}</span><b class="${x.reg.ok ? "pos" : ""}">${x.reg.ok ? `дружба ${x.reg.fr}/${GUESTS.friendMax}` : gform(regById(x.reg.id), "ушёл недовольный", "ушла недовольной")}</b></div>` : ""}
       </div>`;
   }
   return "";
@@ -287,6 +287,7 @@ function peakFinish() {
   const fee = Math.max(0, revBonus) * feeRate(); // комиссия банка с добавки к выручке
   const L = { ...state.ledger };
   L.tips += r.tips; L.revenue += revBonus; L.taxAccrued += tax; L.acq = (L.acq || 0) + fee;
+  addDayFee(d, fee);
   d.tips += r.tips; d.totals.revenue += revBonus; d.profit += money_ - fee; d.cashAfter += money_ - fee; d.tax += tax;
   d.rating = Math.round(clamp(d.rating + rating, 1, 5) * 10) / 10;
   const ratings = [...state.ratings]; ratings[ratings.length - 1] = d.rating;

@@ -56,7 +56,7 @@ const CHARACTERS = [
   },
   {
     id: "greedy",
-    title: "Жадный",
+    title: "Прижимистый",
     emoji: "💰",
     tagline: "Считает каждый тиын. И это работает.",
     bonuses: { negotiation: 20, economy: 25, investor: 5, luck: 5, reputation: -15 },
@@ -110,7 +110,7 @@ const CHARACTERS = [
     id: "lucky",
     title: "Везунчик",
     emoji: "🍀",
-    tagline: "Вселенная почему-то на его стороне.",
+    tagline: "Вселенная почему-то на твоей стороне.",
     bonuses: { luck: 25, charisma: 5, negotiation: 5, investor: 5, economy: 5, skill: -5 },
     perk: "Случайные события чаще бывают приятными",
     story: [
@@ -339,7 +339,8 @@ const HOUR_WEIGHTS = [1.2, 2.0, 1.2, 0.6, 0.7, 1.3, 0.8, 0.5, 0.6, 0.9, 0.8, 0.5
 // ============================================================
 //  Дни после открытия
 // ============================================================
-const DAY2_CUPS = [30, 40];      // второй день: столько чашек ± случайно
+// Этап 21: ажиотаж открытия гаснет не за ночь, а за 4 дня. Доля от чашек первого дня на дни 2–5, дальше — постоянные гости
+const OPEN_DECAY = { 2: 0.88, 3: 0.81, 4: 0.76, 5: 0.72 };
 const NIGHT_EVENT_CHANCE = 30;   // % что ночью между днями что-то случится (с 3-го дня)
 const EVENT_COOLDOWN = 2;        // минимум дней тишины после события
 
@@ -466,7 +467,7 @@ const EVENTS = [
     id: "office_order", icon: "📦", type: "good", weight: 4,
     title: "Корпоративный заказ",
     text: "Офис по соседству заказал 40 стаканов кофе на утреннюю планёрку.",
-    choices: [{ label: "Принять заказ (+48 000 ₸)", effects: [{ kind: "cash", value: 48_000 }] }],
+    choices: [{ label: "Принять заказ (+20 000 ₸)", effects: [{ kind: "cash", value: 20_000 }] }],
   },
 ];
 
@@ -580,7 +581,7 @@ const UPGRADES = [
   { id: "insulation", icon: "🧣", cat: "Помещение", name: "Утеплить помещение",
     desc: "Тамбур, плотные окна, тепловая завеса: сезонная надбавка к коммуналке на 60% меньше.", levels: [450_000], fx: { heatSave: 0.6 } },
   { id: "terrace", icon: "🌿", cat: "Помещение", name: "Летняя веранда",
-    desc: "+10% к привлекательности. Аренда растёт на 200 000 в месяц.", levels: [800_000], monthly: 200_000, fx: { atmosphere: 10 } },
+    desc: "+10% к привлекательности. Аренда растёт на 200 000 ₸ в месяц.", levels: [800_000], monthly: 200_000, fx: { atmosphere: 10 } },
 ];
 
 // ============================================================
@@ -616,7 +617,7 @@ const DAY_PLANS = [
   { id: "normal", icon: "☕", name: "Обычный день", desc: "Работаем как всегда.", cost: 0 },
   { id: "flyers", icon: "📄", name: "Листовки у входа", desc: "Промоутер на 4 часа. +12% гостей сегодня.", cost: 12_000, traffic: 12 },
   { id: "happy", icon: "⏰", name: "Счастливые часы 8–10", desc: "−20% на кофе утром. +20% гостей, но средний чек ниже.", cost: 0, traffic: 20, priceMod: -8 },
-  { id: "tasting", icon: "🫘", name: "Дегустация нового зерна", desc: "Гости пробуют и обсуждают. +0.3 к оценке, постоянных больше.", cost: 20_000, rating: 0.3, pop: 2 },
+  { id: "tasting", icon: "🫘", name: "Дегустация нового зерна", desc: "Гости пробуют и обсуждают. +0,3 к оценке, постоянных больше.", cost: 20_000, rating: 0.3, pop: 2 },
   { id: "deep_clean", icon: "🧽", name: "Генеральная уборка", desc: "Закрываемся в 18:00. Проверки не страшны 2 недели.", cost: 8_000, closeEarly: 2, cleanDays: 14 },
 ];
 
@@ -701,22 +702,22 @@ const DAY_DECISIONS = [
 //  Цели — показываются на главном экране, за выполнение награда
 // ============================================================
 const GOALS = [
-  { id: "first_week", icon: "📅", name: "Продержаться неделю", reward: 0, check: (g) => g.dayNum >= 7, progress: (g) => [g.dayNum, 7] },
-  { id: "cups100", icon: "☕", name: "100 чашек за день", reward: 50_000, check: (g) => g.bestCups >= 100, progress: (g) => [g.bestCups, 100] },
-  { id: "rating45", icon: "⭐", name: "Средний рейтинг 4.5+", reward: 80_000, check: (g) => g.rating >= 4.5 && g.dayNum >= 14, progress: (g) => [Math.round(g.rating * 10) / 10, 4.5] },
-  { id: "combo10", icon: "🔥", name: "Комбо ×10 в час пик", reward: 100_000, check: (g) => g.bestCombo >= 10, progress: (g) => [Math.min(g.bestCombo, 10), 10], hidden: (g) => !g.peakOpen },
-  { id: "month_plus", icon: "📈", name: "Месяц в плюсе", reward: 100_000, check: (g) => g.plusMonths >= 1, progress: (g) => [g.plusMonths, 1] },
-  { id: "upgrades5", icon: "🛠️", name: "5 улучшений", reward: 100_000, check: (g) => g.upgrades >= 5, progress: (g) => [g.upgrades, 5] },
-  { id: "cups200", icon: "🔥", name: "200 чашек за день", reward: 150_000, check: (g) => g.bestCups >= 200, progress: (g) => [g.bestCups, 200] },
-  { id: "no_debt", icon: "🆓", name: "Закрыть все долги", reward: 0, check: (g) => g.hadDebt && g.debt === 0, progress: (g) => [g.hadDebt && !g.debt ? 1 : 0, 1], hidden: (g) => !g.hadDebt },
-  { id: "tax_clean", icon: "🧾", name: "Оплатить налог без пени", reward: 100_000, check: (g) => g.cleanTax >= 1, progress: (g) => [g.cleanTax, 1] },
-  { id: "day100", icon: "💯", name: "100 дней работы", reward: 200_000, check: (g) => g.dayNum >= 100, progress: (g) => [g.dayNum, 100] },
+  { id: "first_week", icon: "📅", name: "Продержаться неделю", reward: 0, beans: 3, check: (g) => g.dayNum >= 7, progress: (g) => [g.dayNum, 7] },
+  { id: "cups100", icon: "☕", name: "100 чашек за день", reward: 5_000, beans: 3, check: (g) => g.bestCups >= 100, progress: (g) => [g.bestCups, 100] },
+  { id: "rating45", icon: "⭐", name: "Средний рейтинг 4,5+", reward: 8_000, beans: 4, check: (g) => g.rating >= 4.5 && g.dayNum >= 14, progress: (g) => [Math.round(g.rating * 10) / 10, 4.5] },
+  { id: "combo10", icon: "🔥", name: "Комбо ×10 в час пик", reward: 10_000, beans: 4, check: (g) => g.bestCombo >= 10, progress: (g) => [Math.min(g.bestCombo, 10), 10], hidden: (g) => !g.peakOpen },
+  { id: "month_plus", icon: "📈", name: "Месяц в плюсе", reward: 10_000, beans: 6, check: (g) => g.plusMonths >= 1, progress: (g) => [g.plusMonths, 1] },
+  { id: "upgrades5", icon: "🛠️", name: "5 улучшений", reward: 10_000, beans: 4, check: (g) => g.upgrades >= 5, progress: (g) => [g.upgrades, 5] },
+  { id: "cups200", icon: "🔥", name: "200 чашек за день", reward: 15_000, beans: 5, check: (g) => g.bestCups >= 200, progress: (g) => [g.bestCups, 200] },
+  { id: "no_debt", icon: "🆓", name: "Закрыть все долги", reward: 0, beans: 4, check: (g) => g.hadDebt && g.debt === 0, progress: (g) => [g.hadDebt && !g.debt ? 1 : 0, 1], hidden: (g) => !g.hadDebt },
+  { id: "tax_clean", icon: "🧾", name: "Оплатить налог без пени", reward: 10_000, beans: 4, check: (g) => g.cleanTax >= 1, progress: (g) => [g.cleanTax, 1] },
+  { id: "day100", icon: "💯", name: "100 дней работы", reward: 20_000, beans: 10, check: (g) => g.dayNum >= 100, progress: (g) => [g.dayNum, 100] },
   // Цепочка сети (этап 4): вместо «30 млн на вторую точку». Финальная — сеть из 6 точек.
-  { id: "net2", icon: "🏙️", name: "Открыть вторую точку", reward: 300_000, check: (g) => g.points >= 2, progress: (g) => [Math.min(g.points, 2), 2] },
-  { id: "net4", icon: "🗺️", name: "Сеть из 4 точек", reward: 1_000_000, check: (g) => g.points >= 4, progress: (g) => [Math.min(g.points, 4), 4], hidden: (g) => g.points < 2 },
-  { id: "netrev", icon: "📈", name: "Выручка сети за месяц — 25 млн", reward: 2_000_000, check: (g) => g.netMonth >= 25_000_000, progress: (g) => [Math.round(g.netMonth / 1e5) / 10, 25], hidden: (g) => g.points < 3 },
-  { id: "net6", icon: "👑", name: "Сеть из 6 кофеен", reward: 5_000_000, final: true, check: (g) => g.points >= 6, progress: (g) => [Math.min(g.points, 6), 6], hidden: (g) => g.points < 4 },
-  { id: "net8", icon: "🌆", name: "Все 8 районов города", reward: 8_000_000, check: (g) => g.points >= 8, progress: (g) => [Math.min(g.points, 8), 8], hidden: (g) => g.points < 6 },
+  { id: "net2", icon: "🏙️", name: "Открыть вторую точку", reward: 30_000, beans: 10, check: (g) => g.points >= 2, progress: (g) => [Math.min(g.points, 2), 2] },
+  { id: "net4", icon: "🗺️", name: "Сеть из 4 точек", reward: 100_000, beans: 15, check: (g) => g.points >= 4, progress: (g) => [Math.min(g.points, 4), 4], hidden: (g) => g.points < 2 },
+  { id: "netrev", icon: "📈", name: "Выручка сети за месяц — 25 млн", reward: 200_000, beans: 20, check: (g) => g.netMonth >= 25_000_000, unit: "млн ₸", progress: (g) => [Math.round(g.netMonth / 1e5) / 10, 25], hidden: (g) => g.points < 3 },
+  { id: "net6", icon: "👑", name: "Сеть из 6 кофеен", reward: 500_000, beans: 40, final: true, check: (g) => g.points >= 6, progress: (g) => [Math.min(g.points, 6), 6], hidden: (g) => g.points < 4 },
+  { id: "net8", icon: "🌆", name: "Все 8 районов города", reward: 800_000, beans: 50, check: (g) => g.points >= 8, progress: (g) => [Math.min(g.points, 8), 8], hidden: (g) => g.points < 6 },
 ];
 
 // ============================================================
@@ -863,6 +864,21 @@ const COSTS = {
   taxDeferFine: 0.1,                                                // денег на налог меньше половины: отсрочка на месяц с пеней 10%
   taxWarn: 14,                                                     // за сколько дней напомнить про налог
 };
+// ============================================================
+//  Этап 21: объяснения (js/advice.js)
+// ============================================================
+const ADVICE = {
+  breakEven: "Чтобы не уйти в минус, нужно продавать {n} {cups} в день.",
+  breakEvenNever: "При нынешних ценах каждая чашка продаётся в убыток — подними цены в «Меню».",
+  winback: {
+    title: "🔁 Верни гостей", share: 0.9, until: 20, beans: 10, xp: 30, // цель = share × чашки в день открытия
+    text: "Ажиотаж открытия проходит за несколько дней — это нормально. Цель: удержать {n} чашек в день с 6-го по {day}-й день.",
+    ways: "Три способа:",
+    done: "🔁 Гости вернулись!",
+  },
+  stock: { counting: "Пока считаем продажи: поставщик сам привозит столько, сколько нужно." },
+};
+
 // Этап 17: предупреждение о кассовом разрыве, подсказки первого месяца и событие для старых сохранений
 const GAP = { fromDay: 5, title: "Кассовый разрыв",
   text: "На платежи нужно {need}, не хватает {short}. Платить через {days}.",
@@ -1005,18 +1021,18 @@ const DISTRICTS = [
 const SPECS = [
   { id: "takeaway", icon: "🥤", name: "Кофе с собой", desc: "Окошко и быстрая очередь: +20% гостей и +15% скорости, но чек −8%.", fx: { trafficPct: 20, check: -8, capacityPct: 15 }, theme: "loft" },
   { id: "dessert", icon: "🍰", name: "Десерты и кофе", desc: "Витрина с тортами: чек +12%, выпечку берут на 25% гостей больше, поток −5%.", fx: { check: 12, pastryRate: 0.25, trafficPct: -5 }, theme: "scandi" },
-  { id: "cowork", icon: "💻", name: "Коворкинг", desc: "Розетки и тишина: оценка +0.2, чек +5%, стабильные будни. Поток −10%, выходные слабее.", fx: { ratingAdd: 0.2, check: 5, trafficPct: -10, weekendPct: -15 }, theme: "emerald" },
+  { id: "cowork", icon: "💻", name: "Коворкинг", desc: "Розетки и тишина: оценка +0,2, чек +5%, стабильные будни. Поток −10%, выходные слабее.", fx: { ratingAdd: 0.2, check: 5, trafficPct: -10, weekendPct: -15 }, theme: "emerald" },
   { id: "night", icon: "🌙", name: "Ночная кофейня", desc: "Работает допоздна: чек +10%, ночные гости не торгуются. Поток −8%, зарплаты +15%.", fx: { check: 10, trafficPct: -8, salaryPct: 15 }, theme: "terra" },
 ];
 
 // Управляющий филиала. Навык 1–5: качество (навык−3)×2, скорость выхода на мощность, зарплата. Черта даёт свой бонус.
 const MGR_TRAITS = [
-  { id: "energetic", icon: "⚡", name: "Энергичный", desc: "+8% гостей", fx: { trafficPct: 8 } },
-  { id: "thrifty", icon: "🧾", name: "Хозяйственный", desc: "−6% к закупкам", fx: { cupCostPct: -6 } },
-  { id: "charm", icon: "🤗", name: "Душа коллектива", desc: "+0.25 к оценке гостей", fx: { ratingAdd: 0.25 } },
+  { id: "energetic", icon: "⚡", name: "Энергичный", nameF: "Энергичная", desc: "+8% гостей", fx: { trafficPct: 8 } },
+  { id: "thrifty", icon: "🧾", name: "Хозяйственный", nameF: "Хозяйственная", desc: "−6% к закупкам", fx: { cupCostPct: -6 } },
+  { id: "charm", icon: "🤗", name: "Душа коллектива", desc: "+0,25 к оценке гостей", fx: { ratingAdd: 0.25 } },
   { id: "strict", icon: "🎯", name: "Педант", desc: "+4 к качеству кофе", fx: { quality: 4 } },
   { id: "saver", icon: "🐷", name: "Копилка", desc: "+35% к офлайн-выручке точки", fx: { offlinePct: 35 } },
-  { id: "modest", icon: "🙏", name: "Скромный", desc: "Зарплата −25%, но −3% гостей", fx: { salaryPct: -25, trafficPct: -3 } },
+  { id: "modest", icon: "🙏", name: "Скромный", nameF: "Скромная", desc: "Зарплата −25%, но −3% гостей", fx: { salaryPct: -25, trafficPct: -3 } },
 ];
 const MGR_NAMES = ["Айдар", "Мира", "Тимур", "Салтанат", "Руслан", "Дильназ", "Арсен", "Томирис", "Ержан", "Ляззат", "Бауыржан", "Карина", "Олжас", "Диана", "Самат", "Аяулым"];
 const MGR_ICONS = ["🧑‍💼", "👩‍💼", "👨‍🍳", "👩‍🍳", "🧔", "👩‍🦰"]; // (старые сохранения хранят значок прямо у управляющего)
@@ -1043,15 +1059,15 @@ const NET_BONUSES = [
 // ============================================================
 // Маленькие цели каждого филиала (пока он разгоняется). Награда: деньги, опыт, зёрна ✨. Проверяются раз в день.
 const BRANCH_GOALS = [
-  { id: "g_up1", icon: "🔧", name: "Первое улучшение точки", desc: "Купи любое улучшение филиала.", cash: 250_000, xp: 20, beans: 1 },
-  { id: "g_mgr", icon: "🧑‍💼", name: "Сильный управляющий", desc: "Управляющий с навыком 4★ и выше (при открытии или замена).", cash: 350_000, xp: 25, beans: 2 },
-  { id: "g_week", icon: "📈", name: "Неделя в плюсе", desc: "7 дней подряд точка работает с прибылью.", cash: 500_000, xp: 40, beans: 3 },
-  { id: "g_pop50", icon: "🙂", name: "Постоянные гости пошли", desc: "Постоянный поток точки вырос до половины потолка района.", cash: 300_000, xp: 25, beans: 2 },
-  { id: "g_up3", icon: "🛠️", name: "Три улучшения", desc: "Всего 3 уровня улучшений на точке.", cash: 700_000, xp: 40, beans: 3 },
-  { id: "g_pop90", icon: "🚀", name: "Полная мощность", desc: "Точка вышла на 90% потолка района.", cash: 800_000, xp: 50, beans: 3 },
-  { id: "g_train", icon: "🎓", name: "Управляющий на курсах", desc: "Отправь управляющего на обучение («Вложения сети» или карточка точки).", cash: 300_000, xp: 25, beans: 2 },
-  { id: "g_hood", icon: "🌳", name: "Свой скверик", desc: "Сделай вклад в район точки.", cash: 300_000, xp: 25, beans: 2 },
-  { id: "g_rate", icon: "⭐", name: "Оценка гостей 4.5", desc: "Средняя оценка точки за 2 недели — от 4.5 (минимум 5 дней).", cash: 1_000_000, xp: 60, beans: 4 },
+  { id: "g_up1", icon: "🔧", name: "Первое улучшение точки", desc: "Купи любое улучшение филиала.", cash: 40_000, xp: 20, beans: 2 },
+  { id: "g_mgr", icon: "🧑‍💼", name: "Сильный управляющий", desc: "Управляющий с навыком 4★ и выше (при открытии или замена).", cash: 55_000, xp: 25, beans: 3 },
+  { id: "g_week", icon: "📈", name: "Неделя в плюсе", desc: "7 дней подряд точка работает с прибылью.", cash: 75_000, xp: 40, beans: 4 },
+  { id: "g_pop50", icon: "🙂", name: "Постоянные гости пошли", desc: "Постоянный поток точки вырос до половины потолка района.", cash: 45_000, xp: 25, beans: 3 },
+  { id: "g_up3", icon: "🛠️", name: "Три улучшения", desc: "Всего 3 уровня улучшений на точке.", cash: 105_000, xp: 40, beans: 4 },
+  { id: "g_pop90", icon: "🚀", name: "Полная мощность", desc: "Точка вышла на 90% потолка района.", cash: 120_000, xp: 50, beans: 4 },
+  { id: "g_train", icon: "🎓", name: "Управляющий на курсах", desc: "Отправь управляющего на обучение («Вложения сети» или карточка точки).", cash: 45_000, xp: 25, beans: 3 },
+  { id: "g_hood", icon: "🌳", name: "Свой скверик", desc: "Сделай вклад в район точки.", cash: 45_000, xp: 25, beans: 3 },
+  { id: "g_rate", icon: "⭐", name: "Оценка гостей 4,5", desc: "Средняя оценка точки за 2 недели — от 4,5 (минимум 5 дней).", cash: 150_000, xp: 60, beans: 5 },
 ];
 
 // ============================================================
@@ -1068,22 +1084,22 @@ const MAIN_PROJECTS = [
 
 // Цели главной точки. Чашки считаются за всё время круга. Награда: деньги, опыт, зёрна ✨. Проверяются раз в день.
 const MAIN_GOALS = [
-  { id: "m_proj1", icon: "🪧", name: "Первый штендер", desc: "Купи первый проект кофейни.", kind: "proj", n: 1, cash: 150_000, xp: 15, beans: 1 },
-  { id: "m_cups1", icon: "☕", name: "1 500 чашек", desc: "Подай 1 500 чашек за всё время.", kind: "cups", n: 1500, cash: 150_000, xp: 15, beans: 1 },
-  { id: "m_week", icon: "📈", name: "Пять дней в плюсе", desc: "5 дней подряд кофейня закрывается с прибылью.", kind: "plus", n: 5, cash: 150_000, xp: 20, beans: 2 },
-  { id: "m_cups2", icon: "☕", name: "2 500 чашек", desc: "Подай 2 500 чашек за всё время.", kind: "cups", n: 2500, cash: 200_000, xp: 20, beans: 1 },
-  { id: "m_proj3", icon: "⛱️", name: "Кофейню видно с улицы", desc: "Заверши 3 проекта кофейни.", kind: "proj", n: 3, cash: 250_000, xp: 25, beans: 2 },
-  { id: "m_cups3", icon: "☕", name: "3 500 чашек", desc: "Подай 3 500 чашек за всё время.", kind: "cups", n: 3500, cash: 200_000, xp: 20, beans: 2 },
-  { id: "m_cups4", icon: "☕", name: "4 500 чашек", desc: "Подай 4 500 чашек за всё время.", kind: "cups", n: 4500, cash: 200_000, xp: 25, beans: 2 },
-  { id: "m_cups5", icon: "☕", name: "5 500 чашек", desc: "Подай 5 500 чашек за всё время.", kind: "cups", n: 5500, cash: 250_000, xp: 25, beans: 2 },
-  { id: "m_cups6", icon: "☕", name: "7 000 чашек", desc: "Подай 7 000 чашек за всё время.", kind: "cups", n: 7000, cash: 300_000, xp: 30, beans: 2 },
-  { id: "m_proj5", icon: "🥤", name: "Кофейня с характером", desc: "Заверши все 5 проектов.", kind: "proj", n: 5, cash: 400_000, xp: 40, beans: 3 },
-  { id: "m_cups7", icon: "☕", name: "8 500 чашек", desc: "Подай 8 500 чашек за всё время.", kind: "cups", n: 8500, cash: 300_000, xp: 30, beans: 2 },
-  { id: "m_cups8", icon: "☕", name: "10 000 чашек", desc: "Юбилейный стакан: 10 000 чашек.", kind: "cups", n: 10000, cash: 500_000, xp: 50, beans: 4 },
+  { id: "m_proj1", icon: "🪧", name: "Первый штендер", desc: "Купи первый проект кофейни.", kind: "proj", n: 1, cash: 25_000, xp: 15, beans: 2 },
+  { id: "m_cups1", icon: "☕", name: "1 500 чашек", desc: "Подай 1 500 чашек за всё время.", kind: "cups", n: 1500, cash: 25_000, xp: 15, beans: 2 },
+  { id: "m_week", icon: "📈", name: "Пять дней в плюсе", desc: "5 дней подряд кофейня закрывается с прибылью.", kind: "plus", n: 5, cash: 25_000, xp: 20, beans: 3 },
+  { id: "m_cups2", icon: "☕", name: "2 500 чашек", desc: "Подай 2 500 чашек за всё время.", kind: "cups", n: 2500, cash: 30_000, xp: 20, beans: 2 },
+  { id: "m_proj3", icon: "⛱️", name: "Кофейню видно с улицы", desc: "Заверши 3 проекта кофейни.", kind: "proj", n: 3, cash: 40_000, xp: 25, beans: 3 },
+  { id: "m_cups3", icon: "☕", name: "3 500 чашек", desc: "Подай 3 500 чашек за всё время.", kind: "cups", n: 3500, cash: 30_000, xp: 20, beans: 3 },
+  { id: "m_cups4", icon: "☕", name: "4 500 чашек", desc: "Подай 4 500 чашек за всё время.", kind: "cups", n: 4500, cash: 30_000, xp: 25, beans: 3 },
+  { id: "m_cups5", icon: "☕", name: "5 500 чашек", desc: "Подай 5 500 чашек за всё время.", kind: "cups", n: 5500, cash: 40_000, xp: 25, beans: 3 },
+  { id: "m_cups6", icon: "☕", name: "7 000 чашек", desc: "Подай 7 000 чашек за всё время.", kind: "cups", n: 7000, cash: 45_000, xp: 30, beans: 3 },
+  { id: "m_proj5", icon: "🥤", name: "Кофейня с характером", desc: "Заверши все 5 проектов.", kind: "proj", n: 5, cash: 60_000, xp: 40, beans: 4 },
+  { id: "m_cups7", icon: "☕", name: "8 500 чашек", desc: "Подай 8 500 чашек за всё время.", kind: "cups", n: 8500, cash: 45_000, xp: 30, beans: 3 },
+  { id: "m_cups8", icon: "☕", name: "10 000 чашек", desc: "Юбилейный стакан: 10 000 чашек.", kind: "cups", n: 10000, cash: 75_000, xp: 50, beans: 5 },
 ];
 // Дальше — «юбилейные стаканы»: маленькая веха каждые 1 500 чашек, чтобы и в поздней игре впереди всегда была близкая цель
 for (let n = 11500; n <= 70000; n += 1500) {
-  MAIN_GOALS.push({ id: `m_j${n}`, icon: "🎉", name: `Юбилей: ${n.toLocaleString("ru-RU")} чашек`, desc: "Угости город ещё полутора тысячами чашек.", kind: "cups", n, cash: 250_000, xp: 15, beans: 1 });
+  MAIN_GOALS.push({ id: `m_j${n}`, icon: "🎉", name: `Юбилей: ${n.toLocaleString("ru-RU")} чашек`, desc: "Угости город ещё полутора тысячами чашек.", kind: "cups", n, cash: 40_000, xp: 15, beans: 2 });
 }
 // Подсказки «куда тратить» показываются столько дней после открытия второй точки
 const SPEND_HINT_DAYS = 14;
@@ -1175,7 +1191,7 @@ const CHAINS = [
         { when: (c) => c.flags.helped === true,
           icon: "💒", type: "good", title: "Они вернулись!",
           text: "Та самая пара женится и хочет заказать у вас кофе-бар на свадьбу на 120 гостей. «Без вас ничего бы не было!»",
-          choices: [{ label: "Взять заказ (+280 000 ₸)", effects: [{ kind: "cash", value: 280_000 }, { kind: "traffic", value: 6, days: 10 }] }] },
+          choices: [{ label: "Взять заказ (+110 000 ₸)", effects: [{ kind: "cash", value: 110_000 }, { kind: "traffic", value: 6, days: 10 }] }] },
         { when: () => true,
           icon: "💒", type: "good", title: "Открытка от молодожёнов",
           text: "Пришла открытка: «Спасибо, что помогли! Мы теперь ваши постоянные гости».",
@@ -1239,11 +1255,11 @@ const CHAINS = [
         { when: (c) => c.flags.tent && c.quality >= 65,
           icon: "🎪", type: "good", title: "Фестиваль: успех!",
           text: "Очередь к вашей палатке была самой длинной. Продали 400 стаканов, раздали визитки.",
-          choices: [{ label: "Считаем выручку (+380 000 ₸)", effects: [{ kind: "cash", value: 380_000 }, { kind: "pop", value: 8 }, { kind: "capacity", value: -40, days: 1 }] }] },
+          choices: [{ label: "Считаем выручку (+150 000 ₸)", effects: [{ kind: "cash", value: 150_000 }, { kind: "pop", value: 8 }, { kind: "capacity", value: -40, days: 1 }] }] },
         { when: (c) => c.flags.tent,
           icon: "🎪", type: "bad", title: "Фестиваль: так себе",
           text: "Рядом стояли обжарщики со specialty — люди шли к ним. Продали немного.",
-          choices: [{ label: "Опыт тоже ценен (+90 000 ₸)", effects: [{ kind: "cash", value: 90_000 }, { kind: "capacity", value: -40, days: 1 }] }] },
+          choices: [{ label: "Опыт тоже ценен (+40 000 ₸)", effects: [{ kind: "cash", value: 40_000 }, { kind: "capacity", value: -40, days: 1 }] }] },
         { when: () => true,
           icon: "🎪", type: "good", title: "Фестиваль прошёл",
           text: "Ты погулял, попробовал кофе конкурентов и познакомился с обжарщиками. Появились идеи.",
@@ -1257,7 +1273,7 @@ const CHAINS = [
 //  Ежедневный бонус за вход (по реальным дням)
 // ============================================================
 const DAILY = {
-  rewards: [20_000, 30_000, 40_000, 50_000, 70_000, 90_000, 200_000], // 1-й … 7-й день серии
+  rewards: [3_000, 4_000, 5_000, 6_000, 8_000, 10_000, 25_000], // 1-й … 7-й день серии
   chestDay: 7,
 };
 
@@ -1302,7 +1318,7 @@ CHAINS.push(
     back: { variants: [
       { when: (c) => c.flags.lent && Math.random() < 0.8, icon: "💌", type: "good", title: "Друг вернул долг",
         text: "Вернул с благодарностью и ещё привёл всю свою семью на кофе: «Ты настоящий друг».",
-        choices: [{ label: "Рад помочь (+330 000 ₸)", effects: [{ kind: "cash", value: 330_000 }, { kind: "pop", value: 4 }] }] },
+        choices: [{ label: "Рад помочь (+130 000 ₸)", effects: [{ kind: "cash", value: 130_000 }, { kind: "pop", value: 4 }] }] },
       { when: () => true, icon: "📵", type: "bad", title: "Друг пропал",
         text: "Не отвечает на звонки. Деньги, похоже, не вернутся. Зато совесть чиста.",
         choices: [{ label: "Бывает", effects: [] }] },
@@ -1317,10 +1333,10 @@ CHAINS.push(
     result: { variants: [
       { when: (c) => c.quality >= 62, icon: "💰", type: "good", title: "Островок окупился",
         text: "Месяц на фудкорте: очереди, новые гости узнали про Aura02.",
-        choices: [{ label: "Забрать выручку (+1 100 000 ₸)", effects: [{ kind: "cash", value: 1_100_000 }, { kind: "pop", value: 6 }] }] },
+        choices: [{ label: "Забрать выручку (+440 000 ₸)", effects: [{ kind: "cash", value: 440_000 }, { kind: "pop", value: 6 }] }] },
       { when: () => true, icon: "📉", type: "bad", title: "Островок еле окупился",
         text: "Гости фудкорта хотели дешёвый и быстрый кофе, а качество было так себе.",
-        choices: [{ label: "Хоть в ноль (+520 000 ₸)", effects: [{ kind: "cash", value: 520_000 }] }] },
+        choices: [{ label: "Хоть в ноль (+210 000 ₸)", effects: [{ kind: "cash", value: 210_000 }] }] },
     ] } } },
   { id: "merch", char: "creative", minDay: 25, repeatable: false, steps: {
     start: { icon: "👕", type: "good", title: "Мерч Aura02",
@@ -1332,10 +1348,10 @@ CHAINS.push(
     result: { variants: [
       { when: () => Math.random() < 0.7, icon: "🔥", type: "good", title: "Дроп разлетелся",
         text: "Худи раскупили за два дня, в сторис — люди в мерче Aura02 с твоим кофе.",
-        choices: [{ label: "Ещё! (+480 000 ₸)", effects: [{ kind: "cash", value: 480_000 }, { kind: "traffic", value: 12, days: 14 }] }] },
+        choices: [{ label: "Ещё! (+190 000 ₸)", effects: [{ kind: "cash", value: 190_000 }, { kind: "traffic", value: 12, days: 14 }] }] },
       { when: () => true, icon: "📦", type: "bad", title: "Продали половину",
         text: "Шопперы ушли, худи остались. Раздадим команде.",
-        choices: [{ label: "Ладно (+150 000 ₸)", effects: [{ kind: "cash", value: 150_000 }] }] },
+        choices: [{ label: "Ладно (+60 000 ₸)", effects: [{ kind: "cash", value: 60_000 }] }] },
     ] } } },
   { id: "lottery", char: "lucky", minDay: 10, repeatable: false, steps: {
     start: { icon: "🎟️", type: "good", title: "Забытый лотерейный билет",
@@ -1347,9 +1363,9 @@ CHAINS.push(
     result: { variants: [
       { when: () => Math.random() < 0.18, icon: "🤑", type: "good", title: "Джекпот!",
         text: "Не может быть! Билет выигрышный. Везунчик — он и есть везунчик.",
-        choices: [{ label: "Забрать 1 500 000 ₸", effects: [{ kind: "cash", value: 1_500_000 }] }] },
+        choices: [{ label: "Забрать 600 000 ₸", effects: [{ kind: "cash", value: 600_000 }] }] },
       { when: () => Math.random() < 0.5, icon: "🎉", type: "good", title: "Небольшой выигрыш",
-        text: "Мелочь, а приятно.", choices: [{ label: "+50 000 ₸", effects: [{ kind: "cash", value: 50_000 }] }] },
+        text: "Мелочь, а приятно.", choices: [{ label: "+20 000 ₸", effects: [{ kind: "cash", value: 20_000 }] }] },
       { when: () => true, icon: "🙃", type: "bad", title: "Пусто",
         text: "«Повезёт в следующий раз». Ну хоть кофе вкусный.", choices: [{ label: "Эх", effects: [] }] },
     ] } } },
@@ -1378,8 +1394,8 @@ const CHAIN_REPEAT_AFTER = 120; // через сколько дней обычн
 // ============================================================
 const DIFFICULTY = {
   easy:   { icon: "🌱", name: "Лёгкая",  desc: "12 млн на старте, гостей больше, себестоимость и аренда ниже, без НДС.", money: 12_000_000, traffic: 1.12, badEvents: 0.6, costs: 0.87, rent: 0.85, noVat: true },
-  normal: { icon: "☕", name: "Обычная", desc: "10,3 млн и экономика как в жизни: чистыми 8–15%.",                    money: 10_300_000, traffic: 1,    badEvents: 1,   costs: 1 },
-  hard:   { icon: "🔥", name: "Сложная", desc: "10 млн, неприятности чаще, закупки дорожают каждый месяц, конкуренты злее.", money: 10_000_000, traffic: 1, badEvents: 1.3, costs: 1, inflation: 0.0025, inflationCap: 0.05, rival: 1.2 },
+  normal: { icon: "☕", name: "Обычная", desc: "10,3 млн и экономика как в жизни: чистыми 8–15%.",                    money: 10_300_000, traffic: 1.04, badEvents: 1,   costs: 0.94 },
+  hard:   { icon: "🔥", name: "Сложная", desc: "10 млн, неприятности чаще, закупки дорожают каждый месяц, конкуренты злее.", money: 10_000_000, traffic: 1.04, badEvents: 1.3, costs: 0.93, inflation: 0.0025, inflationCap: 0.05, rival: 1.2 },
 };
 
 // ============================================================
@@ -1408,77 +1424,82 @@ const XP = {
 //   { type: "perk", icon, name, desc, fx: { trafficPct|quality|popGrowth: N } } — постоянный бонус
 // Всё, чего нет в таблице, доступно с 1-го уровня. Новые награды этапов 2–7 (гости, города, ...)
 // добавляются сюда же: { type: "guest"|"city"|..., id, icon, name, kind, where? } — карточка и замок заработают сами.
-const LEVEL_STEPS = [28, 27, 55, 80, 120]; // шаг до уровней 2…6
-const LEVEL_GROWTH = 1.15;                 // дальше каждый шаг больше на 15%
+const LEVEL_STEPS = [30, 45, 100, 180, 300, 320, 380, 480, 440]; // шаг до уровней 2…10 (за 30 дней — не выше 7–8-го)
+const LEVEL_LATE_STEP = 240;               // с 11-го уровня шаг считаем от этого числа…
+const LEVEL_GROWTH = 1.15;                 // …и каждый следующий больше на 15%
+const LEVEL_BEANS = 3;                     // зёрна ✨ за уровень (вместо денег)
+// Прежние пороги (до этапа 21) — для переноса опыта старых сохранений
+const LEVEL_STEPS_V1 = [28, 27, 55, 80, 120];
 const LEVEL_ROWS = [
-  { title: "Открытие", text: "Двери открыты, вывеска горит.", cash: 0, unlock: [] },
-  { title: "Первые постоянные", text: "Кто-то вернулся во второй раз. Это уже что-то!", cash: 30_000,
+  { title: "Открытие", text: "Двери открыты, вывеска горит.", unlock: [] },
+  { title: "Первые постоянные", text: "Кто-то вернулся во второй раз. Это уже что-то!",
     unlock: [{ type: "drink", id: "raf" }, { type: "plan", id: "flyers" }, { type: "upgrade", id: "owner_skill" }, { type: "feature", id: "quests", icon: "📋", name: "Задания дня и зёрна ✨", kind: "3 задания в день, недельный трек, магазин зёрен", where: "open-quests" }] },
-  { title: "Запах свежего кофе", text: "Прохожие замедляют шаг у твоей двери.", cash: 35_000,
+  { title: "Запах свежего кофе", text: "Прохожие замедляют шаг у твоей двери.",
     unlock: [{ type: "feature", id: "peak", icon: "🔥", name: "Час пик", kind: "Мини-игра за стойкой: утром", where: null }, { type: "drink", id: "tea" }, { type: "upgrade", id: "train_staff" }, { type: "upgrade", id: "helper" }] },
-  { title: "Своя кофейня", text: "Пора сделать место по-настоящему своим.", cash: 40_000,
+  { title: "Своя кофейня", text: "Пора сделать место по-настоящему своим.",
     unlock: [{ type: "feature", id: "album", icon: "📖", name: "Альбом гостей", kind: "Постоянные гости с ⭐ и коллекция", where: "open-album" }, { type: "decor", id: "painting" }, { type: "theme", id: "scandi" }] },
-  { title: "Район заметил", text: "Про тебя пишут в местных чатах.", cash: 50_000,
+  { title: "Район заметил", text: "Про тебя пишут в местных чатах.",
     unlock: [{ type: "feature", id: "peak2", icon: "🥪", name: "Обеденный час пик", kind: "Второй час пик в день", where: null }, { type: "drink", id: "flat" }, { type: "plan", id: "happy" }, { type: "upgrade", id: "hire_barista" }, { type: "upgrade", id: "loyalty" }] },
-  { title: "Бариста со стажем", text: "Руки сами знают, как держать питчер.", cash: 55_000,
+  { title: "Бариста со стажем", text: "Руки сами знают, как держать питчер.",
     unlock: [{ type: "drink", id: "matcha" }, { type: "decor", id: "cat" }, { type: "upgrade", id: "smm" }] },
-  { title: "Любимое место", text: "Тебе машут из окон соседних домов.", cash: 60_000,
+  { title: "Любимое место", text: "Тебе машут из окон соседних домов.",
     unlock: [{ type: "drink", id: "cocoa" }, { type: "upgrade", id: "pastry_up" }, { type: "theme", id: "loft" }] },
-  { title: "Очередь за дверью", text: "В обед у стойки уже не протолкнуться.", cash: 70_000,
+  { title: "Очередь за дверью", text: "В обед у стойки уже не протолкнуться.",
     unlock: [{ type: "plan", id: "tasting" }, { type: "upgrade", id: "seasonal" }, { type: "decor", id: "shelf" }] },
-  { title: "Фирменный вкус", text: "Твой кофе узнают с закрытыми глазами.", cash: 80_000,
+  { title: "Фирменный вкус", text: "Твой кофе узнают с закрытыми глазами.",
     unlock: [{ type: "drink", id: "ice_latte" }, { type: "upgrade", id: "grinder_up" }, { type: "theme", id: "emerald" }, { type: "feature", id: "pt2", icon: "🏙️", name: "Вторая точка — сеть кофеен", kind: "Карта города: открой кофейню в новом районе", where: "open-network" }] },
-  { title: "Местная легенда", text: "Таксисты называют твой адрес вместо ориентира.", cash: 100_000,
+  { title: "Местная легенда", text: "Таксисты называют твой адрес вместо ориентира.",
     unlock: [{ type: "upgrade", id: "machine_up" }, { type: "decor", id: "neon" }] },
-  { title: "Про нас пишут", text: "Блогеры приходят сами, без приглашений.", cash: 110_000,
+  { title: "Про нас пишут", text: "Блогеры приходят сами, без приглашений.",
     unlock: [{ type: "upgrade", id: "delivery" }, { type: "decor", id: "vinyl" }, { type: "theme", id: "terra" }, { type: "feature", id: "pt3", icon: "🏙️", name: "Третья точка", kind: "Карта города: открой кофейню в новом районе", where: "open-network" }] },
-  { title: "Кофейный бренд", text: "Aura02 — это уже марка, а не просто вывеска.", cash: 130_000,
+  { title: "Кофейный бренд", text: "Aura02 — это уже марка, а не просто вывеска.",
     unlock: [{ type: "plan", id: "deep_clean" }, { type: "upgrade", id: "terrace" }] },
-  { title: "Гостей знают по именам", text: "Ты помнишь, кто пьёт овсяный раф без сахара.", cash: 160_000,
+  { title: "Гостей знают по именам", text: "Ты помнишь, кто пьёт овсяный раф без сахара.",
     unlock: [{ type: "perk", icon: "📣", name: "Слава в районе", desc: "+2% гостей навсегда", fx: { trafficPct: 2 } }, { type: "feature", id: "pt4", icon: "🏙️", name: "Четвёртая точка", kind: "Карта города: открой кофейню в новом районе", where: "open-network" }] },
-  { title: "Мастер своего дела", text: "Новички приходят учиться у твоей команды.", cash: 180_000,
+  { title: "Мастер своего дела", text: "Новички приходят учиться у твоей команды.",
     unlock: [{ type: "perk", icon: "🎓", name: "Опытные руки", desc: "+1 к качеству кофе навсегда", fx: { quality: 1 } }] },
-  { title: "Хиты сезона", text: "Каждое новое меню — событие в районе.", cash: 200_000,
+  { title: "Хиты сезона", text: "Каждое новое меню — событие в районе.",
     unlock: [{ type: "perk", icon: "💌", name: "Гости зовут друзей", desc: "Постоянные гости растут чуть быстрее", fx: { popGrowth: 0.3 } }, { type: "feature", id: "pt5", icon: "🏙️", name: "Пятая точка", kind: "Карта города: открой кофейню в новом районе", where: "open-network" }] },
-  { title: "Уважаемая точка", text: "Соседи-кафе берут с тебя пример.", cash: 220_000,
+  { title: "Уважаемая точка", text: "Соседи-кафе берут с тебя пример.",
     unlock: [{ type: "perk", icon: "🗞️", name: "Статья в районной газете", desc: "+2% гостей навсегда", fx: { trafficPct: 2 } }] },
-  { title: "Кофейная династия", text: "Зерно привозят прямо к двери — по твоему вкусу.", cash: 240_000,
+  { title: "Кофейная династия", text: "Зерно привозят прямо к двери — по твоему вкусу.",
     unlock: [{ type: "perk", icon: "🫘", name: "Свои поставщики", desc: "+2 к качеству кофе навсегда", fx: { quality: 2 } }] },
-  { title: "Мечта гурмана", text: "Про твой флэт уайт спорят в соцсетях.", cash: 260_000,
+  { title: "Мечта гурмана", text: "Про твой флэт уайт спорят в соцсетях.",
     unlock: [{ type: "perk", icon: "🤝", name: "Клуб постоянных", desc: "Постоянные гости растут чуть быстрее", fx: { popGrowth: 0.3 } }, { type: "feature", id: "pt6", icon: "🏙️", name: "Шестая точка", kind: "Карта города: открой кофейню в новом районе", where: "open-network" }] },
-  { title: "Знак качества", text: "Проверяющие приходят выпить кофе, а не штрафовать.", cash: 280_000,
+  { title: "Знак качества", text: "Проверяющие приходят выпить кофе, а не штрафовать.",
     unlock: [{ type: "perk", icon: "📺", name: "Сюжет по ТВ", desc: "+3% гостей навсегда", fx: { trafficPct: 3 } }] },
-  { title: "Икона района", text: "Без твоей кофейни район — не район.", cash: 400_000,
+  { title: "Икона района", text: "Без твоей кофейни район — не район.",
     unlock: [{ type: "perk", icon: "🏅", name: "Знак качества", desc: "+2 к качеству кофе навсегда", fx: { quality: 2 } }] },
-  { title: "Сеть на горизонте", text: "Инвесторы стали звонить сами.", cash: 300_000,
+  { title: "Сеть на горизонте", text: "Инвесторы стали звонить сами.",
     unlock: [{ type: "perk", icon: "📞", name: "Поток рекомендаций", desc: "Постоянные гости растут чуть быстрее", fx: { popGrowth: 0.3 } }, { type: "feature", id: "pt7", icon: "🏙️", name: "Седьмая точка", kind: "Карта города: открой кофейню в новом районе", where: "open-network" }] },
-  { title: "Хозяин положения", text: "Ты знаешь свой район лучше его жителей.", cash: 320_000,
+  { title: "Хозяин положения", text: "Ты знаешь свой район лучше его жителей.",
     unlock: [{ type: "perk", icon: "🗺️", name: "Местная карта", desc: "+2% гостей навсегда", fx: { trafficPct: 2 } }] },
-  { title: "Золотая чашка", text: "Твоя чашка — награда на фестивале.", cash: 340_000,
+  { title: "Золотая чашка", text: "Твоя чашка — награда на фестивале.",
     unlock: [{ type: "perk", icon: "🏆", name: "Золотая чашка", desc: "+1 к качеству кофе навсегда", fx: { quality: 1 } }] },
-  { title: "Кофейный магнат", text: "Журналисты спрашивают рецепт успеха.", cash: 360_000,
+  { title: "Кофейный магнат", text: "Журналисты спрашивают рецепт успеха.",
     unlock: [{ type: "perk", icon: "💼", name: "Деловая репутация", desc: "Постоянные гости растут чуть быстрее", fx: { popGrowth: 0.3 } }, { type: "feature", id: "pt8", icon: "🏙️", name: "Восьмая точка — весь город", kind: "Карта города: открой кофейню в новом районе", where: "open-network" }] },
-  { title: "Звезда города", text: "Тебя узнают на улице.", cash: 380_000,
+  { title: "Звезда города", text: "Тебя узнают на улице.",
     unlock: [{ type: "perk", icon: "🌟", name: "Звёздный статус", desc: "+2% гостей навсегда", fx: { trafficPct: 2 } }] },
-  { title: "Эталон вкуса", text: "Новые бариста мечтают попасть к тебе.", cash: 400_000,
+  { title: "Эталон вкуса", text: "Новые бариста мечтают попасть к тебе.",
     unlock: [{ type: "perk", icon: "👨‍🍳", name: "Школа Aura02", desc: "+1 к качеству кофе навсегда", fx: { quality: 1 } }] },
-  { title: "Империя в зёрнах", text: "Зерно из Эфиопии — только для тебя.", cash: 420_000,
+  { title: "Империя в зёрнах", text: "Зерно из Эфиопии — только для тебя.",
     unlock: [{ type: "perk", icon: "🌍", name: "Прямые поставки", desc: "Постоянные гости растут чуть быстрее", fx: { popGrowth: 0.3 } }] },
-  { title: "Легенда города", text: "Про тебя снимают документальный ролик.", cash: 440_000,
+  { title: "Легенда города", text: "Про тебя снимают документальный ролик.",
     unlock: [{ type: "perk", icon: "🎬", name: "Документальный фильм", desc: "+3% гостей навсегда", fx: { trafficPct: 3 } }] },
-  { title: "Кофейный гуру", text: "Тебя зовут читать лекции в университете.", cash: 460_000,
+  { title: "Кофейный гуру", text: "Тебя зовут читать лекции в университете.",
     unlock: [{ type: "perk", icon: "📚", name: "Лекции для начинающих", desc: "+2 к качеству кофе навсегда", fx: { quality: 2 } }] },
-  { title: "Aura02 — номер один", text: "Лучшая кофейня города. Что дальше?", cash: 1_000_000,
+  { title: "Aura02 — номер один", text: "Лучшая кофейня города. Что дальше?",
     unlock: [{ type: "perk", icon: "👑", name: "Корона города", desc: "Постоянные гости растут чуть быстрее", fx: { popGrowth: 0.3 } }] },
 ];
 const LEVELS = (() => {
   let xp = 0, step = LEVEL_STEPS[LEVEL_STEPS.length - 1];
   return LEVEL_ROWS.map((r, i) => {
     if (i > 0) {
-      step = i <= LEVEL_STEPS.length ? LEVEL_STEPS[i - 1] : Math.round(step * LEVEL_GROWTH / 10) * 10;
+      if (i <= LEVEL_STEPS.length) step = LEVEL_STEPS[i - 1];
+      else step = i === LEVEL_STEPS.length + 1 ? LEVEL_LATE_STEP : Math.round(step * LEVEL_GROWTH / 10) * 10;
       xp += step;
     }
-    return { lvl: i + 1, xp, ...r };
+    return { lvl: i + 1, xp, beans: i ? LEVEL_BEANS : 0, ...r };
   });
 })();
 
@@ -1511,7 +1532,7 @@ const PEAK = {
   tipScale: [0.3, 3],
   minGuests: 3,           // меньше гостей обслужено — бонус/штраф выручки не считается
   rating: { ok: 0.015, bad: 0.03, min: -0.2, max: 0.2 }, // изменение оценки дня за довольного / ушедшего злым гостя (критик ×3)
-  xpOrder: 1, xpBonus: 8, // XP за верный заказ и бонус за долю довольных
+  xpOrder: 0.5, xpBonus: 5, // XP за верный заказ и бонус за долю довольных
   reg: { chance: 0.5, pay: 1.8, patience: 1.25, rating: 1 }, // постоянный гость с ⭐ в часе пик (js/guests.js): шанс за пик, чаевые, терпение
   // самый первый час пик — тренировка (этап 20): терпение и паузы длиннее, меньше гостей сразу, без особых гостей и без штрафов
   train: { patience: 2.2, arrive: 1.7, maxQueue: 2 },
@@ -1554,12 +1575,12 @@ const GUESTS = {
     rare: { name: "Редкий", weight: 5 },
     legend: { name: "Легендарный", weight: 2 },
   },
-  friendCash: { common: 30_000, rare: 70_000, legend: 200_000 }, // подарок при 3-й дружбе
+  friendCash: { common: 3_000, rare: 7_000, legend: 20_000 }, // подарок при 3-й дружбе
   // Награды за число гостей с дружбой 3
   rewards: [
-    { n: 6, beans: 8, icon: "🥉", name: "Свои люди", cash: 250_000, xp: 60, fx: { trafficPct: 1 }, desc: "+1% гостей навсегда" },
-    { n: 12, beans: 20, icon: "🥈", name: "Кофейная семья", cash: 700_000, xp: 150, fx: { trafficPct: 1, quality: 1 }, desc: "+1% гостей и +1 к качеству навсегда" },
-    { n: 24, beans: 50, icon: "🥇", name: "Весь город — друзья", cash: 2_000_000, xp: 400, fx: { trafficPct: 3, popGrowth: 0.5 }, desc: "+3% гостей и быстрее растут постоянные" },
+    { n: 6, beans: 8, icon: "🥉", name: "Свои люди", cash: 25_000, xp: 60, fx: { trafficPct: 1 }, desc: "+1% гостей навсегда" },
+    { n: 12, beans: 20, icon: "🥈", name: "Кофейная семья", cash: 70_000, xp: 150, fx: { trafficPct: 1, quality: 1 }, desc: "+1% гостей и +1 к качеству навсегда" },
+    { n: 24, beans: 50, icon: "🥇", name: "Весь город — друзья", cash: 200_000, xp: 400, fx: { trafficPct: 3, popGrowth: 0.5 }, desc: "+3% гостей и быстрее растут постоянные" },
   ],
 };
 // Что значат ключи бонусов. Подключены в экономику: shopStats / simulateDay / startDay (core.js, sim.js), addXp (level.js), час пик (peak.js).
@@ -1570,6 +1591,8 @@ const GUEST_FX = {
   blogger: "% к шансу блогера в день", dayTips: "₸ чаевых в день",
 };
 
+// Женские имена среди постоянных — для верной формы глаголов («заходила», «ушла»).
+const REG_FEMALE = ["aigul", "raya", "dinara", "gulmira", "elvira", "zhanar", "lena", "alfiya", "zarina", "kamila", "madina", "gulnara_winter", "aliya", "zhanel", "gulnara", "dilnoza", "irina", "accountant", "architect", "aizhan_as", "bota_sh", "aliya_sh", "aiko_du"];
 const REGULARS = [
   // ---------- Обычные ----------
   { id: "aigul", icon: "👩‍🏫", name: "Айгуль Сериковна", title: "учительница из школы за углом", rarity: "common", fav: "cappuccino",
@@ -1585,7 +1608,7 @@ const REGULARS = [
     clue: "«Мне что-нибудь горячее и без этой вашей кислоты».", hint: "Не кофе вовсе — просто хороший горячий чай.",
     story: ["«Внучок, не бегай! Ой, здравствуйте. А у вас тут тепло, можно мы посидим?»", "«Принесла вам пирожки. Не отказывайтесь, я весь вечер лепила. Кофе я не пью — сердце!»", "«Я всем во дворе про вас рассказала. Теперь у вас половина лавочки — наши»."],
     cond: { dist: "embank" },
-    bonus: { icon: "🥟", name: "Бабушкины пирожки", desc: "Постоянные гости растут быстрее (+0.4)", fx: { popGrowth: 0.4 } } },
+    bonus: { icon: "🥟", name: "Бабушкины пирожки", desc: "Постоянные гости растут быстрее (+0,4)", fx: { popGrowth: 0.4 } } },
   { id: "bakhyt", icon: "🚕", name: "Бахытжан", title: "таксист, знает каждую яму в городе", rarity: "common", fav: "espresso",
     clue: "«Мне быстро, коротко и по делу — клиент ждёт».", hint: "Самая маленькая чашка с самым крепким кофе.",
     story: ["«Брат, мне двойной на ходу! Нет, не двойной — просто покрепче. Я за рулём весь день».", "«Вёз вчера пассажира, говорю: „Знаю лучшую кофейню“. Он вышел у вас. Бесплатная реклама!»", "«Теперь, если спросят адрес „где вкусно“, я везу к вам. Без комиссии, слово таксиста»."],
@@ -1641,7 +1664,7 @@ const REGULARS = [
   { id: "lena", icon: "📸", name: "Лена", title: "фуд-блогер с кольцевой лампой", rarity: "rare", fav: "cappuccino",
     clue: "«Мне то, что красиво выходит на фото. Сердечко на пенке — обязательно!»", hint: "Классика с пенкой, на которой рисуют узоры.",
     story: ["«Только не двигайте чашку! Свет идеальный. Три, два, один… ой, остыл. Ничего, повторим».", "«Выложила сторис. Тридцать тысяч просмотров! Просили подпись: „Куда это?“ Я написала: „Секрет“».", "«Теперь я ваш официальный фотограф. Не за деньги, за кофе. Это дороже»."],
-    cond: { dist: "mall",  rating: 4.5 }, condText: "Приходит, если оценка гостей за неделю 4.5+ — другие места не снимает.",
+    cond: { dist: "mall",  rating: 4.5 }, condText: "Приходит, если оценка гостей за неделю 4,5+ — другие места не снимает.",
     bonus: { icon: "📱", name: "Сторис Лены", desc: "+5% к шансу блогера в день", fx: { blogger: 5 } } },
   { id: "nurlan", icon: "👨‍💼", name: "Нурлан Маратович", title: "банкир, всегда в костюме", rarity: "rare", fav: "americano",
     clue: "«Без сахара, без молока, без эмоций. Я человек цифр».", hint: "Просто чёрный кофе — американо.",
@@ -1652,12 +1675,12 @@ const REGULARS = [
     clue: "«Только не крепкий. У меня дома пять кошек — нервов не остаётся».", hint: "Успокаивающий горячий чай.",
     story: ["«Это ваш кот? Какой красавец! Мррр… ой, это я. Привет, котик!»", "«Принесла ему вкусняшек. Можно? Он же в хороших руках. А руки у вас хорошие».", "«Я теперь ваш кошачий партнёр. Рассказываю всем: „кофейня с котом“ — это знак качества»."],
     cond: { decor: "cat" }, condText: "Приходит только в кофейню, где живёт кот-талисман.",
-    bonus: { icon: "🐾", name: "Кошачий клуб", desc: "Постоянные гости растут быстрее (+0.5)", fx: { popGrowth: 0.5 } } },
+    bonus: { icon: "🐾", name: "Кошачий клуб", desc: "Постоянные гости растут быстрее (+0,5)", fx: { popGrowth: 0.5 } } },
   { id: "anvar", icon: "🧑‍🔬", name: "Анвар", title: "химик, придирчив до слёз", rarity: "rare", fav: "flat",
     clue: "«Идеальная пропорция: кофе — два, молоко — один. Я проверю».", hint: "Двойная порция кофе с малым количеством молока.",
     story: ["«Температура воды? 92? Хм. Допустим. Я измерю ещё раз у себя в лаборатории».", "«Мои студенты по вторникам пьют только здесь. Я не рекомендовал, они сами. Видимо, вкусно».", "«Вердикт: высшая оценка. Можете повесить на стену. Я распишусь»."],
     cond: { dist: "tech",  quality: 70 }, condText: "Придирчив: приходит только когда качество кофе 70+.",
-    bonus: { icon: "🧪", name: "Лабораторная проверка", desc: "+0.1 к оценке гостей за день", fx: { ratingAdd: 0.1 } } },
+    bonus: { icon: "🧪", name: "Лабораторная проверка", desc: "+0,1 к оценке гостей за день", fx: { ratingAdd: 0.1 } } },
   { id: "zarina", icon: "🎤", name: "Зарина", title: "ведущая радио «Утро-FM»", rarity: "rare", fav: "raf",
     clue: "«Люблю, когда в чашке — праздник и немножко ванили».", hint: "Раф: сливки, ваниль, нежная пенка.",
     story: ["«Это что, винил? Настоящий?! Я бы здесь вела эфир, честное слово».", "«Упомянула вас в эфире, между прогнозом и пробками. Слушатели в пробках теперь едут к вам».", "«Хотите, объявим конкурс? „Угадай песню — получи раф“. У меня слушателей много!»"],
@@ -1673,8 +1696,8 @@ const REGULARS = [
   { id: "serikbai", icon: "🕵️", name: "Серикбай-ага", title: "бывший ресторанный критик, которого все боятся", rarity: "legend", fav: "espresso",
     clue: "«Про кофейню судят по эспрессо. Остальное — декорации».", hint: "Самый маленький и самый честный напиток в меню.",
     story: ["«Не волнуйтесь. Я здесь инкогнито. Все так говорят, но я правда инкогнито. Эспрессо, будьте добры».", "«Тридцать лет я писал рецензии, от которых плакали повара. Ваша — будет короткой. И доброй».", "«Рецензия опубликована. Заголовок: „Наконец-то“. Вы знаете, что это значит»."],
-    cond: { dist: "center",  rating: 4.7, level: 12 }, condText: "Критик приходит только в кофейню с оценкой гостей 4.7+ (с 12-го уровня).",
-    bonus: { icon: "📰", name: "Рецензия критика", desc: "+0.2 к оценке гостей за день", fx: { ratingAdd: 0.2 } } },
+    cond: { dist: "center",  rating: 4.7, level: 12 }, condText: "Критик приходит только в кофейню с оценкой гостей 4,7+ (с 12-го уровня).",
+    bonus: { icon: "📰", name: "Рецензия критика", desc: "+0,2 к оценке гостей за день", fx: { ratingAdd: 0.2 } } },
   { id: "kamila", icon: "🎬", name: "Камила", title: "актриса, снимается в сериале", rarity: "legend", fav: "matcha",
     clue: "«Сегодня сцена на природе… хочу что-то зелёное, как весенний лес».", hint: "Японский зелёный напиток из порошка, с молоком.",
     story: ["«Тсс! Меня могут узнать. Я в очках и кепке. Что значит „в очках вас и узнали“?»", "«Режиссёр просил найти локацию для сцены. Я сказала: знаю идеальное место. Съёмки у вас в четверг!»", "«Ваша кофейня в сериале. Пять секунд в кадре, но это лучшие пять секунд моей жизни»."],
@@ -1684,11 +1707,11 @@ const REGULARS = [
     clue: "«Настоящий чай — как разговор: тёплый и неспешный».", hint: "Горячий чай, обычный чёрный.",
     story: ["«Здесь когда-то была булочная. Я бегал сюда за хлебом. Тёплым, прямо из печи».", "«Расскажу тебе секрет, сынок: хороший человек — это тот, кто налил чаю, не спросив, зачем пришёл».", "«Благословляю твою кофейню. Она будет жить долго. А я пока ещё поживу — приходить буду»."],
     cond: { dist: "embank",  season: "winter", level: 10 }, condText: "Выходит из дома только зимой, и только в очень уважаемое место (с 10-го уровня).",
-    bonus: { icon: "🤲", name: "Благословение аксакала", desc: "+3% гостей в день и +0.4 к росту постоянных", fx: { trafficPct: 3, popGrowth: 0.4 } } },
+    bonus: { icon: "🤲", name: "Благословение аксакала", desc: "+3% гостей в день и +0,4 к росту постоянных", fx: { trafficPct: 3, popGrowth: 0.4 } } },
   { id: "rustem", icon: "🤴", name: "Рустем", title: "владелец сети кофеен из другого города — инкогнито", rarity: "legend", fav: "flat",
     clue: "«Профессионал узнаёт профессионала по правильному флэт уайту».", hint: "Двойной эспрессо с шелковистым молоком — меньше, чем капучино.",
     story: ["«Я просто проходил мимо. Просто очень внимательно. Блокнот? Нет, это не блокнот».", "«Сознаюсь: у меня сеть в шести городах. И ни в одном нет такого кофе. Скажу честно — завидую».", "«Не буду открывать конкурента рядом. Лучше помогу: вот мои поставщики, цены — для друзей»."],
-    cond: { level: 20, rating: 4.5, points: 3 }, condText: "Обходит только лучшие сети — с 20-го уровня, оценкой 4.5+ и тремя точками Aura02.",
+    cond: { level: 20, rating: 4.5, points: 3 }, condText: "Обходит только лучшие сети — с 20-го уровня, оценкой 4,5+ и тремя точками Aura02.",
     bonus: { icon: "🤝", name: "Цены для своих", desc: "−4% к закупкам и +5% опыта", fx: { cupCostPct: -4, xpPct: 5 } } },
   // Следующие — по районам и событиям (этапы 4–5): добавляй сюда же.
 ];
@@ -1793,7 +1816,7 @@ const WEEKLY = {
     { n: 18, beans: 15, cashDays: 3 },
     { n: 21, beans: 30, final: true },
   ],
-  cashMin: 50_000,
+  cashMin: 10_000,               // ₸ за ступень с cashDays: cashMin × cashDays
   finale: ["decor", "legend"],   // последняя награда чередуется по неделям: редкий декор → гарантированный легендарный гость → …
 };
 
@@ -1861,7 +1884,7 @@ REGULARS.push(
     clue: "«Хочу чего-то нежного и розового — как пионы».", hint: "Сливочный раф с розовым сиропом.",
     story: ["«Ой, а у вас тут ещё без цветов! Я принесу. Бесплатно. Просто потому что весна».", "«Собрала для ваших девочек-бариста по букету. Это от всех женщин нашего квартала».", "«Теперь у вас каждую пятницу по вазе. Договорились с хозяином — он платит, я приношу. Он не в курсе»."],
     cond: { event: "mar8" }, condText: "Заходит только на 8 Марта (5–9 марта).",
-    bonus: { icon: "🌷", name: "Цветы в пятницу", desc: "+0.1 к оценке гостей за день", fx: { ratingAdd: 0.1 } } },
+    bonus: { icon: "🌷", name: "Цветы в пятницу", desc: "+0,1 к оценке гостей за день", fx: { ratingAdd: 0.1 } } },
   { id: "jack", ev: "halloween", icon: "🎃", name: "Джек", short: "Джек", title: "тыква, которая оказалась человеком в костюме. Или наоборот", rarity: "rare", fav: "pumpkin",
     clue: "«Мне что-то оранжевое. С корицей. И без вопросов».", hint: "Латте с тыквой и специями.",
     story: ["«Бу! Не испугались? Жаль. Я репетировал полчаса перед зеркалом».", "«Угостил детей во дворе конфетами. Они взамен рассказали мне, где найти лучший кофе. Кроме вас — никто не назвал».", "«Приду на следующий год. Костюм будет страшнее. Обещаю. Или нет»."],
@@ -1925,7 +1948,7 @@ REGULARS.push(
     clue: "«Хочу, чтобы пахло мандаринами и чем-то тёплым».", hint: "Сливочный раф с апельсином и корицей.",
     story: ["«Замёрзла, пока пряжу несла. Согрейте старую, а я пока петли досчитаю».", "«Связала вашему бариста шарф. Пусть не спорит — у вас дверь постоянно открывается».", "«Теперь у каждого из вас по шарфу. Следующий — вашей кофемашине»."],
     cond: { pass: "winter" }, condText: "Гость зимнего сезона: приходит с 10-й ступени.",
-    bonus: { icon: "🧶", name: "Тёплый шарф", desc: "+0.1 к оценке гостей за день", fx: { ratingAdd: 0.1 } } },
+    bonus: { icon: "🧶", name: "Тёплый шарф", desc: "+0,1 к оценке гостей за день", fx: { ratingAdd: 0.1 } } },
   { id: "aliya", ev: "pass_naurys", icon: "🪁", name: "Алия", short: "Алия", title: "запускает воздушных змеев на пустыре за домом", rarity: "rare", fav: "shubat",
     clue: "«Мне что-нибудь как у бабушки на дастархане, только в стакане».", hint: "Молочное, с талканом и мёдом, как жент.",
     story: ["«Змей запутался в вашей вывеске. Пока распутываю — можно кофе?»", "«Привела всю свою команду. Они маленькие, но пьют какао как взрослые».", "«Нарисовала на змее ваш стакан. Теперь вас видно с третьего этажа и выше»."],
@@ -2093,13 +2116,13 @@ REGULARS.push(
   { id: "tolegen", city: "astana", icon: "🏗️", name: "Төлеген-аға", short: "Төлеген", title: "архитектор, рисовал башни столицы", rarity: "legend", fav: "flat",
     clue: "«Хороший напиток строится как здание: основа, этажи и тонкий шпиль».", hint: "Двойной эспрессо с шелковистым молоком.",
     story: ["«Я нарисовал полгорода. Остальное нарисовали другие, и вышло не так красиво».", "«Знаете, чем отличается кофейня от здания? Здание можно не любить, а кофейню — нет».", "«Нарисую вам эскиз новой вывески. Бесплатно. Это маленькая слабость старого архитектора»."],
-    cond: { city: "astana", rating: 4.5, level: 14 }, condText: "Заходит только в Астане, если оценка гостей 4.5+ (с 14-го уровня).",
+    cond: { city: "astana", rating: 4.5, level: 14 }, condText: "Заходит только в Астане, если оценка гостей 4,5+ (с 14-го уровня).",
     bonus: { icon: "📐", name: "Эскиз вывески", desc: "+3% гостей и +1 к качеству", fx: { trafficPct: 3, quality: 1 } } },
   { id: "gulnara", city: "shymkent", icon: "👩‍🍳", name: "Гүлнар-апа", short: "Гүлнар", title: "печёт баурсаки на углу", rarity: "common", fav: "tea",
     clue: "«К баурсакам нужен чай — крепкий, как моя свекровь».", hint: "Чёрный чай, горячий.",
     story: ["«Айналайын, я принесла баурсаки. Нет, не за деньги. Просто попробуй».", "«Соседки спрашивают, кто у меня теперь любимый бариста. Я сказала — все. Не обижайтесь, но вы тоже»."," «Дочь приехала из города — привела всю родню. Теперь у вас собрание»."],
     cond: { city: "shymkent" }, condText: "Заходит только в Шымкенте.",
-    bonus: { icon: "🥟", name: "Баурсаки к чаю", desc: "Постоянные гости растут быстрее (+0.4)", fx: { popGrowth: 0.4 } } },
+    bonus: { icon: "🥟", name: "Баурсаки к чаю", desc: "Постоянные гости растут быстрее (+0,4)", fx: { popGrowth: 0.4 } } },
   { id: "azamat", city: "shymkent", icon: "🛵", name: "Азамат", title: "курьер на мопеде, сорок заказов в день", rarity: "common", fav: "ice_latte",
     clue: "«Жара такая, что мопед плавится. Хочу чего-то со льдом и молоком».", hint: "Холодный латте со льдом.",
     story: ["«Брат, холодное есть? Нет, не вода. Нормальное холодное».", "«Развёз сорок заказов, потерял три килограмма. Айс-латте возвращает мне жизнь».", "«Посоветовал вас всем курьерам. Теперь у стойки пробка из мопедов»."],
@@ -2133,7 +2156,7 @@ REGULARS.push(
   { id: "rashid", city: "dubai", icon: "👑", name: "Шейх Рашид", short: "Рашид", title: "владелец башни напротив, пьёт только лучшее", rarity: "legend", fav: "flat",
     clue: "«Лучшее не должно кричать о себе — только тихо и точно».", hint: "Двойной эспрессо с шелковистым молоком.",
     story: ["«Мне говорили, что у вас хороший кофе. Мне много чего говорили. Проверим».", "«Приятно. Редко кто умеет делать просто. Вы умеете».", "«Хотите открыть точку в моей башне? Подумайте. Я не предлагаю дважды»."],
-    cond: { city: "dubai", rating: 4.6, level: 16 }, condText: "Заходит только в Дубае, если оценка гостей 4.6+ (с 16-го уровня).",
+    cond: { city: "dubai", rating: 4.6, level: 16 }, condText: "Заходит только в Дубае, если оценка гостей 4,6+ (с 16-го уровня).",
     bonus: { icon: "🏙️", name: "Точка в башне", desc: "+20% чаевых в часе пик и +3% гостей", fx: { tipsPct: 20, trafficPct: 3 } } },
 );
 
@@ -2223,7 +2246,7 @@ REGULARS.push(
   { id: "architect", icon: "📐", name: "Мадина", title: "дизайнер интерьеров, смотрит на твои стены", rarity: "rare", fav: "matcha",
     clue: "«Хочу цвет. Зелёный, спокойный».", hint: "Японский зелёный напиток с молоком.",
     story: ["«Не двигайтесь. Свет от окна сейчас идеальный».", "«Я бы переставила два столика… Всё, молчу».", "«Ваша кофейня в моём портфолио. Хоть я её и не делала»."],
-    cond: { level: 9, rating: 4 }, condText: "Заходит в кофейню с оценкой 4.0+ (с 9-го уровня).",
+    cond: { level: 9, rating: 4 }, condText: "Заходит в кофейню с оценкой 4,0+ (с 9-го уровня).",
     bonus: { icon: "🛋️", name: "Уютная планировка", desc: "+2% гостей", fx: { trafficPct: 2 } } },
   // Астана
   { id: "nurlan_as", city: "astana", icon: "🚌", name: "Нурлан", title: "водитель автобуса с тёплой остановки", rarity: "common", fav: "espresso",
@@ -2251,11 +2274,11 @@ REGULARS.push(
     clue: "«В жару пьют горячее. Спроси любого южанина».", hint: "Обычный горячий чай.",
     story: ["«Привёз ящик гранатов. Куда ставить? Не спорь».", "«Урожай хороший. И чай у тебя хороший. Год удался».", "«Приезжай в сад. Чай там заварю я — посмотрим, кто лучше»."],
     cond: { city: "shymkent", day: 35, level: 6 }, condText: "Заходит только в Шымкенте, когда кофейне уже 35 дней (с 6-го уровня).",
-    bonus: { icon: "🍎", name: "Гранаты из сада", desc: "+0.4 к росту постоянных", fx: { popGrowth: 0.4 } } },
+    bonus: { icon: "🍎", name: "Гранаты из сада", desc: "+0,4 к росту постоянных", fx: { popGrowth: 0.4 } } },
   { id: "aliya_sh", city: "shymkent", icon: "📱", name: "Алия", title: "блогер, знает весь юг", rarity: "legend", fav: "ice_latte",
     clue: "«Хочу холодное и красивое, с кубиками в кадре».", hint: "Молочный кофе со льдом.",
     story: ["«Не пейте! То есть я не пью, сначала снимаю».", "«Сорок тысяч просмотров. Под видео спрашивают адрес».", "«Сделала про вас подборку «Где пить кофе на юге». Вы там номер один»."],
-    cond: { city: "shymkent", day: 60, rating: 4.3, level: 10 }, condText: "Заходит только в Шымкенте: кофейне от 60 дней, оценка 4.3+ (с 10-го уровня).",
+    cond: { city: "shymkent", day: 60, rating: 4.3, level: 10 }, condText: "Заходит только в Шымкенте: кофейне от 60 дней, оценка 4,3+ (с 10-го уровня).",
     bonus: { icon: "📲", name: "Подборка юга", desc: "+3% гостей и +6% к шансу блогера", fx: { trafficPct: 3, blogger: 6 } } },
   // Дубай
   { id: "amir_du", city: "dubai", icon: "👷", name: "Амир", title: "инженер на стройке небоскрёба", rarity: "common", fav: "americano",
@@ -2271,8 +2294,8 @@ REGULARS.push(
   { id: "omar_du", city: "dubai", icon: "🎣", name: "Омар-ага", short: "Омар", title: "ловил жемчуг, когда здесь были пески", rarity: "legend", fav: "espresso",
     clue: "«Кофе — как жемчужина: маленький и дорогой».", hint: "Самый маленький и крепкий.",
     story: ["«Тут был берег и три лодки. Теперь стекло до неба».", "«Гостя поят кофе, потом спрашивают имя. Ты помнишь порядок».", "«Возьми эту ракушку. На удачу твоему дому»."],
-    cond: { city: "dubai", day: 75, weekday: true, rating: 4.4 }, condText: "Заходит только в Дубае по будням: кофейне от 75 дней, оценка 4.4+.",
-    bonus: { icon: "🐚", name: "Ракушка на удачу", desc: "+0.4 к росту постоянных и +2% гостей", fx: { popGrowth: 0.4, trafficPct: 2 } } },
+    cond: { city: "dubai", day: 75, weekday: true, rating: 4.4 }, condText: "Заходит только в Дубае по будням: кофейне от 75 дней, оценка 4,4+.",
+    bonus: { icon: "🐚", name: "Ракушка на удачу", desc: "+0,4 к росту постоянных и +2% гостей", fx: { popGrowth: 0.4, trafficPct: 2 } } },
 );
 
 // ---------- Ещё 13 историй и событий сети ----------
@@ -2325,8 +2348,8 @@ CHAINS.push(
         { label: "Отказаться — свои гости важнее", effects: [{ kind: "pop", value: 1 }] },
       ] },
     result: { variants: [
-      chainEnd((c) => c.flags.big, "🎊", "good", "Бар стал звездой свадьбы", "Жених с невестой фотографировались у стойки дольше, чем у арки.", "Получить оплату (+420 000 ₸)", [{ kind: "cash", value: 420_000 }, { kind: "pop", value: 4 }]),
-      chainEnd(() => true, "🥂", "good", "Свадьба прошла спокойно", "Всем хватило, никто не жаловался.", "Получить оплату (+170 000 ₸)", [{ kind: "cash", value: 170_000 }]),
+      chainEnd((c) => c.flags.big, "🎊", "good", "Бар стал звездой свадьбы", "Жених с невестой фотографировались у стойки дольше, чем у арки.", "Получить оплату (+170 000 ₸)", [{ kind: "cash", value: 170_000 }, { kind: "pop", value: 4 }]),
+      chainEnd(() => true, "🥂", "good", "Свадьба прошла спокойно", "Всем хватило, никто не жаловался.", "Получить оплату (+70 000 ₸)", [{ kind: "cash", value: 70_000 }]),
     ] } } },
   { id: "mgr_offer", minDay: 24, points: 3, circle: 1, steps: {
     start: { icon: "📞", type: "bad", title: "Управляющего переманивают",
@@ -2344,8 +2367,8 @@ CHAINS.push(
         { label: "Не потянем", effects: [] },
       ] },
     result: { variants: [
-      chainEnd((c) => c.avgRating >= 3.8, "📈", "good", "Офис в восторге", "Договор закрыт, а сотрудники теперь ходят сами.", "Получить оплату (+350 000 ₸)", [{ kind: "cash", value: 350_000 }, { kind: "pop", value: 5 }]),
-      chainEnd(() => true, "📄", "good", "Заказ выполнен", "Оплатили без восторгов.", "Получить оплату (+220 000 ₸)", [{ kind: "cash", value: 220_000 }]),
+      chainEnd((c) => c.avgRating >= 3.8, "📈", "good", "Офис в восторге", "Договор закрыт, а сотрудники теперь ходят сами.", "Получить оплату (+140 000 ₸)", [{ kind: "cash", value: 140_000 }, { kind: "pop", value: 5 }]),
+      chainEnd(() => true, "📄", "good", "Заказ выполнен", "Оплатили без восторгов.", "Получить оплату (+90 000 ₸)", [{ kind: "cash", value: 90_000 }]),
     ] } } },
   { id: "documentary", minDay: 60, points: 3, circle: 2, steps: {
     start: { icon: "🎥", type: "good", title: "Фильм о вашей сети",
@@ -2368,7 +2391,7 @@ CHAINS.push(
         { label: "Поздороваться на бегу", effects: [] },
       ] },
     post: { variants: [
-      chainEnd(() => true, "✉️", "good", "Заказ из старого города", "Тот гость показал зерно коллегам. Они хотят ящик.", "Отправить (+240 000 ₸)", [{ kind: "cash", value: 240_000 }]),
+      chainEnd(() => true, "✉️", "good", "Заказ из старого города", "Тот гость показал зерно коллегам. Они хотят ящик.", "Отправить (+100 000 ₸)", [{ kind: "cash", value: 100_000 }]),
     ] } } },
   { id: "school_of_baristas", minDay: 90, points: 3, circle: 2, steps: {
     start: { icon: "🎓", type: "good", title: "Школа бариста Aura02",
@@ -2399,7 +2422,7 @@ CHAINS.push(
         { label: "Нам и так хватает гостей", effects: [] },
       ] },
     result: { variants: [
-      chainEnd((c) => c.quality >= 65, "🎖️", "good", "Вы — кофе форума!", "Делегаты стоят в очереди с бейджами на всех языках.", "Получить оплату (+450 000 ₸)", [{ kind: "cash", value: 450_000 }, { kind: "traffic", value: 10, days: 14 }]),
+      chainEnd((c) => c.quality >= 65, "🎖️", "good", "Вы — кофе форума!", "Делегаты стоят в очереди с бейджами на всех языках.", "Получить оплату (+180 000 ₸)", [{ kind: "cash", value: 180_000 }, { kind: "traffic", value: 10, days: 14 }]),
       chainEnd(() => true, "📨", "bad", "Выбрали других", "«Спасибо за участие». Зато команда отточила дегустацию.", "В другой раз", [{ kind: "quality", value: 3, days: 30 }]),
     ] } } },
   // Шымкент
@@ -2411,7 +2434,7 @@ CHAINS.push(
         { label: "Подарить молодым набор зерна (30 000 ₸)", cost: 30_000, effects: [{ kind: "pop", value: 4 }] },
       ] },
     result: { variants: [
-      chainEnd(() => true, "🥁", "good", "Вся махалля знает вас", "Аксакалы одобрили кофе, а это здесь решает всё.", "Получить благодарность (+260 000 ₸)", [{ kind: "cash", value: 260_000 }, { kind: "pop", value: 9 }]),
+      chainEnd(() => true, "🥁", "good", "Вся махалля знает вас", "Аксакалы одобрили кофе, а это здесь решает всё.", "Получить благодарность (+100 000 ₸)", [{ kind: "cash", value: 100_000 }, { kind: "pop", value: 9 }]),
     ] } } },
   { id: "heatwave", city: "shymkent", minDay: 70, steps: {
     start: { icon: "🥵", type: "bad", title: "Неделя пекла",
@@ -2440,8 +2463,8 @@ CHAINS.push(
         { label: "Слишком дорого", effects: [] },
       ] },
     result: { variants: [
-      chainEnd((c) => c.avgRating >= 4, "💎", "good", "Башня просит остаться", "Арендаторы подписали петицию за ваш кофе.", "Получить долю выручки (+900 000 ₸)", [{ kind: "cash", value: 900_000 }]),
-      chainEnd(() => true, "🛗", "bad", "Месяц прошёл", "В лобби вышли примерно в ноль.", "Забрать выручку (+300 000 ₸)", [{ kind: "cash", value: 300_000 }]),
+      chainEnd((c) => c.avgRating >= 4, "💎", "good", "Башня просит остаться", "Арендаторы подписали петицию за ваш кофе.", "Получить долю выручки (+360 000 ₸)", [{ kind: "cash", value: 360_000 }]),
+      chainEnd(() => true, "🛗", "bad", "Месяц прошёл", "В лобби вышли примерно в ноль.", "Забрать выручку (+120 000 ₸)", [{ kind: "cash", value: 120_000 }]),
     ] } } },
 );
 
@@ -2466,7 +2489,7 @@ const ACHIEVEMENTS = [
   ach("net6", "🌆", 3, "Весь город", "6 точек", (g) => g.points >= 6),
   ach("cash10", "💰", 2, "Копилка", "20 000 000 ₸ на счёту", (g) => g.cash >= 20_000_000),
   ach("cash100", "🏦", 3, "Свой банк", "100 000 000 ₸ на счёту", (g) => g.cash >= 100_000_000),
-  ach("rating45", "⭐", 2, "Любимое место", "Средняя оценка 4.5 за неделю", (g) => g.weekRating >= 4.5),
+  ach("rating45", "⭐", 2, "Любимое место", "Средняя оценка 4,5 за неделю", (g) => g.weekRating >= 4.5),
   ach("met1", "👋", 1, "Знакомое лицо", "Познакомиться с постоянным гостем", (g) => g.met >= 1),
   ach("met20", "📖", 2, "Всех по именам", "Познакомиться с 20 гостями", (g) => g.met >= 20),
   ach("fr5", "🤝", 1, "Пять друзей", "5 гостей с дружбой 3", (g) => g.friends >= 5),
@@ -2579,7 +2602,7 @@ const ASSETS = (() => {
 const SOCIAL = {
   server: "",
   appLink: "",
-  reward: { cash: 500_000, beans: 25 }, // обоим, когда друг дошёл до 3-го уровня
+  reward: { cash: 50_000, beans: 40 }, // обоим, когда друг дошёл до 3-го уровня
   refLevel: 3,
   inviteText: "☕ Открывай свою кофейню в Aura02 Coffee! Дойди до 3-го уровня — получим подарок оба.",
   tabs: [
@@ -2588,3 +2611,71 @@ const SOCIAL = {
     { id: "combo", name: "🔥 Комбо",  unit: (v) => `×${v}` },
   ],
 };
+
+// ============================================================
+//  Плюс и минус вариантов, которые не видны из эффектов (этап 21).
+//  Ключ «вид:id» → номер варианта → [плюс, минус]; пустое место берётся из эффектов.
+// ============================================================
+const CHOICE_NOTES = {
+  "D:spill": { 2: ["ни тенге не тратишь"] },
+  "D:wallet": { 2: ["не рискуешь деньгами"] },
+  "D:beans_deal": { 1: ["вкус кофе не пострадает", "скидку на зерно упустишь"] },
+  "D:raise": { 2: ["расходы не растут"] },
+  "D:blogger_free": { 1: ["ничего не отдаёшь бесплатно", "о тебе не напишут"] },
+  "D:queue_nerves": { 2: ["бариста не отвлекаются"] },
+  "D:birthday": { 1: ["никаких расходов и суеты", "праздника и новых друзей не будет"] },
+  "D:power_surge": { 0: ["техника в безопасности"] },
+  "D:tourist": { 1: ["никаких расходов", "турист уйдёт без впечатлений"] },
+  "D:inspector_bribe": { 1: ["вопрос закрыт сразу"] },
+  "E:bad_review": { 1: ["ни денег, ни времени"] },
+  "E:supplier_up": { 0: ["то же зерно, вкус не меняется"] },
+  "E:sick": { 0: ["ни тенге не тратишь"], 1: ["кофейня работает почти как обычно"] },
+  "E:roadworks": { 0: ["часть гостей всё же найдёт вход"], 1: ["ни тенге не тратишь"] },
+  "E:competitor": { 0: ["удержишь почти всех гостей"], 1: ["деньги и цены на месте"] },
+  "E:machine_noise": { 0: ["машина не подведёт в разгар дня"], 1: ["деньги пока на счёте"] },
+  "E:tax": { 0: ["отчётность в порядке без твоих нервов"] },
+  "E:power": { 0: ["работаешь весь день"], 1: ["ни тенге не тратишь"] },
+  "E:quit": { 1: ["новичок со временем втянется"] },
+  "E:rival_open": { 1: ["деньги и цены на месте", "часть гостей уйдёт к соседу"] },
+  "E:rival_move": { 1: ["деньги и цены на месте", "конкурент останется сильнее"] },
+  "C:critic.start": { 1: ["ни тенге не тратишь", "без подготовки риск плохого обзора выше"] },
+  "C:critic.result2": { 0: ["гости увидят, что тебе не всё равно"], 1: ["ни тенге не тратишь"] },
+  "C:proposal.start": { 1: [null, "без украшений праздник скромнее"], 2: ["обычный рабочий день", "пара уйдёт в другое место"] },
+  "C:intern.start": { 1: [null, "толком ничему не научится"], 2: ["никого не надо учить", "лишних рук не будет"] },
+  "C:landlord.start": { 2: [null, "аренда вырастет на 20%"] },
+  "C:coffee_fest.start": { 1: ["команда остаётся в кофейне", "на фестивале ничего не продашь"] },
+  "C:old_boss.start": { 1: [null, "зарплата +500 000 ₸ каждый месяц"], 2: [null, "ни машины, ни бариста не получишь"] },
+  "C:grey_cash.start": { 1: ["никаких штрафов и нервов", "налог платишь полностью"] },
+  "C:friend_loan.start": { 1: ["деньги остаются в деле", "друг обидится"] },
+  "C:mall_corner.start": { 1: ["все силы на свои точки", "уголок в ТРЦ не получишь"] },
+  "C:merch.start": { 1: ["деньги остаются в кассе", "заработать на мерче не выйдет"] },
+  "C:lottery.start": { 0: [null, "владелец может вернуться за билетом"], 1: [null, "возможный выигрыш не твой"] },
+  "C:heating.start": { 0: ["тепло и без аварий"] },
+  "C:inspection.start": { 1: [null, "риск штрафа выше"] },
+  "C:roaster_break.start": { 0: ["свежее зерно уже на этой неделе"], 2: ["ни тенге не тратишь"] },
+  "C:wedding_bar.start": { 1: [null, "скромный бар впечатлит меньше"], 2: [null, "заработок на свадьбе упущен"] },
+  "C:mgr_offer.start": { 2: ["ни тенге не тратишь"] },
+  "C:office_order.start": { 1: ["команда не перегружена", "крупный заказ уйдёт другим"] },
+  "C:documentary.start": { 1: [null, "фильм без бюджета заметят меньше"] },
+  "C:old_friend.start": { 2: ["не отвлекаешься от очереди", "старый гость может больше не зайти"] },
+  "C:school_of_baristas.start": { 1: ["команда работает как обычно", "своих выпускников не будет"] },
+  "C:buran.start": { 1: ["ни тенге не тратишь, команда не мёрзнет"] },
+  "C:expo_forum.start": { 1: ["обычный ритм без расходов", "участники форума пройдут мимо"] },
+  "C:heatwave.start": { 2: ["ни тенге не тратишь"] },
+  "C:ramadan_nights.start": { 1: ["обычный график", "вечерние гости уйдут туда, где открыто"] },
+  "C:tower_pitch.start": { 1: ["деньги остаются в деле", "место в башне достанется другим"] },
+};
+(function applyChoiceNotes() {
+  const blocks = {};
+  for (const d of DAY_DECISIONS) blocks[`D:${d.id}`] = d.choices;
+  for (const e of EVENTS) blocks[`E:${e.id}`] = e.choices;
+  for (const c of CHAINS) for (const [k, s] of Object.entries(c.steps || {})) {
+    if (s.choices) blocks[`C:${c.id}.${k}`] = s.choices;
+    (s.variants || []).forEach((v, i) => { blocks[`C:${c.id}.${k}${i}`] = v.choices; });
+  }
+  for (const [key, byIdx] of Object.entries(CHOICE_NOTES))
+    for (const [i, [pro, con]] of Object.entries(byIdx)) {
+      const choice = blocks[key]?.[i];
+      if (choice) Object.assign(choice, pro ? { pro } : {}, con ? { con } : {});
+    }
+})();

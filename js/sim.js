@@ -4,6 +4,9 @@
 // ============================================================
 
 // ---------- Симуляция дня ----------
+// Чашки дня открытия. В сохранениях до этапа 21 их нет: на 2-й день берём из истории, дальше поток уже посчитан.
+const openCupsFor = (d) => state.openCups || (d === 2 ? state.history.find((h) => h.day === 1)?.served || 35 : 0);
+
 function pickWeather(d) {
   if (d === 1) return { id: "open", icon: "☀️", name: "Ясно — день открытия", traffic: 0 };
   if (d === 2) return WEATHER.find((w) => w.id === ((seasonOf(d).weights.snow || 0) >= 20 ? "snow" : "rain"));
@@ -26,10 +29,11 @@ function simulateDay(d, weather, opts = {}) {
   const trafficEff = effectSum("traffic") + s.trafficPct + weekendPct + (d >= 3 && isWeekend(d) ? regFx("weekendPct") : 0) + seasonPct + rivalEff + (plan.traffic || 0);
 
   let target;
+  const hype = !brn && OPEN_DECAY[d] ? openCupsFor(d) * OPEN_DECAY[d] : 0; // дни после открытия: гости расходятся постепенно
   if (d === 1) target = s.traffic * (1 + s.attract / 300 + s.promo / 150) * Math.min(demand, 1.1) * s.menuFactor * rand(0.92, 1.08);
-  else if (d === 2) target = randInt(DAY2_CUPS[0], DAY2_CUPS[1]);
+  else if (hype) target = hype * (1 + (weather.traffic / 100) * 0.4) * (plan.traffic ? 1 + plan.traffic / 100 : 1) * clamp(demand, 0.6, 1.1) * rand(0.95, 1.05);
   else target = curPop() * s.menuFactor * (1 + trafficEff / 100) * (1 + weather.traffic / 100) * clamp(demand, 0.6, 1.15) * rand(0.9, 1.1);
-  if (d !== 2) target *= diff().traffic;
+  if (!hype) target *= diff().traffic;
   target = Math.max(0, Math.round(target));
 
   const hourIdx = HOUR_WEIGHTS.map((_, i) => i);
@@ -145,11 +149,15 @@ function startDay() {
   if (broke.events.length) day.hours[0].events.unshift(...broke.events);
   day.reg = rollRegularVisit(dayNum, weather); // постоянный гость дня (js/guests.js)
   const s = shopStats();
+  day.facts = dayFacts(day, s); // «Почему так» (js/advice.js)
+  day.share = dayShareOfBills(dayNum); // доля аренды и зарплат за этот день
   const brn = curBranch();
 
   let pop = curPop();
-  if (dayNum === 2 && !brn) pop = day.totals.served;
-  if (dayNum >= 2) pop = nextPop(pop, day.rating, s, day.demand);
+  const hype = !brn && OPEN_DECAY[dayNum] && openCupsFor(dayNum);
+  if (hype) pop = day.totals.served / diff().traffic;
+  if (dayNum >= 2 && !hype) pop = nextPop(pop, day.rating, s, day.demand);
+  if (dayNum === 1 && !brn) state.openCups = day.totals.served;
   const plan = DAY_PLANS.find((p) => p.id === state.dayPlan) || DAY_PLANS[0];
   pop += plan.pop || 0;
 
@@ -186,7 +194,7 @@ function startDay() {
   if (worn.events.length) day.hours[day.hours.length - 1].events.push(...worn.events);
   const maint = broke.cost + worn.cost;
   const fees = (day.totals.revenue + brRev) * feeRate();
-  day.ops = [["🏦 Комиссия банка за карты и QR", fees], ["🗑️ Списания: пропавшие молоко и выпечка", waste], ["🛠️ Обслуживание и ремонт техники", maint]].filter(([, v]) => v >= 1);
+  day.ops = [[FEE_ROW, fees], ["🗑️ Списания: пропавшие молоко и выпечка", waste], ["🛠️ Обслуживание и ремонт техники", maint]].filter(([, v]) => v >= 1);
   day.profit -= fees + waste + maint;
   day.cashAfter -= fees + waste + maint;
   day.atName = pointById(played).name;
@@ -261,7 +269,8 @@ function closeMonth() {
   let L = state.ledger;
   const bills = monthlyBills(state.dayNum);
   const vat = vatFor(L);
-  const opProfit = L.revenue + L.tips + L.eventIncome + (L.branchRevenue || 0) - L.cogs - (L.branchCogs || 0) - L.unexpected - L.events - (L.team || 0) - (L.style || 0) - (L.waste || 0) - (L.acq || 0) - (L.maint || 0);
+  // этап 21: бонусы игры (L.eventIncome) в прибыль не входят — месяц «в плюсе» и доля инвестора считаются по самой кофейне
+  const opProfit = L.revenue + L.tips + (L.offline || 0) + (L.branchRevenue || 0) - L.cogs - (L.branchCogs || 0) - L.unexpected - L.events - (L.team || 0) - (L.style || 0) - (L.waste || 0) - (L.acq || 0) - (L.maint || 0);
   const beforeInvestor = opProfit - bills.total - L.taxAccrued - L.upgrades - vat;
   const investorCut = state.investor?.success && beforeInvestor > 0 ? beforeInvestor * INVESTOR_OFFER.share / 100 : 0;
   state.cash -= bills.total + investorCut + vat;
@@ -334,7 +343,9 @@ function proceed() {
   window.scrollTo(0, 0);
   if (won) return go({ queue: [], screen: "victory", won: true, nextWeather: pickWeather(state.dayNum + 1), toast: msgs.join("<br/>") });
   const tw = daysToTax() === COSTS.taxWarn ? taxWarnText() : "";
-  go({ queue: [], screen: "hub", nextWeather: pickWeather(state.dayNum + 1), toast: [note, tw, ...msgs].filter(Boolean).join("<br/>") });
+  const fixTo = state.fixTo; // игрок нажал «исправить» в итогах дня — после отчёта и событий открываем нужный экран
+  go({ queue: [], screen: "hub", fixTo: "", nextWeather: pickWeather(state.dayNum + 1), toast: [note, tw, ...msgs].filter(Boolean).join("<br/>") });
+  if (fixTo && typeof actions !== "undefined") actions[fixTo]?.();
 }
 
 // ---------- События между днями ----------
@@ -603,7 +614,7 @@ function openDoors() {
   window.scrollTo(0, 0);
   go({
     screen: "hub", cash: budget().left, econVer: 1, realVer: 1, graceUntil: COSTS.grace.days, realNews: null, ...freshOps(), opsVer: 1, dayNum: 0, pop: 0, effects: [], ratings: [], history: [],
-    upgrades: {}, taxOwed: 0, taxReserve: 0, ledger: emptyLedger(1, budget().left), reports: [], queue: [], menu: startMenu(), rival: null, rivalDay: randInt(RIVAL.appearDay[0], RIVAL.appearDay[1]),
+    upgrades: {}, openCups: 0, winback: null, taxOwed: 0, taxReserve: 0, ledger: emptyLedger(1, budget().left), reports: [], queue: [], menu: startMenu(), rival: null, rivalDay: randInt(RIVAL.appearDay[0], RIVAL.appearDay[1]),
     lastLogin: "", streak: 0, dailyPending: null,
     mp: freshState().mp, mpVer: 1,
     xpVer: 1, ...startLevelPatch(), xpWelcome: false, heroTaps: 0, sixAt: 0,

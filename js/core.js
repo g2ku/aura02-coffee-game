@@ -42,7 +42,7 @@ const emptyLedger = (startDay = 1, cashStart = null) => ({
   startDay, cashStart,
   // движение денег мимо отчёта о прибыли (для сверки с кассой): долги, копилка на налог, продажа улучшений, уплаченный налог и пеня
   loanIn: 0, loanOut: 0, reserve: 0, sold: 0, taxPaid: 0, penalty: 0, days: 0, guests: 0, served: 0, lost: 0, cups: 0, pastry: 0,
-  revenue: 0, tips: 0, cogs: 0, unexpected: 0, events: 0, eventIncome: 0, upgrades: 0, taxAccrued: 0, team: 0,
+  revenue: 0, tips: 0, cogs: 0, unexpected: 0, events: 0, eventIncome: 0, offline: 0, upgrades: 0, taxAccrued: 0, team: 0,
   branchRevenue: 0, branchCogs: 0, style: 0, waste: 0, acq: 0, maint: 0,
   ratingSum: 0, best: null, worst: null,
 });
@@ -303,6 +303,10 @@ const money = (n) => fmt(n) + "\u00a0" + CONFIG.currency; // неразрывн�
 // Короткие деньги: «250 тыс. ₸», «1,5 млн ₸» (вместо «250k», «1 000k»)
 const moneyShort = (n) => { const a = Math.abs(n), s = n < 0 ? "−" : ""; return a >= 1e6 ? s + dec(a / 1e6).replace(",0", "") + "\u00a0млн\u00a0" + CONFIG.currency : a >= 1000 ? s + fmt(a / 1000) + "\u00a0тыс.\u00a0" + CONFIG.currency : money(n); };
 const dec = (v, d = 1) => v.toFixed(d).replace(".", ",").replace("-", "−");
+// Число с запятой, как пишут по-русски (0.6 → «0,6»)
+const numRu = (v) => String(v).replace(".", ",");
+// Прогресс цели: «3/5», а для денежных — «24,3 из 25 млн ₸»
+const progressText = (g, cur, max) => (g.unit ? `${numRu(cur)} из ${numRu(max)} ${g.unit}` : `${numRu(cur)}/${numRu(max)}`);
 const signMoney = (n) => (n >= 0 ? "+" : "−") + money(Math.abs(n));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -460,14 +464,17 @@ function checkGoals() {
     done.add(goal.id);
     const rw = Math.round(goal.reward * (1 + frFx("goalPct") / 100));
     if (rw) { state.cash += rw; flow("eventIncome", rw); }
+    const bn = goal.beans || 0;
+    if (bn) addBeans(bn);
     addXp(XP.goal, { nosave: true });
-    msgs.push(`🏆 Цель выполнена: ${goal.icon} ${goal.name}${rw ? ` · награда ${money(rw)}` : ""} · +${XP.goal} XP`);
+    msgs.push(`🏆 Цель выполнена: ${goal.icon} ${goal.name}${rw ? ` · ${money(rw)}` : ""}${bn ? ` · +${bn} ✨` : ""} · +${XP.goal} XP`);
     if (goal.final && !state.won) won = true;
   }
   state.goalsDone = [...done];
   if (typeof checkMainGoals === "function") msgs.push(...checkMainGoals()); // цели главной точки (этап 11.5)
   if (typeof checkBranchGoals === "function") msgs.push(...checkBranchGoals()); // цели филиалов (этап 11)
   if (typeof checkAchievements === "function") msgs.push(...checkAchievements()); // достижения (этап 14)
+  if (typeof checkWinback === "function") msgs.push(...checkWinback()); // «Верни гостей» (этап 21)
   if (msgs.length) notify("success");
   return { msgs, won };
 }

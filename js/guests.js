@@ -24,6 +24,8 @@ const regFriends = () => regMain().filter((r) => (state.regs?.[r.id]?.fr || 0) >
 const regMet = () => regMain().filter((r) => (state.regs?.[r.id]?.n || 0) > 0);
 const albumOpen = () => isUnlocked("feature", "album");
 const firstName = (r) => r.short || r.name.split(" ")[0];
+// Форма слова по полу гостя: gform(r, "заходил", "заходила")
+const gform = (r, m, f) => (REG_FEMALE.includes(r.id) ? f : m);
 const heartRow = (n) => "❤️".repeat(n) + "🤍".repeat(Math.max(0, GUESTS.friendMax - n));
 
 // Постоянные бонусы: друзья (дружба 3) + полученные награды альбома
@@ -153,7 +155,7 @@ function regDayLine(d) {
   const r = regById(R.id);
   if (!r) return "";
   if (R.st === "done" && R.res) return `<div class="kv"><span>⭐ ${regIco(r, "inl")} ${esc(firstName(r))} ${R.res.ok ? "— верно!" : "— напиток не угадан"}</span><b class="${R.res.ok ? "pos" : ""}">${R.res.ok ? `дружба ${R.res.fr}/${GUESTS.friendMax}` : "в другой раз"}</b></div>`;
-  return `<div class="kv"><span class="muted">⭐ ${regIco(r, "inl")} ${esc(firstName(r))} заходил, пока ты был занят</span><b class="muted">без штрафа</b></div>`;
+  return `<div class="kv"><span class="muted">⭐ ${regIco(r, "inl")} ${esc(firstName(r))} ${gform(r, "заходил", "заходила")} в час работы</span><b class="muted">без штрафа</b></div>`;
 }
 
 // ---------- Дружба ----------
@@ -230,9 +232,9 @@ function regDraw(stage) {
     card.innerHTML = `${head(o.ok ? "ok" : "sad")}
       <div class="reg-hearts big">${heartRow(o.fr)}<small>дружба ${o.fr}/${GUESTS.friendMax}</small></div>
       ${o.ok
-        ? `<p><b class="pos">✅ Угадал!</b> ${esc(firstName(r))} всегда берёт ${fav.icon} ${esc(fav.name)}.</p>
+        ? `<p><b class="pos">✅ Верно!</b> ${esc(firstName(r))} всегда берёт ${fav.icon} ${esc(fav.name)}.</p>
            <div class="lvl-reward">+${Math.round(o.xp)} XP${o.cash ? ` · 🎁 ${money(o.cash)}` : ""}</div>`
-        : `<p><b>😅 Не угадал.</b> ${esc(firstName(r))} не обиделся.</p>
+        : `<p><b>😅 Мимо.</b> ${esc(firstName(r))} не ${gform(r, "обиделся", "обиделась")}.</p>
            <p class="muted">💡 ${esc(r.hint)}<br>В следующий раз будет два варианта — и подсказка сразу.</p>`}
       ${o.maxed ? `<div class="lvl-unlock perk"><span class="ico">${r.bonus.icon}</span><div><b>${esc(r.bonus.name)}</b><small>Бонус навсегда: ${esc(r.bonus.desc)}</small></div></div>
         <p class="muted">${esc(r.story[2] || "")}</p>` : ""}
@@ -369,7 +371,7 @@ function albumScreen() {
           const got = claimed.includes(w.n), can = !got && friends >= w.n;
           return `<div class="alb-reward ${got ? "got" : can ? "can" : ""}">
             <span class="ico">${w.icon}</span>
-            <div><b>${esc(w.name)}</b><small>${w.n} друзей · ${money(w.cash)} · +${w.xp} XP${w.beans ? ` · +${w.beans} ${BEANS.icon}` : ""} · ${esc(w.desc)}</small></div>
+            <div><b>${esc(w.name)}</b><small>${w.n} ${plural(w.n, "друг", "друга", "друзей")} · ${money(w.cash)} · +${w.xp} XP${w.beans ? ` · +${w.beans} ${BEANS.icon}` : ""} · ${esc(w.desc)}</small></div>
             ${got ? `<span class="pos">✓</span>` : can ? `<button class="btn small primary" data-action="album-claim" data-n="${w.n}">Забрать</button>` : `<span class="muted">${Math.min(friends, w.n)}/${w.n}</span>`}
           </div>`; }).join("")}
       </div>

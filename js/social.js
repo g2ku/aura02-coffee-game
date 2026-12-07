@@ -202,7 +202,7 @@ function dayCardData() {
     title: `${state.name} · Aura02 ${curCity().title}`,
     sub: `День ${d.dayNum} · уровень ${curLevel()}`,
     revenue: money(t.revenue + (d.net || []).reduce((s, x) => s + x.revenue, 0)),
-    cups: fmt(t.served), rating: `★ ${d.rating}`,
+    cups: fmt(t.served), rating: `★ ${numRu(d.rating)}`,
     combo: Math.max(0, ...(d.peaks || []).map((x) => x.best)),
     best: state.bestCombo || 0,
     guest: reg ? { icon: reg.icon, img: Assets.get("regular_" + reg.id), name: reg.name } : { icon: "🙂", name: `${fmt(t.guests)} ${plural(t.guests, "гость", "гостя", "гостей")} за день` },
