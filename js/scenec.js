@@ -72,9 +72,15 @@ const SC_K = 360 / SC.w;
   P.sceneImgC = function () {
     if (this.cfg.style !== "c") return null;
     const want = this.stageC();
+    const tid = this.cfg.theme?.id;
+    if (tid && tid !== "classic" && ASSETS[`scene_c_${tid}_1`]) {
+      const tk = `scene_c_${tid}_${want}`;
+      const stt = Assets.state(tk);
+      if (stt === "ok") return { st: want, im: Assets.get(tk), themed: true };
+    }
     for (let st = want; st >= 1; st--) { // качаем только нужную ступень; запасные — лишь если она не нашлась
       const stt = Assets.state("scene_c_" + st);
-      if (stt === "ok") return { st, im: Assets.get("scene_c_" + st) };
+      if (stt === "ok") return { st, im: Assets.get("scene_c_" + st), themed: false };
       if (stt === "load") return null;
     }
     return null;
@@ -473,7 +479,7 @@ const SC_K = 360 / SC.w;
     const r = this.glassRect = this.glassOf(st, im);
     this.drawWindowC(r, night);
     c.drawImage(im, 0, 0, SC.w, SC.h);
-    const wall = this.wallC(st, im);
+    const wall = S.themed ? null : this.wallC(st, im);
     if (wall) c.drawImage(wall.cv, 0, 0, SC.w, wall.h);
 
     // бариста по пояс за стойкой — все нанятые (до четырёх)

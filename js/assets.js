@@ -126,10 +126,8 @@ function applyStyle() {
   if (v) ["scene", "barista", "drink"].forEach((k) => { if (!(v.id === "c" && k === "scene")) Assets.load(`st_${v.id}_${k}`); }); // у стиля C сцена — scene_c_N (scenec.js)
   if (typeof scene !== "undefined") { scene.configure({ style: v ? v.id : "" }); scene.bgKey = ""; }
 }
-// Быстрая ссылка ?style=a|b|c (или ?style=off): выбор сохраняется в сохранении
 function urlStyle() {
-  const m = /[?&]style=([a-z]*)/i.exec(location.search);
-  if (m && TEST_MODE) { const id = m[1].toLowerCase(); state.style = id === "off" ? "" : VIS_STYLES.some((v) => v.id === id) ? id : "c"; save(); } // переключатель стилей — только в ?test
+  state.style = "c";
   applyStyle();
 }
 
@@ -146,11 +144,6 @@ function renderAssetsPage() {
         <span class="meter"><i id="asBar" style="width:0%"></i></span>
         <p class="muted">Положи файл в папку <b>assets/…</b> с точным именем, обнови страницу — карточка станет картинкой. Нажми на карточку — скопируется имя файла. Промпты для Gemini — в <b>ASSET_PROMPTS.md</b>.</p>
         <label class="as-only"><input type="checkbox" id="asMiss"> показать только недостающие</label>
-      </div>
-      <div class="panel"><h3>Стили этапа 18 — сцена в сборе</h3>
-        <p class="muted">Так выглядят три стиля: сцена, бариста и капучино. Нет файла — серая подсказка. В игре: Настройки → «Вид кофейни» или ссылка с <b>?style=a</b>, <b>?style=b</b>, <b>?style=c</b>.</p>
-        <div class="as-styles">${VIS_STYLES.filter((v) => v.id).map((v) => `
-          <div class="as-style" data-st="${v.id}"><div class="as-stage"><span class="as-stmiss">нет картинки сцены</span></div><b>Стиль ${v.name}</b><small class="muted">${v.note}</small></div>`).join("")}</div>
       </div>
       ${ASSET_GROUPS.map((g) => `
         <div class="as-group" data-g="${g.id}">

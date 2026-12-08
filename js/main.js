@@ -455,14 +455,6 @@ const actions = {
     keepScroll({ cash: state.cash - RIVAL.counterCost, rival: { ...state.rival, counterUntil: state.dayNum + RIVAL.counterDays }, ledger: { ...state.ledger, events: state.ledger.events + RIVAL.counterCost }, toast: "📣 Ответная акция запущена на неделю." });
   },
   "open-team": () => { window.scrollTo(0, 0); syncTeam(); go({ screen: "team", toast: "" }); },
-  // Этап 18: стиль картинок. Действует сразу: подгружаем файлы стиля, перерисовываем экран и сцену (без перезагрузки)
-  "set-style": (el) => {
-    const id = el.dataset.id || "";
-    if (!VIS_STYLES.some((v) => v.id === id)) return;
-    Sound.click(); haptic();
-    state.style = id; applyStyle();
-    keepScroll({ style: id });
-  },
   "toggle-sound": () => { Sound.on = !state.sound; keepScroll({ sound: !state.sound }); if (Sound.on) Sound.good(); },
   "toggle-vibro": () => { keepScroll({ vibro: state.vibro === false }); haptic("medium"); },
   "toggle-ambient": () => keepScroll({ ambient: state.ambient === false }),

@@ -267,10 +267,9 @@ function cloudLoad() {
     });
   });
 }
-// Этап 18: выбор стиля — одно из VIS_STYLES; старые сохранения (поля нет) и мусор → «как сейчас»
-const curStyle = () => VIS_STYLES.find((v) => v.id && v.id === state.style) || null; // выбранный стиль или null («как сейчас»)
-// Старые сохранения и мусор → стиль C. Другие стили (A, B, «как сейчас») доступны только в ?test.
-function migrateStyle() { if (!state.style || !VIS_STYLES.some((v) => v.id === state.style) || (!TEST_MODE && state.style !== "c")) state.style = "c"; }
+// Единый визуальный стиль игры — стиль C
+const curStyle = () => VIS_STYLES[0];
+function migrateStyle() { state.style = "c"; }
 function go(patch) { state = { ...state, ...patch }; save(); render(); }
 function resetGame() { const st = state.style; try { localStorage.removeItem(SAVE_KEY); } catch (_) {} state = { ...freshState(), style: st }; applyStyle(); render(); }
 

@@ -21,9 +21,6 @@
   --text: #f6ece2; --muted: #cdb2a0; --accent-t: #e0aa7a; --gold-t: #f0c766; --pos: #9be08f; --neg: #ef8a7a;
   --plate: #4a3426; --shadow: 0 4px 0 rgba(0,0,0,.25); --overlay: rgba(12,7,4,.78); color-scheme: dark;
 }
-/* Старые стили A/B — только в ?test (переключатель в настройках теста): тёмная палитра, как на этапе 18 */
-body[data-style="a"] { --bg: #20150e; --bg-2: #2a1c12; --card: #382619; --card-hi: #46301f; --line: #5a3d27; --text: #fbf0e0; --muted: #c4ad94; --accent: #e3a85f; --accent-t: #e3a85f; --gold: #f7c660; --gold-t: #f7c660; --pos: #9be08f; --neg: #ef8a7a; --plate: #46301f; }
-body[data-style="b"] { --bg: #1b1517; --bg-2: #241b1e; --card: #2d2326; --card-hi: #3a2d30; --line: #4d3b3d; --text: #f3e8e2; --muted: #b5a29b; --accent: #d1a58a; --accent-t: #d1a58a; --gold: #f0c471; --gold-t: #f0c471; --pos: #9be08f; --neg: #ef8a7a; --plate: #3a2d30; }
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 html, body { background: var(--bg); color: var(--text); font-family: "Manrope", system-ui, -apple-system, sans-serif; font-size: 14px; }
 body { min-height: 100vh; }
