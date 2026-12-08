@@ -1081,6 +1081,16 @@ details.panel:not(.fold):not(.done-fold) > summary { min-height: 48px; display: 
 /* первый постоянный гость — портрет крупно */
 .reg-portrait.first { width: min(240px, 70vw); height: min(240px, 70vw); flex-shrink: 0; border-radius: 28px; font-size: 96px; }
 .reg-portrait.first .ai, .reg-portrait.first .ai-img { border-radius: 24px; }
+@media (max-height: 640px) {
+  .lvl-card.reg-card { padding: 12px 10px 10px; gap: 5px; }
+  .lvl-card.reg-card .lvl-btns { bottom: -10px; padding: 4px 0 6px; margin-bottom: -6px; }
+  .reg-portrait.first { width: 96px; height: 96px; border-radius: 18px; font-size: 48px; }
+  .reg-portrait.first .ai, .reg-portrait.first .ai-img { border-radius: 15px; }
+  .reg-say { padding: 6px 9px; font-size: 13px; }
+  .reg-opts { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .reg-opt { padding: 7px 3px; font-size: 12px; }
+  .reg-opt span { font-size: 22px; }
+}
 /* 3-й шаг истории: крупно рука с ключами у пустого помещения — человек со спины не спорит с героиней */
 .story-pic.keys .ai-img { inset: auto; left: -13.6%; top: -57.6%; width: 181.8%; height: 181.8%; }
 /* ручные закупки на складе и вариации еды */

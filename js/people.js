@@ -18,7 +18,9 @@ function enrichBarista(m, idx = 0) {
   const h = strHash((m.name || "b") + "|" + idx);
   const gender = staffGender(m);
   const trait = m.trait && BARISTA_TRAITS.some((t) => t.id === m.trait) ? m.trait : BARISTA_TRAITS[h % BARISTA_TRAITS.length].id;
-  const port = m.port || (1 + (h % 6));
+  const basePort = gender === "f" ? 1 : 4;
+  const validPort = m.port && (gender === "f" ? m.port >= 1 && m.port <= 3 : m.port >= 4 && m.port <= 6);
+  const port = validPort ? m.port : (basePort + (h % 3));
   return {
     ...m,
     gender,
