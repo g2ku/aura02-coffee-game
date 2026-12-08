@@ -259,6 +259,11 @@ function startDay() {
     net.push({ ...r, name: pointById(b.id).name, icon: pointById(b.id).icon });
     return noteBranchDay(b, r);
   });
+  if (typeof tickBranchIssues === "function") {
+    const bi = tickBranchIssues(branches, dayNum);
+    branches = bi.branches;
+    if (bi.note) day.hours[day.hours.length - 1].events.push(bi.note);
+  }
   const brRev = net.reduce((a, r) => a + r.revenue, 0);
   const brCogs = net.reduce((a, r) => a + r.cogs, 0);
   if (net.length) {

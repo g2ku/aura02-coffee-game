@@ -26,10 +26,11 @@ function networkPanel() {
   return `
     <div class="panel network">
       <div class="kv"><h3>🏙️ Сеть Aura02</h3><span class="muted">${pointCount()} из ${BRANCH.max + 1} точек</span></div>
+      ${netIssueCount() ? `<p class="note bad">📞 Дел на филиалах: ${netIssueCount()} — открой точку и прими решение</p>` : ""}
       ${points().map((p) => {
         const b = p.b;
         const last = p.main ? state.history[state.history.length - 1] : null;
-        return `<div class="kv net-row" data-action="${p.main ? "set-at" : "br-open"}" data-id="${p.id}"><span>${p.icon} ${esc(p.name)}${p.main ? " · главная" : ""}<br/><small class="muted">${b ? `${b.rating ? "★ " + dec(b.rating) + " · " : ""}${specOf(b) ? specOf(b).icon + " " + specOf(b).name : ""}` : last ? `★ ${numRu(last.rating)}` : ""}</small></span>
+        return `<div class="kv net-row" data-action="${p.main ? "set-at" : "br-open"}" data-id="${p.id}"><span>${p.icon} ${esc(p.name)}${p.main ? " · главная" : ""}${b?.issue ? ' <span class="br-badge">📞 дело</span>' : ""}<br/><small class="muted">${b ? `${b.rating ? "★ " + dec(b.rating) + " · " : ""}${specOf(b) ? specOf(b).icon + " " + specOf(b).name : ""}` : last ? `★ ${numRu(last.rating)}` : ""}</small></span>
           <b class="${b ? ((branchNetDay(b) || 0) >= 0 ? "pos" : "neg") : "muted"}">${b ? (b.lastProfit != null ? signMoney(branchNetDay(b)) + "/д" : "открытие") : "ты здесь"}</b></div>`;
       }).join("")}
       ${nextBlock ? `<p class="muted">${nextBlock}</p>` : `<p class="muted">Все районы заняты 🎉</p>`}
@@ -74,9 +75,10 @@ function cityMap() {
     const flag = own ? `<g class="mp-flag" transform="translate(7 -17)"><text data-a="map_flag" data-asz="${isMain ? 42 : 34}" class="mp-flagtxt" text-anchor="middle" y="6">🚩</text></g>` : "";
     const star = isMain && flagStage() ? `<text class="mp-b" x="-18" y="-14" text-anchor="middle">★</text>` : "";
     const hood = (isMain ? state.late?.hood?.main : branchList().find((b) => b.locId === d.id)?.hood) ? `<text class="mp-b tree" x="-18" y="${isMain && flagStage() ? 6 : -14}" text-anchor="middle">♣</text>` : "";
+    const alert = !isMain && branchList().find((b) => b.locId === d.id)?.issue ? `<text class="mp-b alert" x="18" y="-14" text-anchor="middle">!</text>` : "";
     return `<g class="${cls}" data-action="map-pick" data-id="${d.id}" transform="translate(${d.mx} ${d.my})" role="button" aria-label="${esc(d.name)}${lock ? " — закрыт" : own ? " — твоя точка" : " — можно открыть"}">
       <circle class="mp-hit" r="30"/>
-      ${flag}${star}${hood}
+      ${flag}${star}${hood}${alert}
       <g transform="translate(0 ${up ? -45 : 20})"><rect class="mp-lb" x="${-lw / 2}" y="0" width="${lw}" height="20" rx="10"/><text class="mp-l" x="${mark ? -7 : 0}" y="14" text-anchor="middle">${esc(d.short)}</text>${mark ? `<g transform="translate(${lw / 2 - 11} 10)">${ic}</g>` : ""}</g>
     </g>`;
   }).join("");
@@ -125,9 +127,11 @@ function districtCard(id) {
     <p class="muted">Чем лучше кофе, тем меньше гостей он забирает.${d.season ? ` ${d.season.summer ? "Летом поток растёт, зимой падает." : ""}` : ""}</p>`;
   if (isMain) return `<div class="panel dcard sheet" role="dialog" aria-label="Район"><button class="sheet-x" data-action="map-pick" data-id="${id}" aria-label="Закрыть">×</button><i class="sheet-grip"></i>${head}<p class="note">☕ Здесь твоя главная точка.</p></div>`;
   if (b) {
+    const iss = branchIssueOf(b);
     return `<div class="panel dcard sheet" role="dialog" aria-label="Район"><button class="sheet-x" data-action="map-pick" data-id="${id}" aria-label="Закрыть">×</button><i class="sheet-grip"></i>${head}
+      ${iss ? `<p class="note bad">📞 ${esc(iss.title)} — управляющий ждёт решения</p>` : ""}
       <div class="kv"><span>${specOf(b)?.icon || ""} ${esc(specOf(b)?.name || "")} · управляющий ${esc(b.mgr?.n || "—")}</span><b class="${(branchNetDay(b) || 0) >= 0 ? "pos" : "neg"}">${b.lastProfit != null ? signMoney(branchNetDay(b)) + "/д" : "—"}</b></div>
-      <div class="row wrap"><button class="btn small primary" data-action="br-open" data-id="${b.id}">⚙️ Управлять</button><button class="btn small ghost" data-action="set-at" data-id="${b.id}" data-go="hub">▶ Играть здесь</button></div></div>`;
+      <div class="row wrap"><button class="btn small primary" data-action="br-open" data-id="${b.id}">${iss ? "📞 Решить дело" : "⚙️ Управлять"}</button><button class="btn small ghost" data-action="set-at" data-id="${b.id}" data-go="hub">▶ Играть здесь</button></div></div>`;
   }
   if (blk) return `<div class="panel dcard sheet" role="dialog" aria-label="Район"><button class="sheet-x" data-action="map-pick" data-id="${id}" aria-label="Закрыть">×</button><i class="sheet-grip"></i>${head}<p class="note bad">🔒 ${esc(blk)}</p></div>`;
   // открытие: помещение + специализация + управляющий
@@ -196,6 +200,64 @@ function branchPnlPanel(b) {
   </div>`;
 }
 
+function branchIssueCard(b) {
+  const iss = branchIssueOf(b);
+  if (!iss) return "";
+  const age = (state.dayNum || 0) - (b.issue.day || 0);
+  const sick = state.owner?.sick > 0;
+  return `
+    <div class="panel br-issue">
+      <div class="kv"><h3>${iss.icon} ${esc(iss.title)}</h3><span class="br-badge">звонок</span></div>
+      <p>${b.mgr ? `${b.mgr.ic} <b>${esc(b.mgr.n)}</b>: ` : ""}${esc(iss.text)}</p>
+      ${age >= 2 ? `<p class="muted neg">⚠️ Висит уже ${daysWord(age)} — точка теряет 3% потока.</p>` : ""}
+      <div class="br-issue-btns">
+        ${iss.choices.map((c, i) => {
+          const cant = (c.cost || 0) > state.cash || (c.fatigue && sick);
+          const tag = c.cost ? ` · ${money(c.cost)}` : c.fatigue ? ` · +${c.fatigue} уст.` : " · бесплатно";
+          return `<button class="btn small ${i === 0 ? "primary" : "ghost"}" data-action="br-issue" data-id="${b.id}" data-i="${i}" ${cant ? "disabled" : ""}>${esc(c.label)}${tag}</button>`;
+        }).join("")}
+      </div>
+    </div>`;
+}
+
+function branchBuffStrip(b) {
+  if (!b.buff || (b.buff.untilDay || 0) < (state.dayNum || 0)) return "";
+  const left = Math.max(1, b.buff.untilDay - state.dayNum + 1);
+  const parts = [];
+  if (b.buff.quality) parts.push(`${b.buff.quality > 0 ? "+" : ""}${b.buff.quality} качество`);
+  if (b.buff.trafficPct) parts.push(`${b.buff.trafficPct > 0 ? "+" : ""}${b.buff.trafficPct}% гостей`);
+  const neg = (b.buff.quality || 0) < 0 || (b.buff.trafficPct || 0) < 0;
+  return `<p class="note ${neg ? "bad" : ""} br-buff">✨ ${esc(b.buff.label)}${parts.length ? ` (${parts.join(", ")})` : ""} · ещё ${daysWord(left)}</p>`;
+}
+
+function branchPaybackPanel(b) {
+  const pb = branchPayback(b);
+  return `
+    <div class="panel">
+      <div class="kv"><h3>📊 Окупаемость точки</h3><b class="${pb.pct >= 100 ? "pos" : "gold"}">${pb.pct}%</b></div>
+      <span class="meter"><i style="width:${pb.pct}%"></i></span>
+      <div class="kv"><span class="muted">Отбилось ${money(pb.earned)} из ${money(pb.invested)}</span><span class="muted">${pb.daysLeft === 0 ? "окупилась ✓" : pb.daysLeft ? `ещё ~${daysWord(pb.daysLeft)}` : "выходит в плюс"}</span></div>
+    </div>`;
+}
+
+function branchAuditPanel(b) {
+  const ready = branchAuditReady(b);
+  const left = branchAuditCooldownLeft(b);
+  const sick = state.owner?.sick > 0;
+  const la = b.lastAudit;
+  const sCfg = BRANCH_AUDIT.self, mCfg = BRANCH_AUDIT.mystery;
+  return `
+    <div class="panel">
+      <div class="kv"><h3>🔎 Проверка стандартов</h3><span class="muted">${ready ? "доступна" : `через ${daysWord(left)}`}</span></div>
+      <p class="muted">Подтягивает качество и поток на ${sCfg.days} дней. Можно приехать самому или нанять тайного гостя.</p>
+      ${la ? `<div class="br-audit-scores"><span>☕ Вкус <b>${la.espresso}/5</b></span><span>✨ Зал <b>${la.clean}/5</b></span><span>⚡ Скорость <b>${la.speed}/5</b></span></div>` : ""}
+      <div class="row wrap">
+        <button class="btn small primary" data-action="br-audit" data-id="${b.id}" data-mode="self" ${!ready || sick ? "disabled" : ""}>🚶 Сам (+${sCfg.fatigue} уст.)</button>
+        <button class="btn small ghost" data-action="br-audit" data-id="${b.id}" data-mode="mystery" ${!ready || mCfg.cost > state.cash ? "disabled" : ""}>🕵️ Тайный гость · ${money(mCfg.cost)}</button>
+      </div>
+    </div>`;
+}
+
 const netScreens = {
   network() {
     const idx = branchList().length;
@@ -214,7 +276,7 @@ const netScreens = {
         ${state.netSel ? `<div class="sheet-bd" data-action="map-pick" data-id="${state.netSel}"></div>${districtCard(state.netSel)}` : ""}
         ${netBonusesPanel()}
         ${netGoalsPanel()}
-        ${branchList().length ? `<div class="panel"><h3>Мои точки</h3>${points().map((p) => `<div class="kv net-row" data-action="${p.main ? "set-at" : "br-open"}" data-id="${p.id}" data-go="${p.main ? "hub" : ""}"><span>${p.icon} ${esc(p.name)}${p.main ? " · главная" : ""}</span><b class="muted">${p.main ? "играть" : "управлять ›"}</b></div>`).join("")}</div>` : ""}
+        ${branchList().length ? `<div class="panel"><h3>Мои точки</h3>${points().map((p) => `<div class="kv net-row" data-action="${p.main ? "set-at" : "br-open"}" data-id="${p.id}" data-go="${p.main ? "hub" : ""}"><span>${p.icon} ${esc(p.name)}${p.main ? " · главная" : ""}${p.b?.issue ? ' <span class="br-badge">📞 дело</span>' : ""}</span><b class="muted">${p.main ? "играть" : "управлять ›"}</b></div>`).join("")}</div>` : ""}
       </section>
       ${bar(backBtn())}`;
   },
@@ -238,6 +300,10 @@ const netScreens = {
           <div><small>Гостей вчера</small><b>${b.lastGuests ?? "—"}</b></div>
           <div><small>Чистыми/день</small><b class="${(branchNetDay(b) || 0) >= 0 ? "pos" : "neg"}">${b.lastProfit != null ? moneyShort(branchNetDay(b)) : "—"}</b></div>
         </div>
+        ${branchIssueCard(b)}
+        ${branchBuffStrip(b)}
+        ${branchPaybackPanel(b)}
+        ${branchAuditPanel(b)}
         <div class="panel">
           <div class="kv"><span>🙂 Постоянный поток</span><b>~${Math.round(Math.min(b.pop, cap))} из ${Math.round(cap)}</b></div>
           <span class="meter"><i style="width:${clamp(b.pop / cap * 100, 0, 100)}%"></i></span>
@@ -331,6 +397,14 @@ const netActions = {
     if (!b || !buyBranchUp(b, el.dataset.id)) return;
     questEvent("upgrade", 1, { nosave: true });
     Sound.good(); notify("success"); keepScroll({ toast: `✅ ${BRANCH_UPS.find((x) => x.id === el.dataset.id).name} — готово.` });
+  },
+  "br-issue": (el) => {
+    if (!resolveBranchIssue(el.dataset.id, +el.dataset.i)) return;
+    Sound.good(); notify("success"); keepScroll({});
+  },
+  "br-audit": (el) => {
+    if (!runBranchAudit(el.dataset.id, el.dataset.mode)) return;
+    Sound.good(); notify("success"); keepScroll({});
   },
   "set-at": (el) => {
     const id = el.dataset.id;

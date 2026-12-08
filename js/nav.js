@@ -25,10 +25,11 @@ function tabBar() {
   if (!cur) return "";
   const gap = cashGap() > 0;
   const lowStock = typeof stockCritical === "function" && stockCritical();
+  const netIssues = typeof netIssueCount === "function" && netIssueCount() > 0;
   const netLock = typeof netAvailable === "function" && !netAvailable();
   return `<nav class="tabs" aria-label="Разделы">${TABS.map((t) => `
     <button class="tab ${t.id === cur ? "active" : ""}" data-action="tab" data-tab="${t.id}" aria-current="${t.id === cur ? "page" : "false"}">
-      <span class="ti">${t.id === "net" && netLock ? aimg("ui_tab_lock", "🔒") : aimg("ui_tab_" + t.id, t.icon)}</span>${t.name}${t.id === "money" && gap ? '<i class="tdot" aria-label="Не хватает на платежи"></i>' : t.id === "menu" && lowStock ? '<i class="tdot" aria-label="Нужна закупка на склад"></i>' : ""}
+      <span class="ti">${t.id === "net" && netLock ? aimg("ui_tab_lock", "🔒") : aimg("ui_tab_" + t.id, t.icon)}</span>${t.name}${t.id === "money" && gap ? '<i class="tdot" aria-label="Не хватает на платежи"></i>' : t.id === "menu" && lowStock ? '<i class="tdot" aria-label="Нужна закупка на склад"></i>' : t.id === "net" && netIssues ? '<i class="tdot" aria-label="Дело на филиале"></i>' : ""}
     </button>`).join("")}</nav>`;
 }
 

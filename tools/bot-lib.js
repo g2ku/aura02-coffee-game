@@ -291,6 +291,15 @@ const TAPMS = globalThis.__tap || 1500;
         if (st) applyBaristaStory(i, state.cash > 500_000 && (st.choices[0].cost || 0) <= state.cash ? 0 : 1);
       });
     }
+    if (!WEAK && !IDLE && typeof resolveBranchIssue === "function") {
+      for (const b of branchList()) {
+        const iss = branchIssueOf(b);
+        if (iss) {
+          const pick = state.cash > 600_000 && (iss.choices[0].cost || 0) <= state.cash ? 0 : iss.choices.length - 1;
+          resolveBranchIssue(b.id, pick);
+        }
+      }
+    }
     spend();
     restock();
     startDay();

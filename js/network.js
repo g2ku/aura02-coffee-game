@@ -60,6 +60,8 @@ function branchFx(key, b = curBranch()) {
   if (key === "trafficPct" && typeof premiseOf === "function") s += premiseOf(b.prem).trafficPct || 0;
   s += (b.train || 0) * (LATE.train.fx[key] || 0); // обучение управляющего (этап 11)
   if (b.hood) s += LATE.hood.fx[key] || 0;         // вклад в район
+  if (b.buff && (b.buff.untilDay || 0) >= (state.dayNum || 0)) s += b.buff[key] || 0;
+  if (key === "trafficPct" && b.issue && (state.dayNum || 0) - (b.issue.day || 0) >= 2) s -= 3;
   return s;
 }
 const pFx = (key) => (atMain() ? upFx(key) + flagFx(key) + projFx(key) + (state.late?.hood?.main ? LATE.hood.fx[key] || 0 : 0) : branchFx(key));
@@ -182,12 +184,15 @@ function autoDay(id, d, weather) {
   });
 }
 
-// После дня: записываем итоги точки (рейтинг, скользящая прибыль для офлайна)
+// После дня: записываем итоги точки (рейтинг, скользящая прибыль для офлайна, накопленная чистая прибыль)
 function noteBranchDay(b, r) {
   const ratings = [...(b.ratings || []), r.rating].slice(-14);
   const rate = b.rate ? b.rate * 0.8 + r.profit * 0.2 : r.profit;
   const revDay = b.revDay ? b.revDay * 0.8 + r.revenue * 0.2 : r.revenue;
-  return { ...b, revDay, pop: r.pop, ratings, rating: ratings.reduce((a, x) => a + x, 0) / ratings.length, rate, lastGuests: r.guests, lastRevenue: r.revenue, lastCogs: r.cogs, lastProfit: r.profit };
+  const dayNet = branchPnl(b, (r.revenue || 0) * CONFIG.monthDays, (r.cogs || 0) * CONFIG.monthDays).net / CONFIG.monthDays;
+  const earned = (b.earned || 0) + Math.round(dayNet);
+  const buff = b.buff && (b.buff.untilDay || 0) >= (state.dayNum || 0) + 1 ? b.buff : null;
+  return { ...b, revDay, pop: r.pop, ratings, rating: ratings.reduce((a, x) => a + x, 0) / ratings.length, rate, earned, buff, lastGuests: r.guests, lastRevenue: r.revenue, lastCogs: r.cogs, lastProfit: r.profit };
 }
 const netMonthRevenue = () => Math.max(state.ledger.revenue + (state.ledger.branchRevenue || 0), ...(state.reports || []).map((r) => r.revenue + (r.branchRevenue || 0)), 0);
 
@@ -283,4 +288,79 @@ function claimChest() {
   state.chest = null;
   save();
   return c.amount;
+}
+
+// ---------- Этап 27: дела филиалов, аудит стандартов, окупаемость точки ----------
+const netIssueCount = () => branchList().filter((b) => b.issue).length;
+const branchIssueOf = (b) => (b?.issue && typeof BRANCH_ISSUES !== "undefined" ? BRANCH_ISSUES.find((x) => x.id === b.issue.id) || null : null);
+
+function tickBranchIssues(branches, dayNum) {
+  if (!branches.length || typeof BRANCH_ISSUES === "undefined" || dayNum < 5) return { branches, note: "" };
+  const openCount = branches.filter((b) => b.issue).length;
+  if (openCount >= Math.min(2, branches.length) || Math.random() > 0.24) return { branches, note: "" };
+  const eligible = branches.filter((b) => !b.issue && dayNum - (b.opened || 1) >= 2 && dayNum - (b.lastIssueDay || 0) >= 5);
+  if (!eligible.length) return { branches, note: "" };
+  const target = eligible[Math.floor(Math.random() * eligible.length)];
+  const seen = new Set(target.seenIssues || []);
+  const pool = BRANCH_ISSUES.filter((x) => !seen.has(x.id));
+  const pick = (pool.length ? pool : BRANCH_ISSUES)[Math.floor(Math.random() * (pool.length ? pool.length : BRANCH_ISSUES.length))];
+  const next = branches.map((b) => (b.id === target.id ? { ...b, issue: { id: pick.id, day: dayNum }, lastIssueDay: dayNum, seenIssues: [...(b.seenIssues || []), pick.id].slice(-3) } : b));
+  const d = distById(target.locId);
+  return { branches: next, note: `📞 ${d?.short || "Филиал"}: ${pick.title} — управляющий ждёт решения в «Сети».` };
+}
+
+function resolveBranchIssue(branchId, choiceIdx) {
+  const b = branchList().find((x) => x.id === branchId);
+  const iss = branchIssueOf(b);
+  const c = iss?.choices?.[choiceIdx];
+  if (!b || !iss || !c || (c.cost || 0) > state.cash) return false;
+  if (c.fatigue && state.owner?.sick > 0) return false;
+  if (c.cost) {
+    state.cash -= c.cost;
+    const lk = c.ledger || "events";
+    state.ledger = { ...state.ledger, [lk]: (state.ledger[lk] || 0) + c.cost };
+  }
+  if (c.fatigue && state.owner) {
+    state.owner = { ...state.owner, fatigue: clamp((state.owner.fatigue || 0) + c.fatigue, 0, 100) };
+  }
+  const buff = c.buff ? { label: c.buff.label, quality: c.buff.quality || 0, trafficPct: c.buff.trafficPct || 0, untilDay: state.dayNum + (c.buff.days || 4) } : b.buff || null;
+  state.branches = branchList().map((x) => (x.id === b.id ? { ...x, issue: null, buff } : x));
+  if (c.xp) addXp(c.xp, { nosave: true });
+  state.toast = `${iss.icon} ${pointById(b.id).short}: ${c.note}`;
+  return true;
+}
+
+const branchAuditCooldownLeft = (b) => Math.max(0, (b?.auditDay || 0) + BRANCH_AUDIT.cooldown - (state.dayNum || 0));
+const branchAuditReady = (b) => !b?.auditDay || branchAuditCooldownLeft(b) === 0;
+
+function runBranchAudit(branchId, mode) {
+  const b = branchList().find((x) => x.id === branchId);
+  const cfg = BRANCH_AUDIT[mode];
+  if (!b || !cfg || !branchAuditReady(b)) return false;
+  if (mode === "mystery" && cfg.cost > state.cash) return false;
+  if (mode === "self" && state.owner?.sick > 0) return false;
+  if (mode === "mystery") {
+    state.cash -= cfg.cost;
+    state.ledger = { ...state.ledger, events: (state.ledger.events || 0) + cfg.cost };
+  } else if (state.owner) {
+    state.owner = { ...state.owner, fatigue: clamp((state.owner.fatigue || 0) + cfg.fatigue, 0, 100) };
+  }
+  const s = withAt(b.id, () => shopStats());
+  const espresso = clamp(Math.round(s.quality / 20), 2, 5);
+  const clean = clamp(Math.round(((b.mgr?.sk || 3) + 2) * 0.75 + (b.ups?.interior || 0) * 0.4), 2, 5);
+  const speed = clamp(Math.round(s.capacity / 14 + (b.ups?.machine || 0) * 0.5), 2, 5);
+  const buff = { label: mode === "self" ? "Стандарты: личный аудит" : "Стандарты: тайный гость", quality: cfg.quality, trafficPct: cfg.trafficPct, untilDay: state.dayNum + cfg.days };
+  state.branches = branchList().map((x) => (x.id === b.id ? { ...x, auditDay: state.dayNum, lastAudit: { day: state.dayNum, mode, espresso, clean, speed }, buff } : x));
+  addXp(cfg.xp, { nosave: true });
+  state.toast = `🔎 ${pointById(b.id).short}: проверка пройдена (${espresso}/5 вкус · ${clean}/5 зал · ${speed}/5 скорость). +${cfg.quality} к качеству и +${cfg.trafficPct}% к потоку на ${cfg.days} дн.`;
+  return true;
+}
+
+function branchPayback(b) {
+  const invested = Math.max(1, Math.round(b.paid || openCost(b.locId, 0, b.prem || "std")));
+  const earned = Math.max(0, Math.round(b.earned || 0));
+  const pct = clamp(Math.round((earned / invested) * 100), 0, 100);
+  const dayNet = branchNetDay(b);
+  const daysLeft = earned >= invested ? 0 : (dayNet != null && dayNet > 1000 ? Math.ceil((invested - earned) / dayNet) : null);
+  return { invested, earned, pct, daysLeft };
 }
