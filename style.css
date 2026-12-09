@@ -6,6 +6,9 @@
   --pos: #35722f; --neg: #a8402a; --sage: #8fae7e; --terra: #c96f4a; --on-gold: #3a2619; --glow: transparent;
   --plate: #fffaf3; --shadow: 0 4px 0 rgba(58,38,25,.12); --overlay: rgba(58,38,25,.55); --tabs-h: 56px;
   --r: 16px; --b: 1.5px;
+  /* безопасные отступы: системные + Telegram в полноэкранном режиме (--sa-* ставит js/core.js) */
+  --safe-top: calc(max(env(safe-area-inset-top, 0px), var(--sa-top, 0px)) + var(--sa-content-top, 0px));
+  --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--sa-bottom, 0px));
   color-scheme: light;
 }
 /* тёмная — те же формы: фон #2a1c14, карточки #3a281d, обводка кремовая 12% */
@@ -49,7 +52,7 @@ p { line-height: 1.45; }
 button { color: var(--text); }
 .pm:disabled { opacity: 1; color: var(--muted); border-style: dashed; background: transparent; }
 .bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
-  background: linear-gradient(to top, var(--bg) 65%, transparent); padding: 18px 16px calc(14px + env(safe-area-inset-bottom)); }
+  background: linear-gradient(to top, var(--bg) 65%, transparent); padding: 18px 16px calc(14px + var(--safe-bottom)); }
 .bar-in { max-width: 448px; margin: 0 auto; display: flex; gap: 10px; }
 
 /* Интро */
@@ -765,14 +768,14 @@ a.btn { display: block; text-align: center; text-decoration: none; }
 
 /* Нижняя панель: основная кнопка экрана — над вкладками */
 .bar { background: linear-gradient(to top, var(--bg) 70%, transparent); }
-#app.has-tabs .bar { bottom: calc(var(--tabs-h) + env(safe-area-inset-bottom)); padding: 14px 16px 8px; z-index: 9; }
-#app.has-tabs .screen { padding-bottom: calc(var(--tabs-h) + 96px + env(safe-area-inset-bottom)); }
-#app.has-tabs.no-bar .screen { padding-bottom: calc(var(--tabs-h) + 28px + env(safe-area-inset-bottom)); }
+#app.has-tabs .bar { bottom: calc(var(--tabs-h) + var(--safe-bottom)); padding: 14px 16px 8px; z-index: 9; }
+#app.has-tabs .screen { padding-bottom: calc(var(--tabs-h) + 96px + var(--safe-bottom)); }
+#app.has-tabs.no-bar .screen { padding-bottom: calc(var(--tabs-h) + 28px + var(--safe-bottom)); }
 .bar.back-only { display: none; }
 .screen { padding-top: 14px; }
 
 .tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 12; max-width: 480px; margin: 0 auto; display: grid; grid-template-columns: repeat(5, 1fr);
-  background: var(--card); border-top: var(--b) solid var(--outline); padding-bottom: env(safe-area-inset-bottom); }
+  background: var(--card); border-top: var(--b) solid var(--outline); padding-bottom: var(--safe-bottom); }
 .tab { height: var(--tabs-h); border: 0; background: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: var(--muted); font: 700 12px "Manrope", sans-serif; cursor: pointer; position: relative; min-width: 0; padding: 0 2px; }
 .tab .ti { width: 40px; height: 28px; display: grid; place-items: center; border-radius: 999px; font-size: 20px; line-height: 1; border: var(--b) solid transparent; }
 .tab.active { color: var(--text); }
@@ -885,7 +888,7 @@ details.panel > summary { min-height: 44px; display: flex; align-items: center; 
 
 /* ---------- Карточка района — шторка снизу ---------- */
 .sheet-bd { position: fixed; inset: 0; z-index: 70; background: rgba(20,12,8,.45); animation: fadeIn .2s ease both; }
-.dcard.sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 71; max-width: 480px; margin: 0 auto; max-height: 76vh; overflow-y: auto; overscroll-behavior: contain; border-radius: 22px 22px 0 0; padding: 22px 16px calc(20px + env(safe-area-inset-bottom)); animation: sheetUp .26s cubic-bezier(.2,.9,.3,1) both; }
+.dcard.sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 71; max-width: 480px; margin: 0 auto; max-height: 76vh; overflow-y: auto; overscroll-behavior: contain; border-radius: 22px 22px 0 0; padding: 22px 16px calc(20px + var(--safe-bottom)); animation: sheetUp .26s cubic-bezier(.2,.9,.3,1) both; }
 .sheet-grip { position: absolute; top: 8px; left: 50%; width: 44px; height: 5px; margin-left: -22px; border-radius: 3px; background: rgba(58,38,25,.28); }
 .sheet-x { flex: none; align-self: flex-end; position: sticky; display: block; top: 0; margin: -16px -10px -28px auto; width: 44px; height: 44px; border: 0; background: none; color: var(--text); font-size: 28px; line-height: 1; cursor: pointer; z-index: 2; }
 @keyframes sheetUp { from { transform: translateY(100%); } to { transform: none; } }
@@ -939,11 +942,11 @@ details.panel > summary { min-height: 44px; display: flex; align-items: center; 
 .splash-steam i { position: absolute; left: -7px; top: -6px; width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,.95), rgba(255,255,255,0) 70%); opacity: 0; animation: steamUp 2.7s ease-out infinite; }
 .splash-steam i:nth-child(2) { animation-delay: .9s; margin-left: 6px; } .splash-steam i:nth-child(3) { animation-delay: 1.8s; margin-left: -6px; }
 @keyframes steamUp { 0% { transform: translate(0, 0) scale(.6); opacity: 0; } 30% { opacity: .9; } 100% { transform: translate(7px, -52px) scale(2); opacity: 0; } }
-.splash-head { position: absolute; left: 0; right: 0; top: calc(max(14px, 2.6vh) + env(safe-area-inset-top)); text-align: center; padding: 0 20px; }
+.splash-head { position: absolute; left: 0; right: 0; top: calc(max(14px, 2.6vh) + var(--safe-top)); text-align: center; padding: 0 20px; }
 .splash-head .logo { font-size: 40px; color: #3a2619; line-height: 1; }
 .splash-head .logo small { display: inline-block; margin-top: 4px; font-size: 18px; color: #a4552f; padding-left: .45em; }
 .splash-lead { text-wrap: balance; margin-top: 6px; font-weight: 700; font-size: 16px; color: #5c3f2c; }
-.splash-foot { position: absolute; left: 0; right: 0; bottom: calc(14px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0 20px; }
+.splash-foot { position: absolute; left: 0; right: 0; bottom: calc(14px + var(--safe-bottom)); display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0 20px; }
 .splash-foot .splash-go { max-width: 340px; font-size: 20px; padding: 17px; color: #3a2619; border: 2px solid #3a2619; box-shadow: 0 4px 0 #3a2619; animation: goPulse 2.4s ease-in-out infinite; }
 .splash-foot .splash-go:active { box-shadow: 0 1px 0 #3a2619; }
 @keyframes goPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.03); } }
@@ -953,7 +956,7 @@ details.panel > summary { min-height: 44px; display: flex; align-items: center; 
 .story-pic.has-img { display: block; position: relative; }
 .story-pic .ai-img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; object-fit: cover; display: block; }
 .story-pic.hero .ai-img { object-position: 50% 53%; }
-.screen.story { justify-content: flex-start; padding-top: 34px; }
+.screen.story { justify-content: flex-start; padding-top: calc(34px + var(--safe-top)); }
 .story .story-text { font-size: 16px; }
 .sum-nums b { font-size: 16px; }
 /* Первый гость */
@@ -1177,3 +1180,7 @@ details.panel:not(.fold):not(.done-fold) > summary { min-height: 48px; display: 
 .br-audit-scores { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; text-align: center; background: var(--bg-2); border-radius: 10px; padding: 7px 6px; font-size: 12px; }
 .br-audit-scores b { display: block; font-size: 14px; color: var(--text); }
 .mp-b.alert { fill: #c93b2b; font-weight: 900; font-size: 15px; }
+
+/* Полноэкранный Telegram (ярлык на рабочем столе): контент не уходит под статус-бар и кнопки «Закрыть / ⌄ •••» */
+.screen { padding-top: calc(14px + var(--safe-top)); }
+.lvl-overlay { padding-top: calc(16px + var(--safe-top)); padding-bottom: calc(16px + var(--safe-bottom)); }

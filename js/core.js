@@ -29,6 +29,17 @@ if (tg) {
   // Не закрывать игру случайным свайпом вниз, пока листаешь экран
   try { if (tg.isVersionAtLeast?.("7.7")) tg.disableVerticalSwipes(); } catch (_) {}
   try { tg.onEvent?.("themeChanged", applyTheme); } catch (_) {}
+  // Полный экран (запуск с ярлыка на рабочем столе): сдвигаем игру под статус-бар и кнопки Telegram «Закрыть / ⌄ •••»
+  const applySafe = () => {
+    try {
+      const root = document.documentElement.style, s = tg.safeAreaInset || {}, c = tg.contentSafeAreaInset || {};
+      root.setProperty("--sa-top", `${s.top || 0}px`);
+      root.setProperty("--sa-content-top", `${c.top || 0}px`);
+      root.setProperty("--sa-bottom", `${(s.bottom || 0) + (c.bottom || 0)}px`);
+    } catch (_) {}
+  };
+  applySafe();
+  try { ["safeAreaChanged", "contentSafeAreaChanged", "fullscreenChanged", "viewportChanged"].forEach((e) => tg.onEvent?.(e, applySafe)); } catch (_) {}
 }
 applyTheme();
 try { matchMedia?.("(prefers-color-scheme: dark)").addEventListener?.("change", applyTheme); } catch (_) {}
