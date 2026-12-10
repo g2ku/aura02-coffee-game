@@ -56,13 +56,13 @@ const navScreens = {
         ${questMini()}
         ${passMini()}
         <div class="more-list">
+          ${socButton()}
           <button class="menu-btn wide" data-action="open-supply"><span>📦</span><div><b>Склад и оборудование</b><small>${wearBad ? "⚠️ техника изношена — пора на ТО" : state.stock?.last?.out?.beans ? "⚠️ вчера кончилось зерно" : state.stock?.last?.out?.milk ? "⚠️ вчера кончилось молоко" : typeof stockCritical === "function" && stockCritical() ? "⚠️ пора закупить зерно или молоко" : "зерно, молоко, выпечка, сэндвичи, ТО"}</small></div></button>
           <button class="menu-btn wide" data-action="open-team"><span>👥</span><div><b>Команда</b><small>владелец, характер и истории бариста${(state.team || []).some((m) => m.mood < 35) ? " · ⚠️ кто-то грустит" : ""}</small></div></button>
           <button class="menu-btn wide" data-action="open-reviews"><span>⭐</span><div><b>Отзывы 2ГИС</b><small>${typeof reviewsList === "function" && reviewsList().length ? `★ ${dec(reviewsAvg())}${reviewsUnread() ? ` · ${reviewsUnread()} без ответа` : " · всё отвечено ✓"}` : "лента отзывов и ответы гостям"}</small></div></button>
           <button class="menu-btn wide" data-action="open-style"><span>🎨</span><div><b>Стиль кофейни</b><small>стены, декор, бонус к гостям</small></div></button>
           ${franchiseButton()}
           ${contentButtons()}
-          ${socButton()}
           <button class="menu-btn wide ${albumOpen() ? "" : "locked"}" data-action="open-album"><span>${albumOpen() ? "📖" : "🔒"}</span><div><b>Альбом гостей</b><small>${albumOpen() ? `друзей ${regFriends().length} / ${regMain().length} · знакомых ${regMet().length}` : lockText("feature", "album")}</small></div></button>
           <button class="menu-btn wide" data-action="open-settings"><span>⚙️</span><div><b>Настройки</b><small>звук, подсказки, перенос прогресса</small></div></button>
         </div>

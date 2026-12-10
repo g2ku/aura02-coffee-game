@@ -107,7 +107,7 @@ function rollCraftOrder(dayNum) {
   const list = pool.length ? pool : CRAFT_ORDERS;
   const pick = list[Math.floor(Math.random() * list.length)];
   const hour = randInt(3, 8);
-  return { id: pick.id, hour, pick: { base: "", milk: "", top: "" }, done: false, result: null };
+  return { id: pick.id, hour, pick: {}, started: false, left: craftTime(), done: false, result: null };
 }
 
 function craftOrderById(id) {
@@ -118,62 +118,102 @@ function craftPart(group, id) {
   return CRAFT_PARTS?.[group]?.find((p) => p.id === id) || null;
 }
 
+const craftTime = () => CRAFT_CFG.time[state.difficulty] || CRAFT_CFG.time.normal;
+// total нет у заказов из старых сохранений — там было три шага
+const craftIsPerfect = (r) => !!r && !r.late && r.hits === (r.total || 3);
+const craftRunning = (d = state.day) => state.screen === "day" && craftWaiting(d) && !!d.craft.started && !d.craft.result;
+
 function craftCardHtml(day) {
   const cr = day?.craft;
   if (!cr || cr.done) return "";
   const ord = craftOrderById(cr.id);
   if (!ord) return "";
   if (cr.result) {
-    const r = cr.result;
+    const r = cr.result, win = craftIsPerfect(r), n = r.total || 3;
+    const points = (v) => numRu(Math.abs(v));
     return `
-      <div class="panel craft-card ${r.hits === 3 ? "perfect" : ""}">
-        <div class="kv"><b>${ord.icon} ${esc(ord.guest)}</b><span class="${r.hits === 3 ? "pos" : "gold"}">${r.hits === 3 ? "🌟 ШЕДЕВР 3/3" : r.hits === 2 ? "👍 Хорошо 2/3" : "😅 Мимо " + r.hits + "/3"}</span></div>
-        <p class="craft-say">«${esc(r.hits === 3 ? ord.win : ord.fail)}»</p>
-        ${r.tip ? `<p class="pos"><b>+${money(r.tip)} чаевых</b> · +${r.xp} XP${r.hits === 3 ? " · ⭐ +0,2 к рейтингу дня" : ""}</p>` : `<p class="muted">+${r.xp} XP за попытку</p>`}
+      <div class="panel craft-card ${win ? "perfect" : r.late ? "late" : ""}">
+        <div class="kv"><b>${ord.icon} ${esc(ord.guest)}</b><span class="${win ? "pos" : r.late ? "neg" : "gold"}">${r.late ? "⏰ Не успел" : win ? `🌟 ШЕДЕВР ${n}/${n}` : `${r.hits === n - 1 ? "👍 Почти" : "😅 Мимо"} ${r.hits}/${n}`}</span></div>
+        <p class="craft-say">«${esc(r.late ? "Всё, я опаздываю. Не ждать же вечно!" : win ? ord.win : ord.fail)}»</p>
+        ${r.late ? `<p class="neg"><b>Гость ушёл без заказа</b> · ⭐ −${points(CRAFT_CFG.rating.late)} к рейтингу дня</p>`
+          : r.tip ? `<p class="pos"><b>+${money(r.tip)} чаевых</b>${r.fast ? " · ⚡ за скорость" : ""} · +${r.xp} XP${win ? ` · ⭐ +${points(CRAFT_CFG.rating.perfect)} к рейтингу дня` : ""}</p>`
+          : `<p class="muted">Без чаевых · +${r.xp} XP за попытку</p>`}
         <button class="btn primary" data-action="craft-done">Продолжить день →</button>
       </div>`;
   }
-  const p = cr.pick || {};
-  const bP = craftPart("base", p.base), mP = craftPart("milk", p.milk), tP = craftPart("top", p.top);
-  const ready = !!(bP && mP && tP);
-  return `
+  const full = craftTime();
+  if (!cr.started) return `
     <div class="panel craft-card">
-      <div class="kv"><b>${ord.icon} VIP-заказ: ${esc(ord.guest)}</b><span class="gold">☕ собери</span></div>
+      <div class="kv"><b>${ord.icon} VIP-заказ: ${esc(ord.guest)}</b><span class="gold">⏱ ${full} с</span></div>
+      <p class="muted">Гость торопится и назовёт заказ один раз: ${CRAFT_GROUPS.length} шагов на время. Успеешь без ошибок — чаевые и рейтинг. Не успеешь — уйдёт недовольным.</p>
+      <div class="row wrap">
+        <button class="btn primary" data-action="craft-start">Принять заказ</button>
+        <button class="btn small ghost" data-action="craft-skip">Отказаться</button>
+      </div>
+    </div>`;
+  const p = cr.pick || {}, part = (g) => craftPart(g, p[g]);
+  const left = clamp(cr.left ?? full, 0, full);
+  return `
+    <div class="panel craft-card running">
+      <div class="kv"><b>${ord.icon} ${esc(ord.guest)}</b><b class="craft-sec" id="craftSec">${Math.ceil(left)} с</b></div>
+      <span class="meter craft-time"><i id="craftBar" style="width:${left / full * 100}%"></i></span>
       <p class="craft-say">«${esc(ord.say)}»</p>
       <div class="craft-cup-wrap">
-        <div class="craft-cup" aria-label="Стакан напитка">
-          <div class="cc-layer cc-top" style="background:${tP ? tP.color : "transparent"}">${tP ? tP.icon : ""}</div>
-          <div class="cc-layer cc-mid" style="background:${mP ? mP.color : "transparent"}">${mP ? mP.icon : ""}</div>
-          <div class="cc-layer cc-bot" style="background:${bP ? bP.color : "transparent"}">${bP ? bP.icon : ""}</div>
+        <div class="craft-cup" aria-hidden="true">
+          ${["fin", "top", "milk", "base"].map((g) => `<div class="cc-layer" style="background:${part(g)?.color || "transparent"}">${part(g)?.icon || ""}</div>`).join("")}
         </div>
         <div class="craft-steps">
-          <div class="cr-row"><small class="muted">1. Основа</small><div class="cr-btns">${CRAFT_PARTS.base.map((x) => `<button class="cr-btn ${p.base === x.id ? "on" : ""}" data-action="craft-pick" data-g="base" data-id="${x.id}">${x.icon} ${x.name}</button>`).join("")}</div></div>
-          <div class="cr-row"><small class="muted">2. Заливка</small><div class="cr-btns">${CRAFT_PARTS.milk.map((x) => `<button class="cr-btn ${p.milk === x.id ? "on" : ""}" data-action="craft-pick" data-g="milk" data-id="${x.id}">${x.icon} ${x.name}</button>`).join("")}</div></div>
-          <div class="cr-row"><small class="muted">3. Фишка</small><div class="cr-btns">${CRAFT_PARTS.top.map((x) => `<button class="cr-btn ${p.top === x.id ? "on" : ""}" data-action="craft-pick" data-g="top" data-id="${x.id}">${x.icon} ${x.name}</button>`).join("")}</div></div>
+          ${CRAFT_GROUPS.map(([g, name]) => `<div class="cr-row" role="group" aria-label="${name}"><small class="muted">${name}</small><div class="cr-btns n${CRAFT_PARTS[g].length}">${CRAFT_PARTS[g].map((x) => `<button class="cr-btn ${p[g] === x.id ? "on" : ""}" data-action="craft-pick" data-g="${g}" data-id="${x.id}" aria-pressed="${p[g] === x.id}"><i>${x.icon}</i>${x.name}</button>`).join("")}</div></div>`).join("")}
         </div>
-      </div>
-      <div class="row wrap">
-        <button class="btn primary" data-action="craft-serve" ${ready ? "" : "disabled"}>☕ Подать заказ</button>
-        <button class="btn small ghost" data-action="craft-skip">Пропустить</button>
       </div>
     </div>`;
 }
+// Кнопка подачи — в нижней панели: на таймере её не надо искать прокруткой
+function craftServeBtn(day) {
+  const p = day.craft.pick || {}, left = CRAFT_GROUPS.filter(([g]) => !craftPart(g, p[g])).length;
+  return `<button class="btn primary" data-action="craft-serve" ${left ? "disabled" : ""}>${left ? `Осталось выбрать: ${left}` : "☕ Подать заказ"}</button>`;
+}
 
-function submitCraftOrder() {
+// Таймер заказа: остаток живёт в сохранении, поэтому перезапуск игры время не возвращает
+let craftTimer = 0, craftLast = 0;
+function craftTimerSync() {
+  if (!craftRunning()) { clearInterval(craftTimer); craftTimer = 0; return; }
+  if (craftTimer) return;
+  craftLast = performance.now();
+  craftTimer = setInterval(craftTick, 100);
+}
+function craftTick() {
+  if (!craftRunning()) return craftTimerSync();
+  const now = performance.now(), dt = Math.min(500, now - craftLast) / 1000;
+  craftLast = now;
+  if (LevelFx.open || RegFx.open) return; // поверх открыто окно — гость подождёт
+  const cr = state.day.craft, full = craftTime(), was = Math.ceil(cr.left ?? full);
+  cr.left = Math.max(0, (cr.left ?? full) - dt);
+  if (cr.left <= 0) {
+    if (submitCraftOrder(true)) { Sound.bad(); notify("error"); save(); render(); }
+    return;
+  }
+  const barEl = document.getElementById("craftBar"), secEl = document.getElementById("craftSec"), sec = Math.ceil(cr.left);
+  if (barEl) barEl.style.width = `${cr.left / full * 100}%`;
+  if (secEl && sec !== was) secEl.textContent = `${sec} с`;
+  document.querySelector(".craft-card.running")?.classList.toggle("hurry", cr.left <= 5);
+  if (sec !== was) { if (sec <= 5) { Sound.click(); haptic(); } save(); }
+}
+
+// late — время вышло, гость ушёл
+function submitCraftOrder(late = false) {
   const d = state.day;
   const cr = d?.craft;
-  if (!cr || cr.done || cr.result) return false;
-  const ord = craftOrderById(cr.id);
-  const p = cr.pick || {};
-  if (!ord || !p.base || !p.milk || !p.top) return false;
-  let hits = 0;
-  if (p.base === ord.want.base) hits++;
-  if (p.milk === ord.want.milk) hits++;
-  if (p.top === ord.want.top) hits++;
-  const baseTip = hits === 3 ? 45_000 : hits === 2 ? 15_000 : 0;
-  const tipMult = 1 + (streakTipBonusPct() + (typeof recipeTipBonusPct === "function" ? recipeTipBonusPct() : 0)) / 100;
-  const tip = baseTip ? Math.round((baseTip * tipMult) / 1000) * 1000 : 0;
-  const xp = hits === 3 ? 25 : hits === 2 ? 10 : 3;
+  if (!cr || cr.done || cr.result || !cr.started) return false;
+  const ord = craftOrderById(cr.id), C = CRAFT_CFG;
+  const p = cr.pick || {}, total = CRAFT_GROUPS.length;
+  if (!ord || (!late && !CRAFT_GROUPS.every(([g]) => craftPart(g, p[g])))) return false;
+  const hits = CRAFT_GROUPS.filter(([g]) => p[g] === ord.want[g]).length;
+  const win = !late && hits === total, near = !late && hits === total - 1;
+  const fast = win && (cr.left ?? 0) >= craftTime() * C.fastLeft;
+  const tipMult = (1 + (streakTipBonusPct() + (typeof recipeTipBonusPct === "function" ? recipeTipBonusPct() : 0)) / 100) * (fast ? C.fastMul : 1);
+  const tip = Math.round((win ? C.tip.perfect : near ? C.tip.near : 0) * tipMult / 100) * 100;
+  const xp = late ? 0 : win ? C.xp.perfect : near ? C.xp.near : C.xp.miss;
   if (tip > 0) {
     state.cash += tip;
     state.ledger = { ...state.ledger, tips: (state.ledger.tips || 0) + tip };
@@ -181,18 +221,19 @@ function submitCraftOrder() {
     d.profit = (d.profit || 0) + tip;
     d.cashAfter = (d.cashAfter || state.cash) + tip;
   }
-  if (hits === 3) {
-    d.rating = Math.min(5, Math.round(((d.rating || 4) + 0.2) * 10) / 10);
+  if (win || late) d.rating = clamp(Math.round(((d.rating || 4) + (win ? C.rating.perfect : C.rating.late)) * 10) / 10, 1, 5);
+  if (win) {
     state.craftPerfect = (state.craftPerfect || 0) + 1;
     if (!Array.isArray(state.craftBook)) state.craftBook = [];
     if (!state.craftBook.includes(ord.id)) state.craftBook = [...state.craftBook, ord.id];
   }
   state.craftSeen = [...(state.craftSeen || []), ord.id].slice(-6);
-  cr.result = { hits, tip, xp };
+  cr.result = { hits, total, tip, xp, fast, late };
   d.hours[Math.min(d.hours.length - 1, cr.hour)].events.push(
-    hits === 3 ? `🌟 VIP-заказ «${ord.guest}» подан идеально! +${money(tip)} чаевых.` : `☕ VIP-заказ «${ord.guest}»: ${hits}/3${tip ? ` (+${money(tip)})` : ""}.`
+    late ? `⏰ VIP-гость «${ord.guest}» не дождался заказа и ушёл.`
+      : win ? `🌟 VIP-заказ «${ord.guest}» подан идеально! +${money(tip)} чаевых.` : `☕ VIP-заказ «${ord.guest}»: ${hits}/${total}${tip ? ` (+${money(tip)})` : ""}.`
   );
-  if (typeof addXp === "function") addXp(xp, { float: true, nosave: true });
+  if (xp && typeof addXp === "function") addXp(xp, { float: true, nosave: true });
   return true;
 }
 
@@ -266,21 +307,28 @@ const hookScreens = {
 
 const hookActions = {
   "open-ladder": () => { Sound.click(); window.scrollTo(0, 0); go({ screen: "ladder", toast: "" }); },
+  "craft-start": () => {
+    const cr = state.day?.craft;
+    if (!cr || cr.done || cr.result || cr.started) return;
+    haptic(); Sound.alert();
+    Object.assign(cr, { started: true, left: craftTime(), pick: {} });
+    save(); render();
+    document.querySelector(".craft-card")?.scrollIntoView({ block: "start" });
+  },
   "craft-pick": (el) => {
     const cr = state.day?.craft;
-    if (!cr || cr.done || cr.result) return;
+    if (!cr || cr.done || cr.result || !cr.started) return;
     Sound.click(); haptic();
     cr.pick = { ...(cr.pick || {}), [el.dataset.g]: el.dataset.id };
     render();
   },
   "craft-serve": () => {
     if (!submitCraftOrder()) return;
-    const hits = state.day.craft.result.hits;
-    if (hits === 3) { Sound.good(); notify("success"); } else Sound.click();
+    if (craftIsPerfect(state.day.craft.result)) { Sound.good(); notify("success"); } else Sound.click();
     save(); render();
   },
   "craft-skip": () => {
-    if (!state.day?.craft) return;
+    if (!state.day?.craft || state.day.craft.started) return;
     Sound.click();
     state.day.craft.done = true;
     save(); render();

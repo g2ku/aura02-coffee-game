@@ -15,7 +15,7 @@ const socInit = () => socDev().init || tg?.initData || "";
 const socConfigured = () => !!(socUrl() && socInit());
 
 // То, что знаем от сервера в этом запуске (в сохранение не пишется)
-const Soc = { online: false, data: null, top: null, busy: false, timer: 0, last: 0 };
+const Soc = { online: false, data: null, top: null, mini: null, busy: false, timer: 0, last: 0 };
 const socState = () => state.soc || (state.soc = freshState().soc);
 
 function migrateSoc() {
@@ -55,8 +55,16 @@ async function socSync() {
   if (data) Soc.data = data;
   const fresh = data?.rewards?.length;
   if (data && state.screen === "friends" && !Soc.top && s.share === true) socLoadTop(); // игру перезагрузили на экране друзей
+  else if (data && s.share === true && state.screen !== "friends") socLoadMini();
   // перерисовываем только спокойные экраны: во время дня таймер трогать нельзя
   if ((changed || fresh) && ["hub", "settings", "friends", "frrecords"].includes(state.screen)) render();
+}
+// Место в общем рейтинге для карточки на главной
+async function socLoadMini() {
+  const data = await socApi("/top", { by: SOCIAL.tabs[0].id, scope: "all" });
+  if (!data || socState().share !== true) return;
+  Soc.mini = data;
+  if (state.screen === "hub") render();
 }
 // Отложенный и не частый вызов: новый уровень, конец дня
 function socPoke() {
@@ -95,6 +103,7 @@ async function socLoadTop(by = Soc.top?.by || SOCIAL.tabs[0].id, scope = Soc.top
   const data = await socApi("/top", { by, scope });
   if (Soc.top !== req) return; // уже переключили вкладку
   Soc.top = data ? { by, scope, ...data } : { by, scope, failed: true };
+  if (data && scope === "all" && by === SOCIAL.tabs[0].id) Soc.mini = data;
   if (state.screen === "friends") render();
 }
 
@@ -136,6 +145,23 @@ function socInvite() {
 // ---------- Экран «Друзья» ----------
 const socButton = () => (Soc.online ? `
   <button class="menu-btn wide" data-action="open-friends"><span>🏆</span><div><b>Рейтинг игроков</b><small>топ лидеров, друзья и приглашения</small></div></button>` : "");
+
+// Карточка рейтинга на главном экране: место, лидер и сколько осталось до следующего места
+function socHubStrip() {
+  if (!Soc.online) return "";
+  const joined = socState().share === true, t = joined ? Soc.mini : null, unit = SOCIAL.tabs[0].unit;
+  const rank = t?.me?.rank || 0, lead = t?.list?.[0], above = rank > 1 ? t.list[rank - 2] : null;
+  const right = !joined ? "Участвовать →" : rank ? `${["🥇", "🥈", "🥉"][rank - 1] || ""} ${rank} место из ${fmt(t.total)} →` : "Открыть →";
+  const sub = !joined ? "Соревнуйся с живыми игроками: престиж, лучший день и комбо"
+    : rank === 1 ? (t.total > 1 ? "Ты на вершине! Удержи первое место" : "Ты пока один — позови друзей")
+    : above ? `До ${rank - 1} места: +${unit(Math.max(1, above.v - t.me.v + 1))} престижа · лидер ${esc(lead.name)}`
+    : lead ? `Лидер: ${esc(lead.name)} · ${unit(lead.v)} престижа` : "Престиж, звёзды, лучший день и комбо живых игроков";
+  return `
+    <button class="pay-strip top-strip" data-action="open-friends">
+      <span class="pay-top"><span>🏆 Рейтинг игроков</span><b>${right}</b></span>
+      <small>${sub}</small>
+    </button>`;
+}
 
 function socTopPanel() {
   const t = Soc.top, tab = SOCIAL.tabs.find((x) => x.id === t?.by) || SOCIAL.tabs[0], all = t?.scope !== "chat";
@@ -189,6 +215,7 @@ const socActions = {
   "soc-share": (el) => {
     haptic();
     socState().share = el.dataset.v === "1";
+    Soc.mini = null;
     keepScroll({ toast: socState().share ? "" : "Тебя больше нет в рейтинге." });
     if (state.screen === "friends") socLoadTop(); else socSync();
   },

@@ -46,6 +46,15 @@ test("клиент и сервер: таблица, приглашение с н
       assert.doesNotMatch(html, /undefined|NaN/);
     }
   }
+  // карточка на главной: место среди всех игроков или приглашение участвовать
+  for (const g of [a, b]) {
+    await g.run(`state.screen = "hub"; socLoadMini()`);
+    const html = g.run("socHubStrip()");
+    assert.match(html, /open-friends/);
+    assert.doesNotMatch(html, /undefined|NaN|Участвовать/);
+    assert.equal(g.run("Soc.mini.joined"), true);
+  }
+  assert.match(a.run(`state.soc.share = null; const strip0 = socHubStrip(); state.soc.share = true; strip0`), /Участвовать/);
 
   now += 600;
   b.run(`state.screen = "hub"; state.level = 3;`);

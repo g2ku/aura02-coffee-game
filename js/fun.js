@@ -191,7 +191,7 @@ function startDuel() {
 function duelTickDay(day) {
   const du = state.duel;
   if (!du) return "";
-  const myPts = Math.round((day.totals?.served || 0) + (day.rating || 3.5) * 28 + (day.craft?.result?.hits === 3 ? 45 : 0) + (day.bestPeakCombo || 0) * 4);
+  const myPts = Math.round((day.totals?.served || 0) + (day.rating || 3.5) * 28 + (craftIsPerfect(day.craft?.result) ? 45 : 0) + (day.bestPeakCombo || 0) * 4);
   // соперник держится близко к среднему уровню игрока — интрига до 3-го дня!
   const baseRv = Math.max(120, Math.round(myPts * rand(0.84, 1.09)));
   du.day += 1;

@@ -1199,14 +1199,16 @@ details.panel:not(.fold):not(.done-fold) > summary { min-height: 48px; display: 
 .craft-card { border-color: var(--gold); background: linear-gradient(180deg, rgba(240, 199, 102, .15), var(--card)); display: flex; flex-direction: column; gap: 8px; }
 .craft-card.perfect { border-color: var(--sage); background: linear-gradient(180deg, rgba(111, 154, 115, .18), var(--card)); }
 .craft-say { font-style: italic; background: var(--bg-2); border-radius: 12px; padding: 8px 10px; line-height: 1.4; }
-.craft-cup-wrap { display: flex; gap: 10px; align-items: stretch; }
-.craft-cup { width: 64px; min-height: 112px; flex-shrink: 0; border-radius: 8px 8px 18px 18px; border: 2.5px solid var(--text); background: var(--bg-2); overflow: hidden; display: flex; flex-direction: column; }
+.craft-cup-wrap { display: flex; gap: 8px; align-items: stretch; }
+.craft-cup { width: 34px; min-height: 112px; flex-shrink: 0; border-radius: 8px 8px 18px 18px; border: 2.5px solid var(--text); background: var(--bg-2); overflow: hidden; display: flex; flex-direction: column; }
 .cc-layer { flex: 1; display: grid; place-items: center; font-size: 18px; transition: background .2s ease; border-bottom: 1px dashed rgba(58, 38, 25, .15); }
 .cc-layer:last-child { border-bottom: 0; }
 .craft-steps { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .cr-row { display: flex; flex-direction: column; gap: 3px; }
-.cr-btns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
-.cr-btn { min-height: 36px; padding: 4px 2px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--card); color: var(--text); font: 700 11px/1.1 "Manrope", sans-serif; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cr-btns { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.cr-btns.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cr-btn i { display: block; font-style: normal; font-size: 15px; line-height: 1.2; }
+.cr-btn { min-height: 44px; padding: 4px 2px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--card); color: var(--text); font: 700 11px/1.1 "Manrope", sans-serif; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cr-btn.on { background: var(--gold); color: #3a2619; border-color: #3a2619; }
 .ladder-list { display: flex; flex-direction: column; gap: 8px; }
 .lad-row.beat { opacity: .72; }
@@ -1214,7 +1216,17 @@ details.panel:not(.fold):not(.done-fold) > summary { min-height: 48px; display: 
 .lad-row.mine { border-color: var(--sage); background: linear-gradient(180deg, rgba(111, 154, 115, .16), var(--card)); }
 .hook-summary { border-color: var(--gold); display: flex; flex-direction: column; gap: 6px; }
 .hook-teaser { font-size: 13px; }
-@media (max-width: 359px) { .craft-cup { width: 52px; } .cr-btn { font-size: 10px; padding: 4px 1px; } }
+@media (max-width: 359px) { .craft-cup { display: none; } }
+.craft-card.late { border-color: var(--terra); background: linear-gradient(180deg, rgba(201, 111, 74, .18), var(--card)); }
+.craft-time i { display: block; height: 100%; transition: width .1s linear; }
+.craft-card.running { scroll-margin-top: calc(10px + var(--safe-top)); }
+@media (max-height: 700px) { .craft-card.running .cr-row small { display: none; } }
+.craft-sec { font-variant-numeric: tabular-nums; }
+.craft-card.hurry { border-color: var(--neg); }
+.craft-card.hurry .craft-time i { background: var(--neg); }
+.craft-card.hurry .craft-sec { color: var(--neg); animation: craftHurry .5s ease-in-out infinite alternate; }
+@keyframes craftHurry { to { transform: scale(1.2); } }
+@media (prefers-reduced-motion: reduce) { .craft-card.hurry .craft-sec { animation: none; } }
 
 /* Этап 30: Помол 9 бар, Комбо дня и Кофейная дуэль */
 .dial-strip { width: 100%; text-align: left; display: flex; flex-direction: column; gap: 4px; color: var(--text); font: inherit; }
@@ -1264,3 +1276,7 @@ html, body { overflow-x: clip; } /* страница не ездит вбок, �
 .bar .btn:disabled { background: var(--bg); } /* цифры под кнопкой не просвечивают */
 .next-unlock > span { min-width: 0; }
 .pop-note { color: #fff; }
+
+/* Этап 37: карточка рейтинга игроков на главном экране */
+.top-strip { border-color: var(--gold); background: linear-gradient(135deg, rgba(240, 199, 102, .22), var(--card)); }
+.top-strip small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }

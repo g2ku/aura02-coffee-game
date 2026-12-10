@@ -237,7 +237,7 @@ function xpPanel(d) {
 }
 
 const decisionWaiting = (d) => d.decision && !d.decision.result && state.dayShown > d.decision.hour;
-const craftWaiting = (d) => !!(d?.craft && !d.craft.done && state.dayShown > d.craft.hour);
+const craftWaiting = (d) => !!(d?.craft && !d.craft.done && state.dayShown > d.craft.hour && !d.peak && !decisionWaiting(d)); // VIP ждёт, пока идёт час пик или не решена ситуация
 
 function decisionPanel(d) {
   if (!d.decision || state.dayShown <= d.decision.hour) return "";
@@ -518,6 +518,7 @@ const screens = {
         ${pointTabs()}
         <div class="scene-slot"></div>
         ${state.toast ? `<p class="note">${state.toast}</p>` : ""}
+        ${typeof socHubStrip === "function" ? socHubStrip() : ""}
         ${typeof ladderHubStrip === "function" ? ladderHubStrip() : ""}
         ${typeof duelHubCard === "function" && state.duel ? duelHubCard() : ""}
         ${typeof hubActionDock === "function" ? hubActionDock() : ""}
@@ -868,8 +869,10 @@ const screens = {
         ? `<button class="btn primary" data-action="serve-first">${FIRST_GUEST.button}</button>`
         : decisionWaiting(d)
         ? `<button class="btn ghost" disabled>Сначала реши ситуацию ☝️</button>`
+        : craftWaiting(d) && craftRunning(d)
+        ? craftServeBtn(d)
         : craftWaiting(d)
-        ? `<button class="btn ghost" disabled>Собери VIP-заказ ☝️</button>`
+        ? `<button class="btn ghost" disabled>${d.craft.result ? "Сначала закончи с VIP-гостем ☝️" : "Тебя ждёт VIP-гость ☝️"}</button>`
         : done
         ? `<button class="btn primary" data-action="day-results">Итоги дня</button>`
         : `<button class="btn ghost" data-action="day-skip">Перемотать до вечера ⏩</button>`)}`;

@@ -39,6 +39,33 @@ let bad = 0;
   issues.forEach((p) => console.log(`    ${p}`));
 }
 
+// VIP-заказ: рецепты собираются, ошибка и опоздание не приносят полных чаевых
+{
+  const { run } = makeGame(1, "normal");
+  const issues = JSON.parse(run(`(() => {
+    const bad = [];
+    for (const o of CRAFT_ORDERS) {
+      for (const [g] of CRAFT_GROUPS) if (!craftPart(g, o.want[g])) bad.push(o.id + ": нет ингредиента " + g + "=" + o.want[g]);
+      const play = (pick, left, late) => {
+        state = { ...freshState(), screen: "day", dayNum: 5, cash: 0, dayShown: 5 };
+        state.day = { dayNum: 5, rating: 4, hours: [{ events: [] }], craft: { id: o.id, hour: 0, started: true, left, pick, done: false, result: null } };
+        craftCardHtml(state.day); const ok = submitCraftOrder(late); craftCardHtml(state.day);
+        return { ok, cash: state.cash, rating: state.day.rating, r: state.day.craft.result };
+      };
+      const slow = play(o.want, 1), fast = play(o.want, craftTime()), wrong = CRAFT_PARTS.size.find((x) => x.id !== o.want.size).id;
+      const near = play({ ...o.want, size: wrong }, 5), late = play({ ...o.want }, 0, true), part = play({ size: "s" }, 5);
+      if (!craftIsPerfect(slow.r) || slow.cash !== CRAFT_CFG.tip.perfect || !(fast.cash > slow.cash)) bad.push(o.id + ": чаевые за идеальный заказ");
+      if (near.cash !== CRAFT_CFG.tip.near || craftIsPerfect(near.r)) bad.push(o.id + ": одна ошибка");
+      if (late.cash !== 0 || !(late.rating < 4) || craftIsPerfect(late.r)) bad.push(o.id + ": опоздание");
+      if (part.ok) bad.push(o.id + ": подан недособранный заказ");
+    }
+    return JSON.stringify(bad);
+  })()`));
+  if (issues.length) bad++;
+  console.log(`${issues.length ? "✗" : "✓"} VIP-заказы`);
+  issues.forEach((p) => console.log(`    ${p}`));
+}
+
 // смена поставщика: дешёвый остаток нельзя бесплатно превратить в дорогой сорт
 {
   const { run } = makeGame(1, "normal");

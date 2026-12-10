@@ -69,6 +69,7 @@ function render() {
   syncAmbient();
   updateBackButton();
   if (state.screen === "day") { catchUpDayXp(); regularTick(); }
+  craftTimerSync();
   maybeShowLevelUp();
   netWelcomeToast();
   maybeShowChest();
