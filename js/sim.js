@@ -294,6 +294,7 @@ function startDay() {
   day.profit = day.totals.revenue + day.tips - day.totals.cogs - day.unexpected - fees - waste - maint;
   day.cashAfter = day.cashBefore + day.profit + (day.stockUsed || 0) + mainWaste + (day.branchProfit || 0);
   day.atName = pointById(played).name;
+  if (typeof rollCraftOrder === "function") day.craft = rollCraftOrder(dayNum);
 
   // Конкурент: если ты лучше — его дела хуже
   if (rivalActive()) {
@@ -364,6 +365,14 @@ function startDay() {
   if (typeof contractTickDay === "function") {
     const cMsg = contractTickDay({ ...day, dayNum }, s);
     if (cMsg) { day.hours[day.hours.length - 1].events.push(cMsg); state.toast = cMsg; save(); }
+  }
+  if (typeof streakTickDay === "function") {
+    const sMsg = streakTickDay(day);
+    if (sMsg) { day.hours[day.hours.length - 1].events.push(sMsg); save(); }
+  }
+  if (typeof checkLadderProgress === "function") {
+    const lMsgs = checkLadderProgress();
+    if (lMsgs.length) { day.hours[day.hours.length - 1].events.push(...lMsgs); state.toast = lMsgs[lMsgs.length - 1]; save(); }
   }
 }
 // ---------- После дня: отчёт, налог, событие ----------

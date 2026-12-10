@@ -12,7 +12,7 @@ const TABS = [
   { id: "more", icon: "🧰", name: "Ещё", screen: "more" },
 ];
 const TAB_OF = {
-  hub: "coffee", levels: "coffee",
+  hub: "coffee", levels: "coffee", ladder: "coffee",
   price: "menu", supply: "menu",
   finance: "money", reports: "money", upgrades: "money", mreport: "money",
   network: "net", branch: "net", franchise: "net", frsell: "net", frperks: "net", frrecords: "net", frcities: "net", invest: "net",

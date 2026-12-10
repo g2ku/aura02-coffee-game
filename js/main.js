@@ -78,7 +78,7 @@ function render() {
     Sound.alert();
     setTimeout(() => document.querySelector(".decision")?.scrollIntoView({ behavior: "smooth", block: "center" }), 50);
   }
-  if (state.screen === "day" && state.dayShown < state.day.hours.length && !decisionWaiting(state.day) && !state.day.peak && state.firstGuest !== "wait") {
+  if (state.screen === "day" && state.dayShown < state.day.hours.length && !decisionWaiting(state.day) && !craftWaiting(state.day) && !state.day.peak && state.firstGuest !== "wait") {
     const tick = () => {
       if (LevelFx.open || RegFx.open) { dayTimer = setTimeout(tick, 300); return; } // пока открыт экран уровня или диалог гостя — день на паузе
       const h = state.day.hours[state.dayShown];
@@ -375,7 +375,8 @@ const actions = {
   // --- день ---
   "day-skip": () => {
     const d = state.day;
-    const stop = Math.min(d.decision && !d.decision.result ? d.decision.hour + 1 : d.hours.length, nextPeakStop(d));
+    const craftStop = d.craft && !d.craft.done ? d.craft.hour + 1 : d.hours.length;
+    const stop = Math.min(d.decision && !d.decision.result ? d.decision.hour + 1 : d.hours.length, craftStop, nextPeakStop(d));
     go({ dayShown: Math.max(state.dayShown, stop) });
   },
   "peak-start": () => peakStart(),
@@ -529,8 +530,8 @@ app.addEventListener("click", (e) => {
   if (rect && state.cash > cash) flyCoins(8, { rect }); // награда: монеты летят из кнопки в счётчик
 });
 
-Object.assign(screens, navScreens, opsScreens, peopleScreens, netScreens, questScreens, frScreens, growthScreens, devScreens, socScreens, passScreens, contentScreens);
-Object.assign(actions, navActions, opsActions, realActions, peopleActions, netActions, questActions, frActions, growthActions, devActions, socActions, passActions, contentActions);
+Object.assign(screens, navScreens, opsScreens, peopleScreens, hookScreens, netScreens, questScreens, frScreens, growthScreens, devScreens, socScreens, passScreens, contentScreens);
+Object.assign(actions, navActions, opsActions, realActions, peopleActions, hookActions, netActions, questActions, frActions, growthActions, devActions, socActions, passActions, contentActions);
 
 function boot() {
   Sound.on = state.sound !== false;

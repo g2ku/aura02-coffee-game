@@ -228,6 +228,7 @@ function xpPanel(d) {
 }
 
 const decisionWaiting = (d) => d.decision && !d.decision.result && state.dayShown > d.decision.hour;
+const craftWaiting = (d) => !!(d?.craft && !d.craft.done && state.dayShown > d.craft.hour);
 
 function decisionPanel(d) {
   if (!d.decision || state.dayShown <= d.decision.hour) return "";
@@ -508,6 +509,7 @@ const screens = {
         ${pointTabs()}
         <div class="scene-slot"></div>
         ${state.toast ? `<p class="note">${state.toast}</p>` : ""}
+        ${typeof ladderHubStrip === "function" ? ladderHubStrip() : ""}
         ${daily}
         ${payStrip()}
         ${typeof paybackStrip === "function" ? paybackStrip() : ""}
@@ -831,6 +833,7 @@ const screens = {
         <div id="heroBox">${d.peak ? "" : heroBox(d)}</div>
         ${peakSection(d)}
         ${decisionPanel(d)}
+        ${craftWaiting(d) && typeof craftCardHtml === "function" ? craftCardHtml(d) : ""}
         ${effectChips(d.effectsToday)}
         <div class="hud two">
           <div><small>Продано чашек</small><b>${run.served}</b></div>
@@ -852,6 +855,8 @@ const screens = {
         ? `<button class="btn primary" data-action="serve-first">${FIRST_GUEST.button}</button>`
         : decisionWaiting(d)
         ? `<button class="btn ghost" disabled>Сначала реши ситуацию ☝️</button>`
+        : craftWaiting(d)
+        ? `<button class="btn ghost" disabled>Собери VIP-заказ ☝️</button>`
         : done
         ? `<button class="btn primary" data-action="day-results">Итоги дня</button>`
         : `<button class="btn ghost" data-action="day-skip">Перемотать до вечера ⏩</button>`)}`;
@@ -912,6 +917,7 @@ const screens = {
         </div>
         ${netDayPanel(d)}
         ${xpPanel(d)}
+        ${typeof dayHookPanel === "function" ? dayHookPanel(d) : ""}
         ${tips.length ? `<div class="panel"><h3>💡 Советы</h3>${tips.map((x) => `<p class="muted">• ${x}</p>`).join("")}</div>` : ""}
         <button class="btn ghost small" data-action="share-day">📤 Поделиться днём</button>
         <button class="btn ghost small" data-action="day-card">🖼️ Картинка «Мой день»</button>
