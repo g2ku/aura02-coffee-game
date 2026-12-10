@@ -259,6 +259,7 @@ const funActions = {
     Sound.good(); notify("success"); keepScroll({});
   },
   "open-auction": () => { Sound.click(); openAuction(); },
+  "open-cup": () => { Sound.click(); openBaristaCup(); },
 };
 
 // ---------- 4. Аукцион редких микролотов зерна (Этап 31) ----------
@@ -398,4 +399,167 @@ function recipeBookPanel() {
       <div class="kv"><h3>📖 Книга хит-рецептов</h3><b class="pos">+${recipeTipBonusPct()}% чаевых</b></div>
       <p class="muted">Идеальные VIP-заказы: <b>${crN}/${maxCr}</b> · Угаданные комбо дня: <b>${cmN}</b>. Каждый новый рецепт навсегда добавляет +1% к чаевым (до +20%).</p>
     </div>`;
+}
+
+// ---------- 6. Городской чемпионат бариста (Этап 32) ----------
+function cupAvailable(dayNum = state.dayNum) {
+  if (typeof BARISTA_CUP === "undefined" || (dayNum || 0) < BARISTA_CUP.minDay) return false;
+  const season = Math.floor(dayNum / BARISTA_CUP.period);
+  return state.cupDoneSeason !== season;
+}
+
+const CupModal = { open: false, el: null, step: 0, who: -1, score: 0, log: [] };
+
+function openBaristaCup() {
+  if (!cupAvailable() || CupModal.open || state.cash < BARISTA_CUP.fee) return;
+  CupModal.open = true;
+  CupModal.step = 0; // 0 = выбор участника, 1..3 = раунды, 4 = итоги
+  CupModal.who = (state.team || []).length ? 0 : -1;
+  CupModal.score = 0;
+  CupModal.log = [];
+  renderCupModal();
+}
+
+function renderCupModal() {
+  if (!CupModal.el) {
+    const el = document.createElement("div");
+    el.className = "lvl-overlay cup-overlay";
+    document.body.appendChild(el);
+    CupModal.el = el;
+  }
+  const team = state.team || [];
+  const whoName = CupModal.who >= 0 && team[CupModal.who] ? team[CupModal.who].name : "Владелец (ты)";
+  let body = "";
+  if (CupModal.step === 0) {
+    body = `
+      <div class="lvl-kicker">Чемпионат · ${esc(curCity().name)}</div>
+      <h2>🏆 Кубок бариста</h2>
+      <p class="muted">Взнос ${money(BARISTA_CUP.fee)}. 3 раунда перед жюри! 1-е место даёт <b>+${money(BARISTA_CUP.first.prize)}</b>, <b>+${BARISTA_CUP.first.prestige} престижа</b> и вечный титул 🥇 Чемпион (+4 качества).</p>
+      <div class="cup-picks">
+        <button class="chip ${CupModal.who === -1 ? "active" : ""}" data-cup-who="-1">☕ Владелец (ты)</button>
+        ${team.map((m, i) => `<button class="chip ${CupModal.who === i ? "active" : ""}" data-cup-who="${i}">${esc(m.name)} (${m.mood}%)${m.champ ? " 🥇" : ""}</button>`).join("")}
+      </div>
+      <div class="lvl-btns">
+        <button class="btn primary" id="cupStart">🏆 Участвовать · ${money(BARISTA_CUP.fee)}</button>
+        <button class="btn small ghost" id="cupClose">Позже</button>
+      </div>`;
+  } else if (CupModal.step >= 1 && CupModal.step <= 3) {
+    const r = BARISTA_CUP.rounds[CupModal.step - 1];
+    body = `
+      <div class="lvl-kicker">${esc(r.name)} · ${esc(whoName)}</div>
+      <h2>Баллы: ${CupModal.score}</h2>
+      <div class="auc-log">${CupModal.log.slice(-3).map((x) => `<p class="muted">${x}</p>`).join("") || "<p class='muted'>Жюри готово пробовать!</p>"}</div>
+      <div class="lvl-btns">
+        ${r.opts.map((o, i) => `<button class="btn ${i === 0 ? "primary" : "ghost"}" data-cup-opt="${i}">${o.label}</button>`).join("")}
+      </div>`;
+  } else {
+    const sc = CupModal.score;
+    const place = sc >= 104 ? 1 : sc >= 90 ? 2 : 4;
+    body = `
+      <div class="lvl-kicker">Итоги Кубка бариста</div>
+      <h2>${place === 1 ? "🥇 1-Е МЕСТО!" : place === 2 ? "🥈 ПРИЗЁР!" : "👏 Отличный опыт"}</h2>
+      <p><b>${esc(whoName)}</b> набрал <b>${sc} баллов</b> от жюри.</p>
+      <div class="auc-log">${CupModal.log.map((x) => `<p class="muted">${x}</p>`).join("")}</div>
+      <div class="lvl-btns"><button class="btn primary" id="cupClose">Забрать награду</button></div>`;
+  }
+  CupModal.el.innerHTML = `<div class="lvl-card cup-card" role="dialog" aria-label="Кубок бариста">${body}</div>`;
+
+  CupModal.el.querySelectorAll("[data-cup-who]").forEach((b) => {
+    b.onclick = () => { Sound.click(); CupModal.who = +b.dataset.cupWho; renderCupModal(); };
+  });
+  const sBtn = CupModal.el.querySelector("#cupStart");
+  if (sBtn) sBtn.onclick = () => {
+    if (state.cash < BARISTA_CUP.fee) return;
+    Sound.click();
+    state.cash -= BARISTA_CUP.fee;
+    state.ledger = { ...state.ledger, events: (state.ledger.events || 0) + BARISTA_CUP.fee };
+    const s = shopStats();
+    const m = CupModal.who >= 0 ? (state.team || [])[CupModal.who] : null;
+    const baseBonus = Math.round((s.quality - 55) * 0.35 + (m ? (m.mood - 50) * 0.15 : 6));
+    CupModal.score = Math.max(0, baseBonus);
+    CupModal.log = [`☕ Старт с форой мастерства: +${CupModal.score} б.`];
+    CupModal.step = 1;
+    save();
+    renderCupModal();
+  };
+  CupModal.el.querySelectorAll("[data-cup-opt]").forEach((b) => {
+    b.onclick = () => {
+      Sound.click();
+      const r = BARISTA_CUP.rounds[CupModal.step - 1];
+      const o = r.opts[+b.dataset.cupOpt];
+      const pts = Math.round(o.base + rand(-o.spread * 0.45, o.spread));
+      CupModal.score += pts;
+      CupModal.log.push(`${o.label}: жюри поставило +${pts} б.`);
+      CupModal.step += 1;
+      if (CupModal.step === 4) finishBaristaCup();
+      renderCupModal();
+    };
+  });
+  const cBtn = CupModal.el.querySelector("#cupClose");
+  if (cBtn) cBtn.onclick = () => {
+    if (CupModal.el) { CupModal.el.remove(); CupModal.el = null; }
+    CupModal.open = false;
+    render();
+  };
+}
+
+function finishBaristaCup() {
+  const season = Math.floor((state.dayNum || 0) / BARISTA_CUP.period);
+  state.cupDoneSeason = season;
+  const sc = CupModal.score;
+  if (sc >= 104) {
+    const f = BARISTA_CUP.first;
+    state.cash += f.prize;
+    state.ledger = { ...state.ledger, eventIncome: (state.ledger.eventIncome || 0) + f.prize };
+    state.cupPrestige = (state.cupPrestige || 0) + f.prestige;
+    state.cupsWon = (state.cupsWon || 0) + 1;
+    if (CupModal.who >= 0 && state.team?.[CupModal.who]) {
+      state.team = state.team.map((m, i) => (i === CupModal.who ? { ...m, champ: true, mood: clamp(m.mood + 20, 0, 100) } : m));
+    } else {
+      state.ownerChamp = true;
+    }
+    if (typeof addBeans === "function") addBeans(f.beans);
+    if (typeof addXp === "function") addXp(f.xp, { nosave: true });
+    CupModal.log.push(`🏆 Приз: +${money(f.prize)}, +${f.prestige} престижа, +${f.beans} ✨ и титул 🥇 Чемпион!`);
+    Sound.good(); notify("success");
+  } else if (sc >= 90) {
+    const p = BARISTA_CUP.podium;
+    state.cash += p.prize;
+    state.ledger = { ...state.ledger, eventIncome: (state.ledger.eventIncome || 0) + p.prize };
+    state.cupPrestige = (state.cupPrestige || 0) + p.prestige;
+    if (CupModal.who >= 0 && state.team?.[CupModal.who]) {
+      state.team = state.team.map((m, i) => (i === CupModal.who ? { ...m, mood: clamp(m.mood + 15, 0, 100) } : m));
+    }
+    if (typeof addBeans === "function") addBeans(p.beans);
+    if (typeof addXp === "function") addXp(p.xp, { nosave: true });
+    CupModal.log.push(`🥈 Приз: +${money(p.prize)}, +${p.prestige} престижа и +${p.beans} ✨!`);
+    Sound.good();
+  } else {
+    if (typeof addXp === "function") addXp(25, { nosave: true });
+    CupModal.log.push(`+25 XP за участие. В следующий раз заберём кубок!`);
+  }
+  save();
+}
+
+function cupHubStrip() {
+  if (!cupAvailable()) return "";
+  const cant = state.cash < BARISTA_CUP.fee;
+  return `<button class="panel cup-strip" data-action="open-cup" ${cant ? "disabled" : ""}><div class="kv"><b>🏆 Кубок бариста открыт!</b><span class="gold">${moneyShort(BARISTA_CUP.fee)} →</span></div><small class="muted">3 раунда перед жюри: приз до ${moneyShort(BARISTA_CUP.first.prize)} и титул 🥇 Чемпион (+4 качества навсегда)</small></button>`;
+}
+
+// ---------- 7. Живой «Пульс зала» во время рабочего дня ----------
+function cafePulseLine(d) {
+  if (!d || d.peak) return "";
+  const hr = Math.max(0, (state.dayShown || 1) - 1);
+  const h = d.hours?.[hr];
+  if (!h) return "";
+  const lines = [];
+  if (h.lost >= 4) lines.push("«Ого, очередь до двери — но запах кофе держит!»", "«Ребята, вторая кофемашина бы не помешала!»");
+  if (activeMicrolot()) lines.push(`«Ммм, ${activeMicrolot().name} сегодня просто космос!»`, "«Что за зерно в хоппере? Вкус как в лучшей кофейне!»");
+  if (dialInToday()?.tier === "perfect") lines.push("«Идеальный эспрессо — крема как бархат!»");
+  if (comboToday()) lines.push("«Взял комбо дня — идеальное сочетание!»");
+  if (d.weather?.id === "rain" || d.weather?.id === "snow") lines.push("«На улице непогода, а у вас так тепло и уютно…»");
+  lines.push("«Отличная музыка в зале!»", "«Пенка просто шёлковая, вернусь завтра!»", "«Уютное место, фоткаю капучино в сторис!»", "«Бариста сегодня в ударе!»");
+  const idx = strHash(`${state.dayNum}|${hr}|pulse`) % lines.length;
+  return `<div class="cafe-pulse">💬 <span>${lines[idx]}</span></div>`;
 }

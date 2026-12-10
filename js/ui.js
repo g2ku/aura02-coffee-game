@@ -513,6 +513,7 @@ const screens = {
         ${typeof duelHubCard === "function" && state.duel ? duelHubCard() : ""}
         ${typeof dialHubStrip === "function" ? dialHubStrip() : ""}
         ${typeof auctionHubStrip === "function" ? auctionHubStrip() : ""}
+        ${typeof cupHubStrip === "function" ? cupHubStrip() : ""}
         ${typeof comboHubCard === "function" ? comboHubCard() : ""}
         ${daily}
         ${payStrip()}
@@ -835,6 +836,7 @@ const screens = {
         <div class="progress"><span style="width:${(shown.length / d.hours.length) * 100}%"></span></div>
         <div class="scene-slot day"></div>
         <div id="heroBox">${d.peak ? "" : heroBox(d)}</div>
+        ${typeof cafePulseLine === "function" ? cafePulseLine(d) : ""}
         ${peakSection(d)}
         ${decisionPanel(d)}
         ${craftWaiting(d) && typeof craftCardHtml === "function" ? craftCardHtml(d) : ""}

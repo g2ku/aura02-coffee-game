@@ -47,7 +47,9 @@ function baristaFx(key) {
     const t = baristaTraitOf(m);
     s += t.fx?.[key] || 0;
     s += m.storyBonus?.[key] || 0;
+    if (key === "quality" && m.champ) s += (typeof BARISTA_CUP !== "undefined" ? BARISTA_CUP.first.qPerm : 4);
   }
+  if (key === "quality" && state.ownerChamp) s += (typeof BARISTA_CUP !== "undefined" ? BARISTA_CUP.first.qPerm : 4);
   return s;
 }
 

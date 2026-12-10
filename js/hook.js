@@ -39,7 +39,8 @@ function cityScore() {
   const contr = state.contractsDone || 0;
   const duelP = state.duelPrestige || 0;
   const lotP = state.lotPrestige || 0;
-  return Math.round(cups * 0.14 + Math.max(0, avgR - 3.2) * 140 + pts * 750 + frs * 85 + craft * 65 + contr * 120 + duelP + lotP);
+  const cupP = state.cupPrestige || 0;
+  return Math.round(cups * 0.14 + Math.max(0, avgR - 3.2) * 140 + pts * 750 + frs * 85 + craft * 65 + contr * 120 + duelP + lotP + cupP);
 }
 
 function cityRankInfo() {
@@ -236,6 +237,7 @@ const hookScreens = {
           ${info.next ? `<p class="note">Следующая цель: <b>${info.next.icon} #${info.next.rank} ${esc(info.next.name)}</b> — ещё ${fmt(Math.max(1, info.next.score - info.score))} очков (награда +${money(info.next.reward)}).</p>` : `<p class="note">👑 Ты обогнал всех в этом городе!</p>`}
         </div>
         ${typeof duelHubCard === "function" ? duelHubCard() : ""}
+        ${typeof cupHubStrip === "function" ? cupHubStrip() : ""}
         ${typeof recipeBookPanel === "function" ? recipeBookPanel() : ""}
         <div class="ladder-list">
           ${[...CITY_LADDER].reverse().map((r) => {

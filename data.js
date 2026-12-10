@@ -2073,6 +2073,29 @@ const MICROLOTS = [
   { id: "antigua", icon: "🌋", name: "Гватемала Антигуа",    origin: "какао и апельсин",    start: 55_000,  step: 25_000, maxAi: 135_000, days: 5, q: 4, checkPct: 9,  prestige: 30 },
 ];
 
+// Этап 32: Городской чемпионат бариста «Кубок города»
+const BARISTA_CUP = {
+  minDay: 10,
+  period: 15,
+  fee: 80_000,
+  first:  { prize: 340_000, prestige: 240, beans: 5, xp: 90, qPerm: 4 },
+  podium: { prize: 130_000, prestige: 100, beans: 2, xp: 45 },
+  rounds: [
+    { name: "Раунд 1 · Эспрессо", opts: [
+      { id: "classic", label: "☕ Классика 9 бар", base: 28, spread: 6 },
+      { id: "exp",     label: "🧪 Эксперимент",    base: 24, spread: 16 },
+    ] },
+    { name: "Раунд 2 · Латте-арт", opts: [
+      { id: "rosetta", label: "🌿 Чёткая розетта", base: 28, spread: 6 },
+      { id: "swan",    label: "🦢 Лебедь (риск)",  base: 23, spread: 18 },
+    ] },
+    { name: "Раунд 3 · Авторский", opts: [
+      { id: "cozy",    label: "🍯 Пряная карамель", base: 28, spread: 7 },
+      { id: "citrus",  label: "🍊 Цитрусовый фреш", base: 25, spread: 15 },
+    ] },
+  ],
+};
+
 // ============================================================
 //  Опыт и уровни кофейни (js/level.js)
 //  XP — сколько опыта даёт каждое действие. Чашки считаются по часам дня.

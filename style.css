@@ -1239,6 +1239,9 @@ details.panel:not(.fold):not(.done-fold) > summary { min-height: 48px; display: 
 .auc-strip.ready { cursor: pointer; border-color: var(--gold); background: linear-gradient(135deg, rgba(240, 199, 102, .16), var(--card)); }
 .auc-strip.active { border-color: var(--sage); background: linear-gradient(135deg, rgba(111, 154, 115, .14), var(--card)); }
 .auc-log { width: 100%; text-align: left; background: var(--bg-2); border-radius: 12px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+.cup-strip { width: 100%; text-align: left; display: flex; flex-direction: column; gap: 4px; cursor: pointer; border-color: var(--gold); background: linear-gradient(135deg, rgba(240, 199, 102, .22), var(--card)); color: var(--text); font: inherit; }
+.cup-picks { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.cafe-pulse { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 7px 10px; font-size: 13px; color: var(--muted); font-style: italic; text-align: center; }
 
 /* Полноэкранный Telegram (ярлык на рабочем столе): контент не уходит под статус-бар и кнопки «Закрыть / ⌄ •••» */
 .screen { padding-top: calc(14px + var(--safe-top)); }
