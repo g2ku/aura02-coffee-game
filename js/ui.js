@@ -512,6 +512,8 @@ const screens = {
         ${payStrip()}
         ${typeof paybackStrip === "function" ? paybackStrip() : ""}
         ${typeof morningOrderCard === "function" ? morningOrderCard() : ""}
+        ${typeof waveHubCard === "function" ? waveHubCard() : ""}
+        ${typeof contractHubCard === "function" ? contractHubCard() : ""}
         ${stockStrip()}
         <p class="now-k">Сейчас важно</p>
         ${now.main}

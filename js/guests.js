@@ -175,6 +175,7 @@ function regCorrect(id) {
   }
   addXp(xp, { float: true, nosave: true });
   questEvent("regRight", 1, { nosave: true });
+  if (typeof contractNoteRegular === "function") contractNoteRegular();
   passAdd("guest");
   if (x.n === 0) questEvent("regMeet", 1, { nosave: true });
   if (maxed) questEvent("regFriend", 1, { nosave: true });

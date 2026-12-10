@@ -455,6 +455,10 @@ const actions = {
     keepScroll({ cash: state.cash - RIVAL.counterCost, rival: { ...state.rival, counterUntil: state.dayNum + RIVAL.counterDays }, ledger: { ...state.ledger, events: state.ledger.events + RIVAL.counterCost }, toast: "📣 Ответная акция запущена на неделю." });
   },
   "open-team": () => { window.scrollTo(0, 0); syncTeam(); go({ screen: "team", toast: "" }); },
+  "take-contract": (el) => {
+    if (typeof takeContract !== "function" || !takeContract(el.dataset.id)) return;
+    Sound.good(); notify("success"); keepScroll({});
+  },
   "toggle-sound": () => { Sound.on = !state.sound; keepScroll({ sound: !state.sound }); if (Sound.on) Sound.good(); },
   "toggle-vibro": () => { keepScroll({ vibro: state.vibro === false }); haptic("medium"); },
   "toggle-ambient": () => keepScroll({ ambient: state.ambient === false }),

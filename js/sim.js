@@ -22,10 +22,11 @@ function simulateDay(d, weather, opts = {}) {
   const brn = curBranch();
   const rep = bonus("reputation"), luck = bonus("luck");
   const priceGap = s.priceGap;
-  const weekendPct = d >= 3 && isWeekend(d) ? (locFx().weekend || 0) + (brn ? branchFx("weekendPct") : 0) : 0;
+  const weekendPct = d >= 3 && isWeekend(d) ? (locFx().weekend || 0) + (brn ? branchFx("weekendPct") : 0) + (typeof waveFx === "function" ? waveFx("weekendPct", d) : 0) : 0;
   const demand = clamp(1 - 0.9 * priceGap + (s.quality - 60) / 120, 0.25, 1.4);
   const seasonPct = d >= 3 ? seasonOf(d).traffic : 0;
-  const rivalEff = d >= 3 ? (brn ? ptExtraPct(brn, d, s.quality) : -rivalPct(s, d)) : 0; // у филиала — конкурент района, соседи, сезон
+  const rivalMul = typeof waveFx === "function" ? waveFx("rivalMul", d) : 1;
+  const rivalEff = d >= 3 ? (brn ? ptExtraPct(brn, d, s.quality) : -Math.round(rivalPct(s, d) * rivalMul)) : 0; // у филиала — конкурент района, соседи, сезон
   const trafficEff = effectSum("traffic") + s.trafficPct + weekendPct + (d >= 3 && isWeekend(d) ? regFx("weekendPct") : 0) + seasonPct + rivalEff + (plan.traffic || 0);
 
   let target;
@@ -305,7 +306,8 @@ function startDay() {
 
   // Настроение команды: загрузка утомляет (команда главной — только когда играем на ней)
   syncTeam();
-  const load = clamp(day.totals.served / Math.max(1, day.capacity * HOUR_WEIGHTS.length * 0.55), 0, 1.3);
+  const fatigueMul = typeof waveFx === "function" ? waveFx("fatigueMul", dayNum) : 1;
+  const load = clamp(day.totals.served / Math.max(1, day.capacity * HOUR_WEIGHTS.length * 0.55) * fatigueMul, 0, 1.4);
   if (typeof ownerDailyTick === "function") {
     const oEv = ownerDailyTick(dayNum, load);
     if (oEv.length) day.hours[0].events.push(...oEv);
@@ -359,6 +361,10 @@ function startDay() {
     history: [...state.history, { day: dayNum, served: t.served, profit: day.profit, br: day.branchProfit || 0, rating: day.rating }],
   });
   if (state.taxAuto) { autoReserve(day.tax); save(); }
+  if (typeof contractTickDay === "function") {
+    const cMsg = contractTickDay({ ...day, dayNum }, s);
+    if (cMsg) { day.hours[day.hours.length - 1].events.push(cMsg); state.toast = cMsg; save(); }
+  }
 }
 // ---------- После дня: отчёт, налог, событие ----------
 function afterDayQueue() {

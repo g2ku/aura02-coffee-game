@@ -1,0 +1,178 @@
+// ============================================================
+//  Aura02 Coffee — этап 28: Рыночные волны недели и контракты/кейтеринг
+//  Грузится после people.js (index.html, tools/bot-lib.js). Данные — MARKET_WAVES, CONTRACTS в data.js.
+// ============================================================
+
+const WAVE_START_DAY = 12;
+const WAVE_DAYS = 7;
+const CONTRACT_START_DAY = 8;
+
+// ---------- Рыночные волны недели ----------
+function curWave(dayNum = state.dayNum) {
+  if (typeof MARKET_WAVES === "undefined" || !MARKET_WAVES.length) return null;
+  const d = Math.max(0, dayNum || 0);
+  if (d < WAVE_START_DAY) return null;
+  const wk = Math.floor((d - WAVE_START_DAY) / WAVE_DAYS);
+  const seed = strHash(`${state.city || "almaty"}|${state.difficulty || "normal"}|w${wk}`);
+  let idx = seed % MARKET_WAVES.length;
+  if (wk > 0) {
+    const prevIdx = strHash(`${state.city || "almaty"}|${state.difficulty || "normal"}|w${wk - 1}`) % MARKET_WAVES.length;
+    if (idx === prevIdx) idx = (idx + 1) % MARKET_WAVES.length;
+  }
+  const w = MARKET_WAVES[idx];
+  const dayIn = (d - WAVE_START_DAY) % WAVE_DAYS;
+  return { ...w, wk, daysLeft: WAVE_DAYS - dayIn };
+}
+
+function waveFx(key, dayNum = state.dayNum, ctx = null) {
+  const w = curWave(dayNum);
+  if (!w || !w.fx) return key === "rivalMul" || key === "fatigueMul" ? 1 : 0;
+  const f = w.fx;
+  if (key === "trafficPct") {
+    let v = f.trafficPct || 0;
+    if (f.bloggerCheck) {
+      const avg = typeof recentRating === "function" ? recentRating() : 4.2;
+      if (avg >= 4.4) v += 13;
+      else if (avg < 4.0) v -= 14;
+    }
+    if (f.complianceCheck && typeof complianceOverdueCount === "function") {
+      v += complianceOverdueCount(dayNum) === 0 ? 8 : -10;
+    }
+    return v;
+  }
+  if (key === "checkPct") {
+    let v = f.checkPct || 0;
+    if (f.specialtyCheck && ctx && (ctx.quality || 0) >= 72) v += 10;
+    return v;
+  }
+  if (key === "rivalMul") return f.rivalMul || 1;
+  if (key === "fatigueMul") return f.fatigueMul || 1;
+  if (key === "noBulk") return f.noBulk ? 1 : 0;
+  return f[key] || 0;
+}
+
+function waveHubCard() {
+  const w = curWave(state.dayNum);
+  if (!w) return "";
+  const cls = w.type === "bad" ? "bad" : w.type === "good" ? "good" : "";
+  return `
+    <div class="panel wave-card ${cls}">
+      <div class="kv"><b>${w.icon} Неделя: ${esc(w.name)}</b><span class="muted">ещё ${daysWord(w.daysLeft)}</span></div>
+      <p>${esc(w.desc)}</p>
+      <small class="muted">${esc(w.tip)}</small>
+    </div>`;
+}
+
+// ---------- Заказы и контракты ----------
+const contractById = (id) => (typeof CONTRACTS !== "undefined" ? CONTRACTS.find((c) => c.id === id) || null : null);
+const contractsOpen = () => (state.dayNum || 0) >= CONTRACT_START_DAY && typeof CONTRACTS !== "undefined" && CONTRACTS.length > 0;
+
+function contractOffers(dayNum = state.dayNum) {
+  if (!contractsOpen()) return [];
+  const slot = Math.floor(dayNum / 3);
+  const lastId = state.contractLast || "";
+  const pool = CONTRACTS.filter((c) => c.id !== lastId);
+  const h1 = strHash(`co|${slot}|${state.city || "almaty"}|1`) % pool.length;
+  const h2 = (h1 + 1 + (strHash(`co|${slot}|2`) % Math.max(1, pool.length - 1))) % pool.length;
+  return [pool[h1], pool[h2]].filter(Boolean);
+}
+
+function takeContract(id) {
+  if (state.contract || !contractsOpen()) return false;
+  const c = contractById(id);
+  if (!c) return false;
+  state.contract = { id: c.id, startDay: state.dayNum, untilDay: state.dayNum + c.days, prog: 0 };
+  state.toast = `📋 Контракт «${c.name}» принят! Успей за ${daysWord(c.days)} (+${money(c.reward)}).`;
+  return true;
+}
+
+function contractNoteCombo(combo) {
+  const cur = state.contract;
+  if (!cur) return;
+  const c = contractById(cur.id);
+  if (!c || c.kind !== "peakCombo") return;
+  if (combo > (cur.prog || 0)) state.contract = { ...cur, prog: combo };
+}
+
+function contractNoteRegular() {
+  const cur = state.contract;
+  if (!cur) return;
+  const c = contractById(cur.id);
+  if (!c || c.kind !== "regulars") return;
+  state.contract = { ...cur, prog: (cur.prog || 0) + 1 };
+}
+
+function contractTickDay(day, s) {
+  const cur = state.contract;
+  if (!cur) return "";
+  const c = contractById(cur.id);
+  if (!c) { state.contract = null; return ""; }
+  let prog = cur.prog || 0;
+  if (c.kind === "cups") prog += day.totals?.served || 0;
+  else if (c.kind === "food") prog += day.totals?.pastry || 0;
+  else if (c.kind === "revenue") prog += Math.round(day.totals?.revenue || 0);
+  else if (c.kind === "ratingDays" && (day.rating || 0) >= c.minRating) prog += 1;
+  else if (c.kind === "lowLostDays" && (day.totals?.lost || 0) <= c.maxLost) prog += 1;
+  else if (c.kind === "qualityDays" && (s?.quality || 0) >= c.minQuality) prog += 1;
+  else if (c.kind === "peakCombo") prog = Math.max(prog, day.bestPeakCombo || 0);
+
+  if (prog >= c.target) {
+    state.cash += c.reward;
+    state.ledger = { ...state.ledger, eventIncome: (state.ledger.eventIncome || 0) + c.reward };
+    if (c.beans && typeof addBeans === "function") addBeans(c.beans);
+    if (c.xp && typeof addXp === "function") addXp(c.xp, { nosave: true });
+    state.contract = null;
+    state.contractLast = c.id;
+    state.contractsDone = (state.contractsDone || 0) + 1;
+    return `✅ Контракт «${c.name}» выполнен! Премия +${money(c.reward)}${c.beans ? ` и +${c.beans} ✨` : ""}.`;
+  }
+  if (day.dayNum >= cur.untilDay) {
+    state.cash -= c.penalty;
+    state.ledger = { ...state.ledger, events: (state.ledger.events || 0) + c.penalty };
+    state.contract = null;
+    state.contractLast = c.id;
+    return `⚠️ Контракт «${c.name}» провален — неустойка −${money(c.penalty)}.`;
+  }
+  state.contract = { ...cur, prog };
+  return "";
+}
+
+function contractFmtVal(c, v) {
+  if (c.kind === "revenue") return moneyShort(v);
+  if (c.kind === "peakCombo") return `×${v}`;
+  return String(Math.round(v));
+}
+
+function contractHubCard() {
+  if (!contractsOpen()) return "";
+  const cur = state.contract;
+  if (cur) {
+    const c = contractById(cur.id);
+    if (!c) return "";
+    const left = Math.max(1, cur.untilDay - state.dayNum);
+    const pct = clamp(Math.round(((cur.prog || 0) / c.target) * 100), 0, 100);
+    return `
+      <div class="panel contract-card active">
+        <div class="kv"><b>${c.icon} Контракт: ${esc(c.name)}</b><span class="gold">ещё ${daysWord(left)}</span></div>
+        <p class="muted">${esc(c.desc)}</p>
+        <div class="kv"><span>Прогресс: <b>${contractFmtVal(c, cur.prog || 0)} / ${contractFmtVal(c, c.target)}</b></span><b class="pos">+${moneyShort(c.reward)}</b></div>
+        <span class="meter"><i style="width:${pct}%"></i></span>
+        <small class="muted">Неустойка при провале: ${money(c.penalty)}</small>
+      </div>`;
+  }
+  const offers = contractOffers(state.dayNum);
+  if (!offers.length) return "";
+  return `
+    <details class="panel contract-card">
+      <summary class="kv"><span>📋 <b>Заказы и контракты</b> <small class="muted">· ${offers.length} на выбор</small></span><span class="pos">+${moneyShort(offers[0].reward)}</span></summary>
+      <div class="contract-list">
+        ${offers.map((c) => `
+          <div class="co-row">
+            <div class="kv"><b>${c.icon} ${esc(c.name)}</b><span class="muted">${daysWord(c.days)}</span></div>
+            <p class="muted">${esc(c.desc)}</p>
+            <div class="kv"><small class="pos">Награда +${moneyShort(c.reward)}${c.beans ? ` +${c.beans}✨` : ""}</small><small class="neg">Штраф −${moneyShort(c.penalty)}</small></div>
+            <button class="btn small primary" data-action="take-contract" data-id="${c.id}">Взять контракт</button>
+          </div>`).join("")}
+      </div>
+    </details>`;
+}

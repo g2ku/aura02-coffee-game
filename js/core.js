@@ -583,7 +583,7 @@ function shopStats() {
   const price = m.price * tolR, expected = m.expected * tolR;
   const cupCost = m.cupCost;
   const basePastry = chosen("pastry")?.fx || {};
-  const bPastryMul = main && typeof baristaFx === "function" ? 1 + baristaFx("pastryPct") / 100 : 1;
+  const bPastryMul = (main && typeof baristaFx === "function" ? 1 + baristaFx("pastryPct") / 100 : 1) * (typeof waveFx === "function" ? 1 + waveFx("pastryPct") / 100 : 1);
   const pastryRate = ((basePastry.pastryRate || 0) + pFx("pastryRate")) * bPastryMul;
   const foods = unlockedFoodItems();
   const wSum = foods.reduce((a, it) => a + it.pop * foodPriceFactor(it), 0);
@@ -599,8 +599,8 @@ function shopStats() {
     traffic: L.traffic || 0,
     maxDaily: Math.round((L.maxDaily || 150) * (prem.maxDailyMul || 1)),
     attract: fx("atmosphere") + pFx("atmosphere") + (main ? styleAtmosphere() - (upLevel("terrace") && !terraceOpen(state.dayNum + 1) ? 10 : 0) : 0) + bonus("charisma"),
-    trafficPct: pFx("trafficPct") + levelFx("trafficPct") + regFx("trafficPct") + netFx("trafficPct") + evFx("trafficPct") + kaspiTraffic() + (main ? (prem.trafficPct || 0) + (typeof reviewsTrafficPct === "function" ? reviewsTrafficPct() : 0) : 0),
-    checkMul: (1 + (pFx("check") + netFx("check")) / 100) * kaspiPrice(),
+    trafficPct: pFx("trafficPct") + levelFx("trafficPct") + regFx("trafficPct") + netFx("trafficPct") + evFx("trafficPct") + kaspiTraffic() + (typeof waveFx === "function" ? waveFx("trafficPct") : 0) + (main ? (prem.trafficPct || 0) + (typeof reviewsTrafficPct === "function" ? reviewsTrafficPct() : 0) : 0),
+    checkMul: (1 + (pFx("check") + netFx("check") + (typeof waveFx === "function" ? waveFx("checkPct", state.dayNum, { quality }) : 0)) / 100) * kaspiPrice(),
     ratingAdd: pFx("ratingAdd") + netFx("ratingAdd") + (main && typeof baristaFx === "function" ? baristaFx("ratingAdd") : 0),
     promo: fx("promo"),
     breakdown: chosen("machine")?.fx.breakdown || 0,
@@ -664,7 +664,7 @@ function isRecordDay(d) {
 
 // Общий множитель закупочных цен: персонаж, улучшения, сложность, город
 const inflation = () => 1 + Math.min(diff().inflationCap || 0, Math.floor(state.dayNum / CONFIG.monthDays) * (diff().inflation || 0)); // сложная: закупки дорожают каждый месяц
-const cupEcon = () => inflation() * (1 - bonus("economy") / 100) * (1 + (pFx("cupCostPct") + regFx("cupCostPct") + netFx("cupCostPct")) / 100) * diff().costs * (curCity().cost || 1);
+const cupEcon = () => inflation() * (1 - bonus("economy") / 100) * (1 + (pFx("cupCostPct") + regFx("cupCostPct") + netFx("cupCostPct") + (typeof waveFx === "function" ? waveFx("cupCostPct") : 0)) / 100) * diff().costs * (curCity().cost || 1);
 // Себестоимость одной чашки по статьям (рецептура напитка × цены выбранных поставщиков)
 function itemParts(it) {
   const econ = cupEcon();

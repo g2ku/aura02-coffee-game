@@ -322,6 +322,7 @@ function peakFinish() {
   passAdd("peak", q);
   questEvent("orders", r.correct, { nosave: true });
   questEvent("combo", r.best, { nosave: true });
+  if (typeof contractNoteCombo === "function") contractNoteCombo(r.best);
   if (total >= PEAK.minGuests) questEvent("peakq", Math.round(q * 100), { nosave: true });
 
   Sound.good(); notify("success");

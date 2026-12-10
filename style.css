@@ -1181,6 +1181,17 @@ details.panel:not(.fold):not(.done-fold) > summary { min-height: 48px; display: 
 .br-audit-scores b { display: block; font-size: 14px; color: var(--text); }
 .mp-b.alert { fill: #c93b2b; font-weight: 900; font-size: 15px; }
 
+/* Этап 28: рыночные волны недели и контракты */
+.wave-card { display: flex; flex-direction: column; gap: 4px; border-color: var(--gold); }
+.wave-card.bad { border-color: var(--terra); background: linear-gradient(180deg, rgba(201, 111, 74, .10), var(--card)); }
+.wave-card.good { border-color: var(--sage); background: linear-gradient(180deg, rgba(111, 154, 115, .12), var(--card)); }
+.contract-card.active { border-color: var(--gold); display: flex; flex-direction: column; gap: 6px; }
+.contract-card summary { cursor: pointer; list-style: none; }
+.contract-card summary::-webkit-details-marker { display: none; }
+.contract-list { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+.co-row { padding-top: 8px; border-top: 1px dashed var(--line); display: flex; flex-direction: column; gap: 5px; }
+.co-row:first-child { padding-top: 0; border-top: 0; }
+
 /* Полноэкранный Telegram (ярлык на рабочем столе): контент не уходит под статус-бар и кнопки «Закрыть / ⌄ •••» */
 .screen { padding-top: calc(14px + var(--safe-top)); }
 .lvl-overlay { padding-top: calc(16px + var(--safe-top)); padding-bottom: calc(16px + var(--safe-bottom)); }

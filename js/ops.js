@@ -189,6 +189,7 @@ function offerMulFor(kind, cat = "") {
   return 1;
 }
 function bulkDiscount(steps, qty) {
+  if (typeof waveFx === "function" && waveFx("noBulk")) return 0;
   const i = steps.indexOf(qty);
   return i >= 0 ? (COSTS.stock.bulkDisc?.[i] || 0) : 0;
 }
