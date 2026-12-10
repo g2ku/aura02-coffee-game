@@ -69,8 +69,14 @@ const SC_K = 360 / SC.w;
     return st;
   };
   // Картинка ступени, если стиль C включён и она уже загрузилась (иначе — ближайшая из загруженных, иначе null → старая сцена)
+  // Пока новая ступень качается, остаётся прежняя картинка: иначе на миг включалась старая сцена и гости получали её координаты
   P.sceneImgC = function () {
     if (this.cfg.style !== "c") return null;
+    const now = this.pickImgC();
+    if (now) this._lastC = now;
+    return now || this._lastC || null;
+  };
+  P.pickImgC = function () {
     const want = this.stageC();
     const tid = this.cfg.theme?.id;
     if (tid && tid !== "classic" && ASSETS[`scene_c_${tid}_1`]) {
@@ -256,6 +262,10 @@ const SC_K = 360 / SC.w;
     const peakG = this.guests.filter((g) => g.peakId && g.state !== "leave").sort((a, b) => a.peakId - b.peakId);
 
     for (const g of this.guests) {
+      if (!g.cx) { // гость создан старой сценой (её координаты 360×220) — ставим ко входу, чтобы не летел через окно и стойку
+        Object.assign(g, { cx: true, x: SC.door[0], y: SC.door[1], path: [], dest: null, walkT: 0, flip: false });
+        if (g.state === "sit" || g.state === "toTable") g.state = "leave";
+      }
       g.phase += dt * 0.012;
       // гость пошёл к столу, пока картинка стиля ещё грузилась (старая сцена не знает наших мест) — пусть уходит
       if ((g.state === "toTable" || g.state === "sit") && !g.seat) { g.state = "leave"; g.dest = null; }
@@ -513,6 +523,9 @@ const SC_K = 360 / SC.w;
     const sorted = this.guests.filter((g) => !g.hidden).sort((a, b) => a.y - b.y);
     for (const g of this.guests) if (g.hidden) g.sw = g.sh = 0;
     for (const g of sorted) this.personC(g, gs);
+    // реплики не накладываются: видны две самые свежие и только если между ними есть место
+    const talk = sorted.filter((g) => g.say && this.t < g.sayUntil).sort((a, b) => b.sayUntil - a.sayUntil), shown = [];
+    for (const g of talk) { g.mute = shown.length > 1 || shown.some((o) => Math.abs(o.x - g.x) < 250); if (!g.mute) shown.push(g); }
     for (const g of sorted) this.bubbleC(g);
     if (this.queueMore > 0) { // остальная очередь
       const [x, y] = SC.more, text = "+" + this.queueMore;
@@ -673,8 +686,9 @@ const SC_K = 360 / SC.w;
       for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? 6.5 : 15; c.lineTo(Math.cos(a) * rr, Math.sin(a) * rr + 1); }
       c.closePath(); c.fill(); c.restore();
     }
-    if (g.say && this.t < g.sayUntil) {
-      c.font = "700 21px Manrope, sans-serif"; const w = c.measureText(g.say).width + 24, x = Math.max(w / 2 + 4, Math.min(SC.w - w / 2 - 4, g.x)), y = top - 14;
+    if (saying && !g.mute) {
+      const v = this.view(), x0 = Math.max(0, v.x), x1 = Math.min(SC.w, v.x + this.W / (SC_K * v.z)); // видимая часть кадра
+      c.font = "700 21px Manrope, sans-serif"; const w = c.measureText(g.say).width + 24, x = Math.max(x0 + w / 2 + 4, Math.min(x1 - w / 2 - 4, g.x)), y = top - 14;
       c.fillStyle = "#fffaf3"; c.strokeStyle = "#3a2619"; c.lineWidth = 3; c.beginPath(); c.roundRect(x - w / 2, y - 34, w, 40, 12); c.fill(); c.stroke();
       c.fillStyle = "#3a2619"; c.textAlign = "center"; c.fillText(g.say, x, y - 6); c.textAlign = "start";
     }
@@ -718,10 +732,10 @@ const SC_K = 360 / SC.w;
         return;
       }
       const up = this.guests.find((g) => g.upsell && hit(g, 14));
-      if (up) { up.upsell = false; this.emote(up, "heart"); up.say = "Давайте!"; up.sayUntil = this.t + 1200; this.floatText("+ " + (this.cfg.upsellName || "выпечка"), up.x, up.y - up.sh - 40); this.onUpsell?.(up.group || 1); return; }
+      if (up) { up.upsell = false; this.emote(up, "heart"); up.say = "Давайте!"; up.sayUntil = this.t + 1200; this.onUpsell?.(up.group || 1); return; }
     }
     const g = this.guests.find((gg) => !gg.peakId && hit(gg, 6));
     const lines = ["Вкусно!", "Можно овсяное?", "Wi-Fi есть?", "Ещё один, пожалуйста", "Отличное место", "Долго…", "Флэт уайт!"];
-    if (g) { g.say = lines[(Math.random() * lines.length) | 0]; g.sayUntil = this.t + 1600; }
+    if (g && !(g.say && this.t < g.sayUntil)) { g.say = lines[(Math.random() * lines.length) | 0]; g.sayUntil = this.t + 1600; }
   };
 })();

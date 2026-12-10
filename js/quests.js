@@ -125,7 +125,7 @@ const questPct = (it) => clamp((it.p / it.n) * 100, 0, 100);
 // ---------- Задания: прогресс ----------
 function questPop(def) {
   Sound.good?.(); notify("success");
-  if (document.querySelector(".scene-slot")) popText(`✅ ${def.icon} задание!`, "xp");
+  if (document.querySelector(".scene-slot")) popText(`✅ ${def.icon} задание!`, "note");
 }
 // Игра сообщает: произошло действие kind на amt. opt.nosave — не сохранять (вызывающий сохранит сам).
 function questEvent(kind, amt = 1, opt = {}) {

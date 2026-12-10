@@ -334,13 +334,19 @@ function morningOrderCard() {
   const wk = WEEKDAY_NAMES[weekdayIdx(d)];
   const tr = w?.traffic || 0;
   const trText = tr > 0 ? `+${tr}% гостей` : tr < 0 ? `${tr}% гостей` : "обычный поток";
+  const plans = MORNING_MODES.map((m) => ({ m, p: morningPlanItems(m.mul, w) }));
+  // склад полон — выбирать не из чего, три одинаковые кнопки «0 ₸» не показываем
+  if (plans.every((x) => !x.p.cost)) return `
+    <div class="panel morning-card">
+      <div class="kv"><b>☀️ Утренняя закупка · ${wk}</b><b class="pos">не нужна ✓</b></div>
+      <p class="muted">${weatherIco(w)} ${w.name} (${trText}). Запасов на складе хватит на смену.</p>
+    </div>`;
   return `
     <div class="panel morning-card">
-      <div class="kv"><b>☀️ Утренняя закупка · ${wk}</b><span class="muted">${weatherIco(w)} ${w.name} (${trText})</span></div>
-      <p class="muted">Сколько молока, зерна и витрины добрать на смену? Точный подбор можно сделать на «Складе».</p>
+      <b>☀️ Утренняя закупка · ${wk}</b>
+      <p class="muted">${weatherIco(w)} ${w.name} (${trText}). Сколько молока, зерна и витрины добрать на смену? Точный подбор можно сделать на «Складе».</p>
       <div class="morning-btns">
-        ${MORNING_MODES.map((m) => {
-          const p = morningPlanItems(m.mul, w);
+        ${plans.map(({ m, p }) => {
           const poor = p.cost > state.cash;
           return `<button class="morn-btn" data-action="morning-order" data-id="${m.id}" ${poor ? `disabled data-why="Не хватает ${money(p.cost - state.cash)}"` : ""}>
             <span>${m.icon} <b>${m.name}</b></span>

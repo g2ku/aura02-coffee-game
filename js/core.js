@@ -495,7 +495,7 @@ function checkGoals() {
     const bn = goal.beans || 0;
     if (bn) addBeans(bn);
     addXp(XP.goal, { nosave: true });
-    msgs.push(`🏆 Цель выполнена: ${goal.icon} ${goal.name}${rw ? ` · ${money(rw)}` : ""}${bn ? ` · +${bn} ✨` : ""} · +${XP.goal} XP`);
+    msgs.push(`🏆 Цель выполнена: ${goal.icon} ${goal.name}${rw ? ` · +${money(rw)}` : ""}${bn ? ` · +${bn} ✨` : ""} · +${XP.goal} XP`);
     if (goal.final && !state.won) won = true;
   }
   state.goalsDone = [...done];

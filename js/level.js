@@ -186,18 +186,19 @@ function nextUnlockLine() {
   if (curLevel() >= MAX_LEVEL) return "";
   const L = LEVELS[curLevel()];
   const chips = (L.unlock || []).map(unlockChip).join(" · ");
-  return `<p class="muted next-unlock" data-action="open-levels">🔓 Уровень ${L.lvl} откроет: ${chips || "новые награды"}</p>`;
+  return `<p class="muted next-unlock" data-action="open-levels"><span>🔓 Уровень ${L.lvl} откроет: ${chips || "новые награды"}</span></p>`;
 }
 
 // ---------- Всплывашки над сценой ----------
 function popText(text, kind = "xp") {
   const slot = document.querySelector(".scene-slot");
   if (!slot) return;
+  slot.querySelectorAll(`.pop-${kind}`).forEach((x) => x.remove()); // быстрые тапы: новая цифра заменяет прежнюю, а не ложится поверх
   const el = document.createElement("span");
   el.className = `pop pop-${kind}`;
   el.textContent = text;
-  el.style.left = 12 + Math.random() * 58 + "%";
-  el.style.top = 22 + Math.random() * 28 + "%";
+  el.style.left = { money: 10, xp: 36, note: 30 }[kind] + Math.random() * 6 + "%"; // у денег и опыта свои места
+  el.style.top = (kind === "note" ? 10 : 24) + Math.random() * 8 + "%";
   slot.appendChild(el);
   setTimeout(() => el.remove(), 1900);
 }

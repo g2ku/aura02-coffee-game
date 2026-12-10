@@ -33,7 +33,9 @@ function peakCoach() {
     text = PEAK.text.tap.replace("{drink}", peakIcon(g.order).name).replace("{who}", who);
   }
   if (r.elapsed < (r.praiseUntil || 0)) text = PEAK.text.streak.replace("{m}", peakMult(r.combo));
-  if (el.textContent !== text) el.textContent = text;
+  if (el.textContent !== text) { // новый узел вместо смены текста: iOS перерисовывал только область старой строки и обрезал вторую
+    const p = el.cloneNode(false); p.textContent = text; el.replaceWith(p);
+  }
   document.querySelectorAll(".peak-btn").forEach((b) => b.classList.toggle("want", !!g && b.dataset.id === g.order));
 }
 
@@ -297,7 +299,7 @@ function peakFinish() {
   const L = { ...state.ledger };
   L.tips += r.tips; L.revenue += revBonus; L.taxAccrued += tax; L.acq = (L.acq || 0) + fee;
   addDayFee(d, fee);
-  d.tips += r.tips; d.totals.revenue += revBonus; d.profit += money_ - fee; d.cashAfter += money_ - fee; d.tax += tax;
+  d.tips += r.tips; d.totals.revenue += revBonus; d.handRev = (d.handRev || 0) + revBonus; d.profit += money_ - fee; d.cashAfter += money_ - fee; d.tax += tax;
   d.rating = Math.round(clamp(d.rating + rating, 1, 5) * 10) / 10;
   const ratings = [...state.ratings]; ratings[ratings.length - 1] = d.rating;
   const history = [...state.history];

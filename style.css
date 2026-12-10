@@ -1255,3 +1255,12 @@ button.act-tile { cursor: pointer; }
 /* Полноэкранный Telegram (ярлык на рабочем столе): контент не уходит под статус-бар и кнопки «Закрыть / ⌄ •••» */
 .screen { padding-top: calc(14px + var(--safe-top)); }
 .lvl-overlay { padding-top: calc(16px + var(--safe-top)); padding-bottom: calc(16px + var(--safe-bottom)); }
+
+/* Этап 35: ошибки с видео владельца (10.12.2026) */
+html, body { overflow-x: clip; } /* страница не ездит вбок, даже если что-то шире экрана */
+.kv > b.wrap:first-child, .kv > span b.wrap { text-align: left; }
+.streak-pill { flex: none; align-self: flex-start; }
+.act-tile:last-child:nth-child(odd) { grid-column: 1 / -1; } /* без дырки справа */
+.bar .btn:disabled { background: var(--bg); } /* цифры под кнопкой не просвечивают */
+.next-unlock > span { min-width: 0; }
+.pop-note { color: #fff; }

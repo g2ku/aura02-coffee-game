@@ -99,7 +99,7 @@ function passAdd(kind, arg) {
   while (p.step < PASS_STEPS.length && p.pts >= (p.step + 1) * PASS.stepPts) {
     const i = p.step++;
     p.news = [...p.news, `Ступень ${i + 1}: ${passGrant(i)}`].slice(-8);
-    if (typeof document !== "undefined" && document.querySelector(".scene-slot")) popText("🎟️ новая награда!", "xp");
+    if (typeof document !== "undefined" && document.querySelector(".scene-slot")) popText("🎟️ новая награда!", "note");
   }
   return gain;
 }

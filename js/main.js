@@ -136,6 +136,7 @@ function sceneHour() {
   return h < 6 ? 22 : Math.max(8, Math.min(h, 21.5));
 }
 const scene = new CafeScene();
+const dayOver = () => !!state.day && state.dayShown >= state.day.hours.length; // 21:00 — смена закончилась
 function setupScene() {
   const slot = app.querySelector(".scene-slot");
   if (!slot) return;
@@ -155,7 +156,7 @@ function setupScene() {
   });
   if (state.screen === "style") { if (scene.mode !== "style") { scene.clear(); scene.mode = "style"; } scene.idle(6); }
   if (state.screen === "hub") { if (scene.mode !== "hub") { scene.clear(); scene.mode = "hub"; } scene.idle(Math.max(4, Math.min(16, (state.pop || 40) / 8))); scene.configure({ broken: false }); }
-  if (state.screen === "day") { if (scene.mode !== "day-" + state.dayNum) { scene.clear(); scene.mode = "day-" + state.dayNum; } scene.idle(0); }
+  if (state.screen === "day") { if (scene.mode !== "day-" + state.dayNum) { scene.clear(); scene.mode = "day-" + state.dayNum; } scene.idle(0); if (dayOver()) scene.closeDay(); }
   if (state.screen === "summary") { if (scene.mode !== "summary") { scene.clear(); scene.mode = "summary"; } scene.idle(7); }
   if (state.screen === "day" && state.firstGuest === "wait") scene.addTutor(); // первый гость быстрого старта ждёт тапа
   scene.attach(slot);
@@ -185,6 +186,7 @@ function changeStat(key, delta) {
 function heroAction(kind, n) {
   const d = state.day;
   if (state.screen !== "day" || !d) return;
+  if (kind !== "first" && dayOver()) return; // после закрытия продаж нет
   const s = shopStats();
   const plan = DAY_PLANS.find((p) => p.id === d.plan) || DAY_PLANS[0];
   const t = d.totals, L = state.ledger;
@@ -222,6 +224,12 @@ function heroAction(kind, n) {
   d.handCash = (d.handCash || 0) + profit - fee;
   const hud = document.getElementById("hudCash");
   if (hud) { hud.dataset.v = Math.round(d.cashBefore + d.handCash); hud.textContent = moneyTile(d.cashBefore + d.handCash); countUps(); }
+  if (kind !== "first") { // плитки «Продано чашек» и «Выручка» растут сразу, как и касса
+    d.handRev = (d.handRev || 0) + rev;
+    const revEl = document.getElementById("dayRev"), cups = document.getElementById("dayCups");
+    if (revEl) { revEl.dataset.v = Math.round(+revEl.dataset.v + rev); revEl.textContent = money(+revEl.dataset.v); countUps(); }
+    if (cups && kind === "save") cups.textContent = +cups.textContent + n;
+  }
   d.profit += profit - fee; d.cashAfter += profit - fee; d.tax += tax;
   const last = state.history[state.history.length - 1];
   if (last) { last.served = t.served; last.profit = d.profit; }

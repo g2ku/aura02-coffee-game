@@ -92,7 +92,7 @@ function ladderHubStrip() {
   }
   return `
     <button class="panel ladder-strip" data-action="open-ladder">
-      <div class="kv"><b>🏆 ${info.rank <= 10 ? `#${info.rank} в городе` : "Путь в Топ-10"} → ${info.next.icon} #${info.next.rank} ${esc(info.next.name)}</b>${stHtml || `<span class="gold">${info.pct}%</span>`}</div>
+      <div class="kv"><b class="wrap">🏆 ${info.rank <= 10 ? `#${info.rank} в городе` : "Путь в Топ-10"} → ${info.next.icon} #${info.next.rank} ${esc(info.next.name)}</b>${stHtml || `<span class="gold">${info.pct}%</span>`}</div>
       <span class="meter"><i style="width:${info.pct}%"></i></span>
       <div class="kv"><small class="muted">Ещё ${fmt(Math.max(1, info.next.score - info.score))} престижа</small><small class="pos">Награда +${moneyShort(info.next.reward)}</small></div>
     </button>`;

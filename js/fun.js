@@ -550,6 +550,7 @@ function cupHubStrip() {
 // ---------- 7. Живой «Пульс зала» во время рабочего дня ----------
 function cafePulseLine(d) {
   if (!d || d.peak) return "";
+  if (state.dayShown >= d.hours.length) return `<div class="cafe-pulse">🌙 <span>Кофейня закрыта, гости расходятся</span></div>`;
   const hr = Math.max(0, (state.dayShown || 1) - 1);
   const h = d.hours?.[hr];
   if (!h) return "";

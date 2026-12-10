@@ -208,8 +208,17 @@ function heroBox(d) {
     star = `<button class="btn reg-here-btn" data-action="open-regular">${r ? regIco(r, "inl") : "⭐"}<span>${label}</span></button>`;
   }
   if (d.hero) return star + `<div class="hero-box"><span>🙌 Удержал <b>${d.hero.saved}</b></span><span>${aimg("ui_bubble_pastry", icon, "inl")} Допродал <b>${d.hero.upsold}</b></span><b class="pos">+${money(d.hero.profit)}</b></div>`;
+  if (state.dayShown >= d.hours.length) return star; // закрылись — тапать уже некого
   if ((state.heroTaps || 0) < RUSH.hintUntil) return star + `<p class="tap-hint">👆 Тапай по гостям с ${aimg("ui_bubble_angry", "😤", "inl")} у двери — уговоришь остаться. ${aimg("ui_bubble_pastry", icon, "inl")} над головой — допродай.</p>`;
   return star;
+}
+
+// Почему в «Можно купить сейчас» пусто: не хватает уровня или денег — это разные советы
+function buyEmptyText(rows) {
+  const left = rows.filter((r) => !r.done), poor = left.filter((r) => r.poor && !r.blocked);
+  if (!left.length) return "Все улучшения куплены 🎉";
+  if (poor.length) return `Не хватает денег: до «${poor.sort((a, b) => a.price - b.price)[0].u.name}» ещё ${money(Math.min(...poor.map((r) => r.price)) - state.cash)}.`;
+  return "Всё доступное уже куплено. Следующие улучшения откроются с новым уровнем — смотри «Скоро» ниже.";
 }
 
 // Итог опыта за день на экране результатов
@@ -238,7 +247,7 @@ function decisionPanel(d) {
     <div class="event decision">
       <div class="kv"><b>${def.icon} ${def.title}</b><span class="muted">${OPEN_HOUR + d.decision.hour}:00</span></div>
       <p>${def.text}</p>
-      ${r ? `<p class="muted">Твой выбор: ${esc(r.choice)}</p><p><b>${r.note || ""}</b></p>${r.lines.map((l) => `<p>${l}</p>`).join("")}` : `
+      ${r ? `<p class="muted">Твой выбор: ${esc(r.choice).replace(/(\d) (?=\d{3}|₸)/g, "$1\u00a0")}</p><p><b>${r.note || ""}</b></p>${r.lines.map((l) => `<p>${l}</p>`).join("")}` : `
       <div class="list">
         ${choiceOrder(def.id, def.choices.length).map((i) => { const c = def.choices[i]; return `
           <button class="opt choice" data-action="decide" data-idx="${i}" ${c.cash && c.cash < 0 && -c.cash > state.cash ? "disabled" : ""}>
@@ -620,7 +629,7 @@ const screens = {
         </div>
         ${state.toast ? `<p class="note">${state.toast}</p>` : ""}
         <div class="sec-h"><h3>Можно купить сейчас</h3><span class="muted">${buy.length}</span></div>
-        ${buy.map(card).join("") || `<p class="muted">Пока на всё не хватает денег — смотри «Скоро» ниже.</p>`}
+        ${buy.map(card).join("") || `<p class="muted">${buyEmptyText(rows)}</p>`}
         ${soon.length ? `<div class="sec-h"><h3>Скоро</h3><span class="muted">${soon.length}</span></div>${soon.map(card).join("")}` : ""}
         ${done.length ? `
         <details class="panel done-fold" style="padding:0" data-fold="updone" ${UI_OPEN.updone ? "open" : ""}>
@@ -822,7 +831,7 @@ const screens = {
     const shown = d.hours.slice(0, state.dayShown);
     const done = state.dayShown >= d.hours.length;
     const first = state.firstGuest === "wait";
-    const run = shown.reduce((a, h) => ({ served: a.served + h.served, revenue: a.revenue + h.revenue }), { served: d.firstRev ? 1 : 0, revenue: d.firstRev || 0 });
+    const run = shown.reduce((a, h) => ({ served: a.served + h.served, revenue: a.revenue + h.revenue }), { served: (d.firstRev ? 1 : 0) + (d.hero?.saved || 0), revenue: (d.firstRev || 0) + (d.handRev || 0) }); // вместе с тем, что заработал сам за стойкой
     const now = shown.length ? shown[shown.length - 1].h + 1 : OPEN_HOUR;
     return `
       <section class="screen">
@@ -840,7 +849,7 @@ const screens = {
         ${craftWaiting(d) && typeof craftCardHtml === "function" ? craftCardHtml(d) : ""}
         ${effectChips(d.effectsToday)}
         <div class="hud two">
-          <div><small>Продано чашек</small><b>${run.served}</b></div>
+          <div><small>Продано чашек</small><b id="dayCups">${run.served}</b></div>
           <div><small>Выручка</small><b id="dayRev" class="gold" data-count="rev" data-v="${Math.round(run.revenue)}">${money(run.revenue)}</b></div>
         </div>
         ${d.peak || first ? "" : xpBar()}

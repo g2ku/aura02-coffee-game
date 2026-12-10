@@ -105,6 +105,18 @@ class CafeScene {
     this.pending.sort((a, b) => a.at - b.at);
   }
 
+  // Кофейня закрылась: новые не входят, очередь расходится, сидящие допивают и уходят. Постоянного гостя с ⭐ не выгоняем
+  closeDay() {
+    this.pending = []; this.idleRate = 0;
+    for (const g of this.guests) {
+      g.upsell = false; g.lost = false;
+      if (g.reg || g.tutor) continue;
+      if (["enter", "queue", "peek", "angry"].includes(g.state)) { g.state = "leave"; g.dest = null; }
+      else if (g.state === "sit") g.timer = Math.min(g.timer, 1500 + Math.random() * 2500);
+      else if (g.state === "toTable") g.stay = 1500;
+    }
+  }
+
   // Постоянный гость с ⭐: заходит, садится за столик и ждёт тапа (linger мс)
   addRegular(id, icon, linger = 8000) {
     const g = this.addGuest(false, 0, 1);

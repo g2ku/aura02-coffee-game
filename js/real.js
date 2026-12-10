@@ -285,7 +285,7 @@ function compPanel() {
         if (!isOpen) return `<div class="kv"><span>${it.icon} ${it.name}</span><b class="pos">✓ готово</b></div>`;
         return `
           <div class="up">
-            <div class="kv"><span><b>${it.icon} ${it.name}</b></span><b class="${left <= 3 ? "neg" : "muted"}">${left <= 0 ? "срок горит!" : `до дня ${dl} (${daysWord(left)})`}</b></div>
+            <div class="kv"><span><b class="wrap">${it.icon} ${it.name}</b></span><b class="${left <= 3 ? "neg" : "muted"}">${left <= 0 ? "срок горит!" : `до дня ${dl} (${daysWord(left)})`}</b></div>
             <p class="muted">${it.desc} Штраф за просрочку: ${money(it.fine)}.</p>
             <button class="btn small ${left <= 3 ? "primary" : "ghost"}" data-action="comp-do" data-id="${it.id}" ${state.cash < cost ? `disabled data-why="Не хватает ${money(cost - state.cash)}"` : ""}>Оформить · ${money(cost)}</button>
           </div>`;
