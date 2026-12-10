@@ -510,6 +510,9 @@ const screens = {
         <div class="scene-slot"></div>
         ${state.toast ? `<p class="note">${state.toast}</p>` : ""}
         ${typeof ladderHubStrip === "function" ? ladderHubStrip() : ""}
+        ${typeof duelHubCard === "function" && state.duel ? duelHubCard() : ""}
+        ${typeof dialHubStrip === "function" ? dialHubStrip() : ""}
+        ${typeof comboHubCard === "function" ? comboHubCard() : ""}
         ${daily}
         ${payStrip()}
         ${typeof paybackStrip === "function" ? paybackStrip() : ""}

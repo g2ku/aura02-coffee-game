@@ -37,7 +37,8 @@ function cityScore() {
   const frs = typeof regFriends === "function" ? regFriends().length : 0;
   const craft = state.craftPerfect || 0;
   const contr = state.contractsDone || 0;
-  return Math.round(cups * 0.14 + Math.max(0, avgR - 3.2) * 140 + pts * 750 + frs * 85 + craft * 65 + contr * 120);
+  const duelP = state.duelPrestige || 0;
+  return Math.round(cups * 0.14 + Math.max(0, avgR - 3.2) * 140 + pts * 750 + frs * 85 + craft * 65 + contr * 120 + duelP);
 }
 
 function cityRankInfo() {
@@ -227,9 +228,10 @@ const hookScreens = {
           <div><small>Твой престиж</small><b>${fmt(info.score)}</b></div>
         </div>
         <div class="panel">
-          <p class="muted">Престиж растёт за чашки, рейтинг, филиалы, закрытые контракты, друзей-гостей и идеальные VIP-заказы за стойкой.</p>
+          <p class="muted">Престиж растёт за чашки, рейтинг, филиалы, закрытые контракты, друзей-гостей, дуэли и идеальные VIP-заказы за стойкой.</p>
           ${info.next ? `<p class="note">Следующая цель: <b>${info.next.icon} #${info.next.rank} ${esc(info.next.name)}</b> — ещё ${fmt(Math.max(1, info.next.score - info.score))} очков (награда +${money(info.next.reward)}).</p>` : `<p class="note">👑 Ты обогнал всех в этом городе!</p>`}
         </div>
+        ${typeof duelHubCard === "function" ? duelHubCard() : ""}
         <div class="ladder-list">
           ${[...CITY_LADDER].reverse().map((r) => {
             const beat = info.score >= r.score;

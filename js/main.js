@@ -531,7 +531,7 @@ app.addEventListener("click", (e) => {
 });
 
 Object.assign(screens, navScreens, opsScreens, peopleScreens, hookScreens, netScreens, questScreens, frScreens, growthScreens, devScreens, socScreens, passScreens, contentScreens);
-Object.assign(actions, navActions, opsActions, realActions, peopleActions, hookActions, netActions, questActions, frActions, growthActions, devActions, socActions, passActions, contentActions);
+Object.assign(actions, navActions, opsActions, realActions, peopleActions, hookActions, funActions, netActions, questActions, frActions, growthActions, devActions, socActions, passActions, contentActions);
 
 function boot() {
   Sound.on = state.sound !== false;

@@ -1216,6 +1216,26 @@ details.panel:not(.fold):not(.done-fold) > summary { min-height: 48px; display: 
 .hook-teaser { font-size: 13px; }
 @media (max-width: 359px) { .craft-cup { width: 52px; } .cr-btn { font-size: 10px; padding: 4px 1px; } }
 
+/* Этап 30: Помол 9 бар, Комбо дня и Кофейная дуэль */
+.dial-strip { width: 100%; text-align: left; display: flex; flex-direction: column; gap: 4px; color: var(--text); font: inherit; }
+.dial-strip.ready { cursor: pointer; border-color: var(--gold); background: linear-gradient(135deg, rgba(240, 199, 102, .18), var(--card)); }
+.dial-strip.ok { border-color: var(--sage); }
+.dial-strip.bad { border-color: var(--terra); }
+.dial-card { gap: 10px; }
+.dial-bar { position: relative; width: 100%; height: 34px; border-radius: 14px; background: var(--bg-2); border: 2px solid var(--text); overflow: hidden; }
+.dial-green { position: absolute; top: 0; bottom: 0; background: rgba(111, 154, 115, .45); }
+.dial-gold { position: absolute; top: 0; bottom: 0; background: rgba(240, 199, 102, .85); border-left: 1.5px solid #8a5a00; border-right: 1.5px solid #8a5a00; }
+.dial-needle { position: absolute; top: -2px; bottom: -2px; width: 6px; margin-left: -3px; border-radius: 4px; background: #c93b2b; box-shadow: 0 0 8px rgba(201, 59, 43, .65); }
+.dial-legend { width: 100%; display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
+.dial-res { width: 100%; }
+.combo-card summary { cursor: pointer; list-style: none; }
+.combo-card summary::-webkit-details-marker { display: none; }
+.combo-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+.duel-card { border-color: var(--terra); background: linear-gradient(180deg, rgba(201, 111, 74, .14), var(--card)); display: flex; flex-direction: column; gap: 6px; }
+.duel-invite { border-color: var(--gold); display: flex; flex-direction: column; gap: 6px; }
+.duel-score { display: flex; align-items: center; justify-content: space-around; background: var(--bg-2); border-radius: 12px; padding: 8px; text-align: center; }
+.duel-score b { display: block; font: 700 22px "Unbounded", sans-serif; }
+
 /* Полноэкранный Telegram (ярлык на рабочем столе): контент не уходит под статус-бар и кнопки «Закрыть / ⌄ •••» */
 .screen { padding-top: calc(14px + var(--safe-top)); }
 .lvl-overlay { padding-top: calc(16px + var(--safe-top)); padding-bottom: calc(16px + var(--safe-bottom)); }

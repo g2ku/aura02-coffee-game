@@ -2022,6 +2022,48 @@ const CRAFT_ORDERS = [
 ];
 
 // ============================================================
+//  Этап 30: Новые игровые механики (js/fun.js)
+//  • DIAL_IN — мини-игра «9 бар: настройка помола» перед сменой
+//  • COMBO_SYNERGY — ежедневная пара «Напиток + Еда» под погоду и день недели
+//  • DUEL_CFG — 3-дневная кофейная дуэль с ближайшим соперником из Топ-10
+// ============================================================
+const DIAL_IN = {
+  retryCost: 15_000,
+  perfect: { q: 6, xp: 20, label: "🌟 Идеальные 9 бар!" },
+  good:    { q: 3, xp: 10, label: "👍 Ровный помол" },
+  miss:    { q: -2, xp: 3, label: "😬 Мимо экстракции" },
+};
+
+const COMBO_SYNERGY = [
+  { id: "rain_cozy", cond: (w) => w?.id === "rain" || w?.id === "snow",
+    drinks: ["cocoa", "raf", "latte", "spiced", "pumpkin", "glint"],
+    foods: ["cinnamon", "brownie", "cheesecake", "croissant_choc"],
+    label: "Тёплый уют в непогоду" },
+  { id: "sun_fresh", cond: (w) => w?.id === "sun" || w?.id === "hot",
+    drinks: ["ice_latte", "matcha", "americano", "apricot"],
+    foods: ["bagel_salmon", "cheesecake", "tiramisu", "croissant"],
+    label: "Свежий хит в солнечный день" },
+  { id: "work_morning", cond: (_, wk) => !wk,
+    drinks: ["americano", "flat", "cappuccino", "espresso"],
+    foods: ["syrniki", "sandwich_ch", "croissant_ham", "croissant"],
+    label: "Деловой завтрак в будни" },
+  { id: "weekend_treat", cond: (_, wk) => !!wk,
+    drinks: ["raf", "latte", "matcha", "cocoa", "cappuccino"],
+    foods: ["tiramisu", "cheesecake", "brownie", "cinnamon", "croissant_choc"],
+    label: "Сладкий выходной" },
+];
+
+const DUEL_CFG = {
+  days: 3,
+  stake: 100_000,
+  winPrize: 260_000,
+  winPrestige: 220,
+  winXp: 80,
+  winBeans: 3,
+  cooldown: 5,
+};
+
+// ============================================================
 //  Опыт и уровни кофейни (js/level.js)
 //  XP — сколько опыта даёт каждое действие. Чашки считаются по часам дня.
 // ============================================================

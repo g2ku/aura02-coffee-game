@@ -370,6 +370,10 @@ function startDay() {
     const sMsg = streakTickDay(day);
     if (sMsg) { day.hours[day.hours.length - 1].events.push(sMsg); save(); }
   }
+  if (typeof duelTickDay === "function") {
+    const dMsg = duelTickDay(day);
+    if (dMsg) { day.hours[day.hours.length - 1].events.push(dMsg); state.toast = dMsg; save(); }
+  }
   if (typeof checkLadderProgress === "function") {
     const lMsgs = checkLadderProgress();
     if (lMsgs.length) { day.hours[day.hours.length - 1].events.push(...lMsgs); state.toast = lMsgs[lMsgs.length - 1]; save(); }
