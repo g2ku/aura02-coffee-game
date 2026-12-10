@@ -215,11 +215,36 @@ function ensureStockShape() {
   return state.stock;
 }
 
-function mergeBatch(list, qty, exp, cost) {
+// Смена поставщика: остаток на складе «переезжает» на новый сорт, поэтому за него доплачивают разницу в цене.
+// sup у партии — самый дорогой сорт, за который уже заплачено: вернуться на него можно без повторной доплаты, а назад деньги не возвращаются.
+const supOption = (kind, id) => findOption(kind, id) || chosen(kind) || {};
+const supUnitCost = (kind, id) => costCup(supOption(kind, id)) / (kind === "beans" ? ECON.beanDose : ECON.milkDose) * 1000 * cupEcon();
+function supplierSwitch(kind, id) {
+  const now = buyCostMul() * offerMulFor(kind), to = supUnitCost(kind, id);
+  let total = 0;
+  const list = (ensureStockShape()[kind] || []).map((b) => {
+    const sup = b.sup || state.choices[kind], from = supUnitCost(kind, sup);
+    const diff = Math.max(0, to - from) * now;
+    total += diff * (b.q || 0);
+    return { ...b, sup: to > from ? id : sup, cost: (b.cost || from) + diff };
+  });
+  return { list, total: Math.round(total) };
+}
+function switchSupplier(kind, id) {
+  if ((kind !== "beans" && kind !== "milk") || !findOption(kind, id) || state.choices?.[kind] === id) return null;
+  const { list, total } = supplierSwitch(kind, id);
+  if (total > 0 && state.cash < total) return null;
+  state.stock = { ...state.stock, [kind]: list };
+  state.choices = { ...state.choices, [kind]: id };
+  if (total > 0) { state.cash -= total; flow("stockBuy", total); }
+  return { total };
+}
+
+function mergeBatch(list, qty, exp, cost, sup) {
   const arr = (list || []).map((b) => ({ ...b }));
-  const hit = arr.find((b) => b.exp === exp && Math.abs((b.cost || 0) - cost) < 1);
+  const hit = arr.find((b) => b.exp === exp && b.sup === sup && Math.abs((b.cost || 0) - cost) < 1);
   if (hit) hit.q += qty;
-  else arr.push({ q: qty, exp, cost });
+  else arr.push(sup ? { q: qty, exp, cost, sup } : { q: qty, exp, cost });
   return arr.sort((a, b) => a.exp - b.exp);
 }
 
@@ -419,7 +444,7 @@ function buyStock(kind, qty) {
   const S = ensureStockShape();
   const life = kind === "beans" ? COSTS.stock.beansLife : COSTS.stock.milkLife;
   const exp = state.dayNum + life;
-  const nextList = mergeBatch(S[kind], qty, exp, total / qty);
+  const nextList = mergeBatch(S[kind], qty, exp, total / qty, state.choices[kind]);
   state.cash -= total;
   state.stock = { ...S, [kind]: nextList };
   flow("stockBuy", total);
@@ -614,6 +639,12 @@ const stockBuyBtn = (act, id, q, qtyLbl, unitCost, disc = 0) => {
   return `<button class="buy-btn" data-action="${act}" data-id="${id}" data-q="${q}" ${poor ? `disabled data-why="Не хватает ${money(total - state.cash)}"` : ""}><b>+${qtyLbl}${dTxt}</b><span>${money(total)}</span></button>`;
 };
 
+function supplierBtn(kind, o) {
+  const on = state.choices?.[kind] === o.id, extra = on ? 0 : supplierSwitch(kind, o.id).total, poor = extra > 0 && state.cash < extra;
+  const unit = Math.round(supUnitCost(kind, o.id) / 10) * 10;
+  return `<button class="sup-opt ${on ? "active" : ""}" data-action="switch-supplier" data-group="${kind}" data-id="${o.id}" ${on ? "disabled" : poor ? `disabled data-why="Не хватает ${money(extra - state.cash)}"` : ""}><span><b>${on ? "✓ " : ""}${o.name}</b><small class="muted block">${o.desc}</small>${extra > 0 ? `<small class="block gold">Доплата за остаток (${qtyText(kind, stockSum(state.stock[kind]))}): ${money(extra)}</small>` : ""}</span><b>${money(unit)}/${kind === "beans" ? "кг" : "л"}</b></button>`;
+}
+
 function stockCard(kind, title, sub) {
   const S = ensureStockShape(), est = dailyEst(), list = S[kind], have = stockSum(list);
   const avg = est[kind], isBeans = kind === "beans", C = COSTS.stock;
@@ -750,18 +781,11 @@ const opsScreens = {
           <details class="panel fold" data-fold="suppliers" ${UI_OPEN.suppliers ? "open" : ""}>
             <summary>🔄 Сменить поставщика зерна и молока</summary>
             <div class="fold-in sup-list">
+              <p class="muted">Перейти на сорт дороже — доплатить разницу за остаток на складе. При переходе на сорт дешевле деньги не возвращаются.</p>
               <p class="muted">Зерно (цена зависит от сорта и влияет на качество кофе):</p>
-              ${beanOpts.map((o) => {
-                const on = state.choices?.beans === o.id;
-                const kg = Math.round(o.perCup / ECON.beanDose * 1000 * cupEcon() / 10) * 10;
-                return `<button class="sup-opt ${on ? "active" : ""}" data-action="switch-supplier" data-group="beans" data-id="${o.id}" ${on ? "disabled" : ""}><span><b>${on ? "✓ " : ""}${o.name}</b><small class="muted block">${o.desc}</small></span><b>${money(kg)}/кг</b></button>`;
-              }).join("")}
+              ${beanOpts.map((o) => supplierBtn("beans", o)).join("")}
               <p class="muted">Молоко:</p>
-              ${milkOpts.map((o) => {
-                const on = state.choices?.milk === o.id;
-                const lt = Math.round(o.perCup / ECON.milkDose * 1000 * cupEcon() / 10) * 10;
-                return `<button class="sup-opt ${on ? "active" : ""}" data-action="switch-supplier" data-group="milk" data-id="${o.id}" ${on ? "disabled" : ""}><span><b>${on ? "✓ " : ""}${o.name}</b><small class="muted block">${o.desc}</small></span><b>${money(lt)}/л</b></button>`;
-              }).join("")}
+              ${milkOpts.map((o) => supplierBtn("milk", o)).join("")}
             </div>
           </details>
         </div>` : ""}
@@ -860,11 +884,10 @@ const opsActions = {
   },
   "switch-supplier": (el) => {
     const group = el.dataset.group, id = el.dataset.id;
-    const o = SETUP_STEPS[2].groups.find((g) => g.key === group)?.options.find((x) => x.id === id);
-    if (!o || state.choices?.[group] === id) return;
+    const r = switchSupplier(group, id);
+    if (!r) return;
     Sound.good();
-    const disc = { ...(state.discounts || {}) }; delete disc[group];
-    keepScroll({ choices: { ...state.choices, [group]: id }, discounts: disc, toast: `🔄 Новый поставщик: «${o.name}».` });
+    keepScroll({ toast: `🔄 Новый поставщик: «${findOption(group, id).name}».${r.total > 0 ? ` Доплата за остаток: ${money(r.total)}.` : ""}` });
   },
   service: (el) => { if (serviceNow(el.dataset.id)) { Sound.good(); keepScroll({ toast: "🛠️ ТО сделано, техника как новая." }); } },
   "auto-to": () => { Sound.click(); keepScroll({ autoTo: !state.autoTo }); },

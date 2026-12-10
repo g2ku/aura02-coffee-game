@@ -39,6 +39,35 @@ let bad = 0;
   issues.forEach((p) => console.log(`    ${p}`));
 }
 
+// смена поставщика: дешёвый остаток нельзя бесплатно превратить в дорогой сорт
+{
+  const { run } = makeGame(1, "normal");
+  const issues = JSON.parse(run(`(() => {
+    const bad = [], near = (a, b) => Math.abs(a - b) <= 2;
+    for (const [kind, cheap, dear] of [["beans", "market", "specialty"], ["milk", "regular", "farm_alt"]]) {
+      const q = 10;
+      state = { ...freshState(), screen: "hub", dayNum: 5, cash: 5_000_000, choices: { ...RECOMMENDED.choices, [kind]: cheap } };
+      const gap = (supUnitCost(kind, dear) - supUnitCost(kind, cheap)) * buyCostMul() * offerMulFor(kind) * q;
+      ensureStockShape()[kind] = [{ q, exp: 9, cost: supUnitCost(kind, cheap) }]; // партия из старого сохранения, без sup
+      const step = (id) => { const c = state.cash; const r = switchSupplier(kind, id); return r ? c - state.cash : null; };
+      const up = step(dear);
+      if (!(gap > 0) || !near(up, gap)) bad.push(kind + ": доплата " + up + " вместо " + gap);
+      if (!near(step(cheap), 0)) bad.push(kind + ": переход на дешёвый сорт должен быть бесплатным и без возврата");
+      if (!near(step(dear), 0)) bad.push(kind + ": за уже оплаченный сорт взяли второй раз");
+      step(cheap);
+      const size = COSTS.stock[kind + "Steps"][1];
+      buyStock(kind, size);
+      if (!near(step(dear), gap / q * size)) bad.push(kind + ": докупленный дешёвый остаток не доплачен");
+      step(cheap); buyStock(kind, size); state.cash = 1;
+      if (step(dear) !== null || state.choices[kind] !== cheap) bad.push(kind + ": сменил сорт без денег на доплату");
+    }
+    return JSON.stringify(bad);
+  })()`));
+  if (issues.length) bad++;
+  console.log(`${issues.length ? "✗" : "✓"} доплата при смене поставщика`);
+  issues.forEach((p) => console.log(`    ${p}`));
+}
+
 for (const f of files) {
   const text = fs.readFileSync(path.join(dir, f), "utf8");
   const raw = JSON.parse(text);
