@@ -16,7 +16,8 @@ if [[ -z "$TOKEN" ]]; then
 fi
 echo "✓ Токен найден в буфере обмена"
 # адрес с токеном передаём curl через stdin, чтобы его не было в списке процессов
-tg() { printf 'url = "https://api.telegram.org/bot%s/%s"\n' "$TOKEN" "$1" | curl -sS --max-time 20 -K - "${@:2}"; }
+API="${TG_API:-https://api.telegram.org}" # TG_API — только для локальной проверки скрипта
+tg() { local m=$1; shift; { printf 'url = "%s/bot%s/%s"\n' "$API" "$TOKEN" "$m"; for x in "$@"; do printf 'data = "%s"\n' "$x"; done; } | curl -sS --max-time 20 -K -; }
 
 ME=$(tg getMe)
 [[ "$ME" == *"\"username\":\"$BOT\""* ]] || { echo "Токен неверный или от другого бота (нужен @$BOT)."; exit 1; }
@@ -26,8 +27,7 @@ SECRET=$(openssl rand -hex 32)
 printf '%s' "$TOKEN" | npx --yes wrangler secret put BOT_TOKEN
 printf '%s' "$SECRET" | npx --yes wrangler secret put WEBHOOK_SECRET
 
-BODY=$(printf '{"url":"%s/telegram","secret_token":"%s","allowed_updates":["message"]}' "$URL" "$SECRET")
-RES=$(tg setWebhook -H "content-type: application/json" --data-binary @<(printf '%s' "$BODY"))
+RES=$(tg setWebhook "url=$URL/telegram" "secret_token=$SECRET" "allowed_updates=[%22message%22]")
 [[ "$RES" == *'"ok":true'* ]] || { echo "Telegram не принял вебхук: $RES"; exit 1; }
 pbcopy </dev/null # токен больше не нужен — чистим буфер
 echo "✓ Готово: бот подключён к серверу"
