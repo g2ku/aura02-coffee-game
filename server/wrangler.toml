@@ -6,14 +6,14 @@ compatibility_date = "2025-06-01"
 
 [vars]
 # Прямая ссылка на Mini App (из /newapp в BotFather), например https://t.me/aura02_coffee_bot/play
-APP_LINK = ""
+APP_LINK = "https://t.me/aura02_game_bot/play"
 # Адрес самой игры — для кнопки «Играть» под сообщением бота
 GAME_URL = "https://g2ku.github.io/aura02-coffee-game/"
 
 [[d1_databases]]
 binding = "DB"
 database_name = "aura02"
-database_id = "00000000-0000-0000-0000-000000000000" # заменить на id из `wrangler d1 create aura02`
+database_id = "983d09f4-e147-4041-bfd9-87d6fa95e020"
 migrations_dir = "migrations"
 
 [triggers]

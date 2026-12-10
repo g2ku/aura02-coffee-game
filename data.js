@@ -3318,8 +3318,8 @@ const ASSETS = (() => {
 //  appLink — прямая ссылка на Mini App из /newapp (https://t.me/<бот>/<имя>). Обычно сервер присылает ссылку приглашения сам.
 // ============================================================
 const SOCIAL = {
-  server: "",
-  appLink: "",
+  server: "https://aura02-coffee.aura02-coffee-server.workers.dev",
+  appLink: "https://t.me/aura02_game_bot/play",
   reward: { cash: 50_000, beans: 40 }, // обоим, когда друг дошёл до 3-го уровня
   refLevel: 3,
   inviteText: "☕ Открывай свою кофейню в Aura02 Coffee! Дойди до 3-го уровня — получим подарок оба.",
