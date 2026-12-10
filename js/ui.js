@@ -512,6 +512,7 @@ const screens = {
         ${typeof ladderHubStrip === "function" ? ladderHubStrip() : ""}
         ${typeof duelHubCard === "function" && state.duel ? duelHubCard() : ""}
         ${typeof dialHubStrip === "function" ? dialHubStrip() : ""}
+        ${typeof auctionHubStrip === "function" ? auctionHubStrip() : ""}
         ${typeof comboHubCard === "function" ? comboHubCard() : ""}
         ${daily}
         ${payStrip()}

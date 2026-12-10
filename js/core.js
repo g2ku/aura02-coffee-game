@@ -571,6 +571,7 @@ function shopStats() {
     + (main && typeof ownerQualityMod === "function" ? ownerQualityMod() : 0)
     + (main && typeof baristaFx === "function" ? baristaFx("quality") : 0)
     + (typeof dialInQuality === "function" ? dialInQuality() : 0)
+    + (typeof microlotFx === "function" ? microlotFx("q") : 0)
     + (main ? 0 : BRANCH.standard * (upFx("quality") + upFx("staffQuality") + upFx("ownerQuality"))); // филиалы перенимают стандарты главной
   const quality = clamp(Math.round(qualityRaw), 0, 100);
   const baristas = main ? (staff.baristas || 1) + upFx("baristas") : BRANCH.baristas + pFx("baristas");
@@ -601,7 +602,7 @@ function shopStats() {
     maxDaily: Math.round((L.maxDaily || 150) * (prem.maxDailyMul || 1)),
     attract: fx("atmosphere") + pFx("atmosphere") + (main ? styleAtmosphere() - (upLevel("terrace") && !terraceOpen(state.dayNum + 1) ? 10 : 0) : 0) + bonus("charisma"),
     trafficPct: pFx("trafficPct") + levelFx("trafficPct") + regFx("trafficPct") + netFx("trafficPct") + evFx("trafficPct") + kaspiTraffic() + (typeof waveFx === "function" ? waveFx("trafficPct") : 0) + (typeof comboFx === "function" ? comboFx("trafficPct") : 0) + (main ? (prem.trafficPct || 0) + (typeof reviewsTrafficPct === "function" ? reviewsTrafficPct() : 0) : 0),
-    checkMul: (1 + (pFx("check") + netFx("check") + (typeof waveFx === "function" ? waveFx("checkPct", state.dayNum, { quality }) : 0)) / 100) * kaspiPrice(),
+    checkMul: (1 + (pFx("check") + netFx("check") + (typeof waveFx === "function" ? waveFx("checkPct", state.dayNum, { quality }) : 0) + (typeof microlotFx === "function" ? microlotFx("checkPct") : 0)) / 100) * kaspiPrice(),
     ratingAdd: pFx("ratingAdd") + netFx("ratingAdd") + (main && typeof baristaFx === "function" ? baristaFx("ratingAdd") : 0),
     promo: fx("promo"),
     breakdown: chosen("machine")?.fx.breakdown || 0,

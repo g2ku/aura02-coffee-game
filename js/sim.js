@@ -374,6 +374,15 @@ function startDay() {
     const dMsg = duelTickDay(day);
     if (dMsg) { day.hours[day.hours.length - 1].events.push(dMsg); state.toast = dMsg; save(); }
   }
+  if (typeof comboToday === "function" && comboToday()) {
+    const cm = comboToday();
+    const ev = comboEval(cm.drink, cm.food, dayNum, weather);
+    if (ev.score === 2) {
+      const ck = `${cm.drink}+${cm.food}`;
+      if (!Array.isArray(state.comboBook)) state.comboBook = [];
+      if (!state.comboBook.includes(ck)) { state.comboBook = [...state.comboBook, ck]; save(); }
+    }
+  }
   if (typeof checkLadderProgress === "function") {
     const lMsgs = checkLadderProgress();
     if (lMsgs.length) { day.hours[day.hours.length - 1].events.push(...lMsgs); state.toast = lMsgs[lMsgs.length - 1]; save(); }

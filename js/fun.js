@@ -258,4 +258,144 @@ const funActions = {
     if (!startDuel()) return;
     Sound.good(); notify("success"); keepScroll({});
   },
+  "open-auction": () => { Sound.click(); openAuction(); },
 };
+
+// ---------- 4. Аукцион редких микролотов зерна (Этап 31) ----------
+function activeMicrolot(dayNum = state.dayNum) {
+  const m = state.microlot;
+  return m && (m.untilDay || 0) >= (dayNum || 0) ? m : null;
+}
+
+function microlotFx(key, dayNum = state.dayNum) {
+  const m = activeMicrolot(dayNum);
+  return m ? (m[key] || 0) : 0;
+}
+
+function auctionSlotLot(dayNum = state.dayNum) {
+  if (typeof MICROLOTS === "undefined" || !MICROLOTS.length || (dayNum || 0) < 6) return null;
+  const slot = Math.floor(dayNum / 5);
+  if (state.auctionDoneSlot === slot) return null;
+  if (activeMicrolot(dayNum)) return null;
+  const idx = strHash(`auc|${slot}|${state.city || "almaty"}`) % MICROLOTS.length;
+  return { ...MICROLOTS[idx], slot };
+}
+
+const AucModal = { open: false, el: null, lot: null, bid: 0, round: 0, aiCap: 0, leader: "", log: [] };
+
+function openAuction() {
+  const lot = auctionSlotLot();
+  if (!lot || AucModal.open) return;
+  AucModal.open = true;
+  AucModal.lot = lot;
+  AucModal.bid = lot.start;
+  AucModal.round = 1;
+  AucModal.aiCap = Math.round((lot.maxAi * rand(0.78, 1.05)) / 5000) * 5000;
+  AucModal.leader = "Зерно и Дым";
+  AucModal.log = [`🔨 Старт торгов: «Зерно и Дым» ставит ${money(lot.start)}.`];
+  renderAuctionModal();
+}
+
+function renderAuctionModal() {
+  const { lot, bid, round, leader, log } = AucModal;
+  if (!AucModal.el) {
+    const el = document.createElement("div");
+    el.className = "lvl-overlay auc-overlay";
+    document.body.appendChild(el);
+    AucModal.el = el;
+  }
+  const nextBid = bid + lot.step;
+  const finished = AucModal.round > 3 || leader === "won" || leader === "pass";
+  const canBid = !finished && state.cash >= nextBid;
+  AucModal.el.innerHTML = `
+    <div class="lvl-card auc-card" role="dialog" aria-label="Аукцион микролота">
+      <div class="lvl-kicker">Аукцион зерна · раунд ${Math.min(3, round)}/3</div>
+      <h2>${lot.icon} ${esc(lot.name)}</h2>
+      <p class="muted">Ноты: ${esc(lot.origin)}. На ${daysWord(lot.days)}: <b>+${lot.q} к качеству</b>, <b>+${lot.checkPct}% к чеку</b> и <b>+${lot.prestige} престижа</b>.</p>
+      <div class="hud two" style="width:100%">
+        <div><small>Текущая ставка</small><b class="gold">${money(bid)}</b></div>
+        <div><small>Лидер</small><b>${leader === "won" ? "🏆 Ты!" : leader === "pass" ? "Соперник" : esc(leader)}</b></div>
+      </div>
+      <div class="auc-log">${log.slice(-4).map((x) => `<p class="muted">${x}</p>`).join("")}</div>
+      <div class="lvl-btns">
+        ${!finished ? `<button class="btn primary" id="aucBid" ${canBid ? "" : "disabled"}>🔨 Перебить · ${money(nextBid)}</button>
+          <button class="btn small ghost" id="aucPass">Пас (выйти)</button>`
+        : `<button class="btn primary" id="aucClose">Готово</button>`}
+      </div>
+    </div>`;
+  const bBtn = AucModal.el.querySelector("#aucBid");
+  if (bBtn) bBtn.onclick = () => {
+    const nb = AucModal.bid + lot.step;
+    if (state.cash < nb) return;
+    Sound.click();
+    AucModal.bid = nb;
+    AucModal.log.push(`☕ Ты ставишь ${money(nb)}!`);
+    // проверяем, перебьют ли соперники
+    const aiNext = nb + lot.step;
+    if (AucModal.round < 3 && aiNext <= AucModal.aiCap) {
+      const rival = AucModal.round === 1 ? "Самал Ростерс" : "Золотой Квадрат";
+      AucModal.bid = aiNext;
+      AucModal.leader = rival;
+      AucModal.round += 1;
+      AucModal.log.push(`⚔️ «${rival}» перебивает: ${money(aiNext)}!`);
+      renderAuctionModal();
+    } else {
+      // победа!
+      state.cash -= nb;
+      state.ledger = { ...state.ledger, events: (state.ledger.events || 0) + nb };
+      state.microlot = { id: lot.id, icon: lot.icon, name: lot.name, q: lot.q, checkPct: lot.checkPct, untilDay: (state.dayNum || 0) + lot.days };
+      state.lotPrestige = (state.lotPrestige || 0) + lot.prestige;
+      state.auctionDoneSlot = lot.slot;
+      if (typeof addXp === "function") addXp(35, { nosave: true });
+      AucModal.leader = "won";
+      AucModal.log.push(`🏆 Продано! Микролот «${lot.name}» твой на ${daysWord(lot.days)}!`);
+      Sound.good(); notify("success");
+      save();
+      renderAuctionModal();
+    }
+  };
+  const pBtn = AucModal.el.querySelector("#aucPass");
+  if (pBtn) pBtn.onclick = () => {
+    Sound.click();
+    state.auctionDoneSlot = lot.slot;
+    AucModal.leader = "pass";
+    AucModal.log.push(`Уступил лот сопернику — сэкономил бюджет.`);
+    save();
+    renderAuctionModal();
+  };
+  const cBtn = AucModal.el.querySelector("#aucClose");
+  if (cBtn) cBtn.onclick = () => {
+    if (AucModal.el) { AucModal.el.remove(); AucModal.el = null; }
+    AucModal.open = false;
+    render();
+  };
+}
+
+function auctionHubStrip() {
+  const m = activeMicrolot();
+  if (m) {
+    const left = Math.max(1, m.untilDay - (state.dayNum || 0) + 1);
+    return `<div class="panel auc-strip active"><div class="kv"><span>${m.icon} <b>Микролот: ${esc(m.name)}</b></span><b class="pos">+${m.q} кач. · +${m.checkPct}% чек</b></div><small class="muted">Ещё ${daysWord(left)} в хоппере</small></div>`;
+  }
+  const lot = auctionSlotLot();
+  if (!lot) return "";
+  return `<button class="panel auc-strip ready" data-action="open-auction"><div class="kv"><b>🔨 Аукцион: ${lot.icon} ${esc(lot.name)}</b><span class="gold">от ${moneyShort(lot.start)} →</span></div><small class="muted">Перебей соперников за редкое зерно (+${lot.q} качество, +${lot.checkPct}% чек на ${daysWord(lot.days)})</small></button>`;
+}
+
+// ---------- 5. Книга открытых рецептов (VIP + Комбо) ----------
+function recipeBookCount() {
+  return (state.craftBook?.length || 0) + (state.comboBook?.length || 0);
+}
+const recipeTipBonusPct = () => Math.min(20, recipeBookCount());
+
+function recipeBookPanel() {
+  const crN = state.craftBook?.length || 0;
+  const cmN = state.comboBook?.length || 0;
+  const total = crN + cmN;
+  const maxCr = typeof CRAFT_ORDERS !== "undefined" ? CRAFT_ORDERS.length : 12;
+  return `
+    <div class="panel">
+      <div class="kv"><h3>📖 Книга хит-рецептов</h3><b class="pos">+${recipeTipBonusPct()}% чаевых</b></div>
+      <p class="muted">Идеальные VIP-заказы: <b>${crN}/${maxCr}</b> · Угаданные комбо дня: <b>${cmN}</b>. Каждый новый рецепт навсегда добавляет +1% к чаевым (до +20%).</p>
+    </div>`;
+}

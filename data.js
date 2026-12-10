@@ -2063,6 +2063,16 @@ const DUEL_CFG = {
   cooldown: 5,
 };
 
+// Этап 31: Аукцион редких микролотов зерна
+const MICROLOTS = [
+  { id: "geisha",  icon: "🌸", name: "Эфиопия Гейша",       origin: "жасмин и бергамот",    start: 70_000,  step: 30_000, maxAi: 165_000, days: 5, q: 6, checkPct: 12, prestige: 45 },
+  { id: "bourbon", icon: "🍒", name: "Колумбия Розовый Бурбон", origin: "вишня и карамель", start: 65_000,  step: 30_000, maxAi: 155_000, days: 5, q: 5, checkPct: 11, prestige: 40 },
+  { id: "kenya",   icon: "🫐", name: "Кения АА Ньери",       origin: "чёрная смородина",    start: 60_000,  step: 25_000, maxAi: 145_000, days: 5, q: 5, checkPct: 10, prestige: 35 },
+  { id: "yemen",   icon: "🏜️", name: "Йемен Мокка Матари",   origin: "тёмный шоколад и пряности", start: 75_000, step: 35_000, maxAi: 185_000, days: 5, q: 7, checkPct: 14, prestige: 55 },
+  { id: "panama",  icon: "✨", name: "Панама Бокете",        origin: "персик и мёд",        start: 80_000,  step: 35_000, maxAi: 195_000, days: 6, q: 7, checkPct: 15, prestige: 60 },
+  { id: "antigua", icon: "🌋", name: "Гватемала Антигуа",    origin: "какао и апельсин",    start: 55_000,  step: 25_000, maxAi: 135_000, days: 5, q: 4, checkPct: 9,  prestige: 30 },
+];
+
 // ============================================================
 //  Опыт и уровни кофейни (js/level.js)
 //  XP — сколько опыта даёт каждое действие. Чашки считаются по часам дня.

@@ -38,7 +38,8 @@ function cityScore() {
   const craft = state.craftPerfect || 0;
   const contr = state.contractsDone || 0;
   const duelP = state.duelPrestige || 0;
-  return Math.round(cups * 0.14 + Math.max(0, avgR - 3.2) * 140 + pts * 750 + frs * 85 + craft * 65 + contr * 120 + duelP);
+  const lotP = state.lotPrestige || 0;
+  return Math.round(cups * 0.14 + Math.max(0, avgR - 3.2) * 140 + pts * 750 + frs * 85 + craft * 65 + contr * 120 + duelP + lotP);
 }
 
 function cityRankInfo() {
@@ -169,7 +170,8 @@ function submitCraftOrder() {
   if (p.milk === ord.want.milk) hits++;
   if (p.top === ord.want.top) hits++;
   const baseTip = hits === 3 ? 45_000 : hits === 2 ? 15_000 : 0;
-  const tip = baseTip ? Math.round((baseTip * (1 + streakTipBonusPct() / 100)) / 1000) * 1000 : 0;
+  const tipMult = 1 + (streakTipBonusPct() + (typeof recipeTipBonusPct === "function" ? recipeTipBonusPct() : 0)) / 100;
+  const tip = baseTip ? Math.round((baseTip * tipMult) / 1000) * 1000 : 0;
   const xp = hits === 3 ? 25 : hits === 2 ? 10 : 3;
   if (tip > 0) {
     state.cash += tip;
@@ -181,6 +183,8 @@ function submitCraftOrder() {
   if (hits === 3) {
     d.rating = Math.min(5, Math.round(((d.rating || 4) + 0.2) * 10) / 10);
     state.craftPerfect = (state.craftPerfect || 0) + 1;
+    if (!Array.isArray(state.craftBook)) state.craftBook = [];
+    if (!state.craftBook.includes(ord.id)) state.craftBook = [...state.craftBook, ord.id];
   }
   state.craftSeen = [...(state.craftSeen || []), ord.id].slice(-6);
   cr.result = { hits, tip, xp };
@@ -232,6 +236,7 @@ const hookScreens = {
           ${info.next ? `<p class="note">Следующая цель: <b>${info.next.icon} #${info.next.rank} ${esc(info.next.name)}</b> — ещё ${fmt(Math.max(1, info.next.score - info.score))} очков (награда +${money(info.next.reward)}).</p>` : `<p class="note">👑 Ты обогнал всех в этом городе!</p>`}
         </div>
         ${typeof duelHubCard === "function" ? duelHubCard() : ""}
+        ${typeof recipeBookPanel === "function" ? recipeBookPanel() : ""}
         <div class="ladder-list">
           ${[...CITY_LADDER].reverse().map((r) => {
             const beat = info.score >= r.score;
