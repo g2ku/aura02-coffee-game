@@ -1,5 +1,5 @@
 // ============================================================
-//  Aura02 Coffee — сервер (Cloudflare Workers + D1): рекорды друзей, напоминания, приглашения.
+//  Aura02 Coffee — сервер (Cloudflare Workers + D1): общий рейтинг, рекорды друзей, напоминания, приглашения.
 //  Игрок определяется только по подписанному initData: id из тела запроса не принимается.
 // ============================================================
 import { verifyInitData, safeEqual } from "./auth.js";
@@ -26,10 +26,16 @@ const q = (env, sql, ...args) => env.DB.prepare(sql).bind(...args);
 const player = (env, id) => q(env, "SELECT * FROM players WHERE tg_id = ?", id).first();
 const remindState = (p) => ({ on: !!p.can_write && p.remind !== 0, canWrite: !!p.can_write });
 
+// Имя видят все игроки: убираем управляющие символы, ссылки и @адреса
+export function cleanName(raw) {
+  const s = String(raw || "").replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, " ").replace(/(https?:\/\/|www\.|t\.me\/)\S*|@\w+|\S+\.(com|ru|kz|org|net|me|io|shop|xyz)\b\S*/giu, " ").replace(/\s+/g, " ").trim();
+  return [...s].slice(0, 24).join("") || "Игрок";
+}
+
 // ---------- /sync: вход в игру, прогресс, рекорды, приглашения ----------
 async function sync(env, auth, body) {
   const now = nowSec(env), id = auth.user.id;
-  const name = String(auth.user.first_name || "Игрок").slice(0, 32);
+  const name = cleanName(auth.user.first_name);
   const level = int(body.level, 30, 1), branches = int(body.branches, 8);
   const tz = Number.isFinite(+body.tz) ? Math.max(-720, Math.min(840, Math.round(+body.tz))) : 300;
   await q(env, "INSERT OR IGNORE INTO players (tg_id) VALUES (?)", id).run();
@@ -49,12 +55,12 @@ async function sync(env, auth, body) {
 
   // Рекорды: только с согласия игрока; отказ убирает его из всех таблиц
   if (body.share === false) {
-    await q(env, "UPDATE players SET share = 0, stars = 0, best_day = 0, best_combo = 0 WHERE tg_id = ?", id).run();
+    await q(env, "UPDATE players SET share = 0, prestige = 0, stars = 0, best_day = 0, best_combo = 0 WHERE tg_id = ?", id).run();
     await q(env, "DELETE FROM members WHERE tg_id = ?", id).run();
   } else if (body.share === true) {
     const s = body.score || {};
-    await q(env, "UPDATE players SET share = 1, stars = MAX(stars, ?), best_day = MAX(best_day, ?), best_combo = MAX(best_combo, ?) WHERE tg_id = ?",
-      int(s.stars, 100000), int(s.day, 2_000_000_000), int(s.combo, 500), id).run();
+    await q(env, "UPDATE players SET share = 1, prestige = MAX(prestige, ?), stars = MAX(stars, ?), best_day = MAX(best_day, ?), best_combo = MAX(best_combo, ?) WHERE tg_id = ?",
+      int(s.prestige, 1_000_000), int(s.stars, 100000), int(s.day, 2_000_000_000), int(s.combo, 500), id).run();
     if (auth.chat) {
       await q(env, "INSERT INTO members (chat, tg_id, seen_at) VALUES (?, ?, ?) ON CONFLICT (chat, tg_id) DO UPDATE SET seen_at = excluded.seen_at", auth.chat, id, now).run();
     }
@@ -102,23 +108,28 @@ async function remind(env, auth, body) {
   return json({ ok: true, remind: remindState(await player(env, id)) });
 }
 
-// ---------- /top: топ-20 чата ----------
-const COLUMNS = { stars: "stars", day: "best_day", combo: "best_combo" };
+// ---------- /top: топ-20 всех игроков (scope: "all") или чата ----------
+const COLUMNS = { prestige: "prestige", stars: "stars", day: "best_day", combo: "best_combo" };
 async function top(env, auth, body) {
   const id = auth.user.id, col = COLUMNS[body.by] || COLUMNS.stars;
   const me = await player(env, id);
   if (!me?.share) return json({ ok: true, joined: false, list: [] });
+  if (body.scope === "all") return topList(env, me, col, "FROM players p WHERE p.share = 1 AND p.hidden = 0", []);
   // Игру открыли не из чата — показываем последний чат, где игрока видели
   const chat = auth.chat || (await q(env, "SELECT chat FROM members WHERE tg_id = ? ORDER BY seen_at DESC LIMIT 1", id).first())?.chat;
   if (!chat) return json({ ok: true, joined: true, chat: false, list: [] });
-  const from = `FROM members m JOIN players p ON p.tg_id = m.tg_id WHERE m.chat = ?1 AND p.share = 1`;
-  const rows = (await q(env, `SELECT p.tg_id, p.name, p.level, p.${col} AS v ${from} ORDER BY v DESC, p.tg_id LIMIT 20`, chat).all()).results;
-  const rank = await q(env, `SELECT COUNT(*) + 1 AS n ${from} AND (p.${col} > ?2 OR (p.${col} = ?2 AND p.tg_id < ?3))`, chat, me[col], id).first();
-  const total = await q(env, `SELECT COUNT(*) AS n ${from}`, chat).first();
+  return topList(env, me, col, "FROM members m JOIN players p ON p.tg_id = m.tg_id WHERE m.chat = ? AND p.share = 1 AND p.hidden = 0", [chat]);
+}
+// from — готовый кусок SQL из кода выше (не из запроса), args — его параметры
+async function topList(env, me, col, from, args) {
+  const id = me.tg_id;
+  const rows = (await q(env, `SELECT p.tg_id, p.name, p.level, p.${col} AS v ${from} AND p.${col} > 0 ORDER BY p.${col} DESC, p.tg_id LIMIT 20`, ...args).all()).results;
+  const rank = await q(env, `SELECT COUNT(*) + 1 AS n ${from} AND (p.${col} > ? OR (p.${col} = ? AND p.tg_id < ?))`, ...args, me[col], me[col], id).first();
+  const total = await q(env, `SELECT COUNT(*) AS n ${from} AND p.${col} > 0`, ...args).first();
   return json({
     ok: true, joined: true, chat: true, total: total.n,
     list: rows.map((r) => ({ name: r.name, level: r.level, v: r.v, me: r.tg_id === id })),
-    me: { rank: rank.n, v: me[col] },
+    me: { rank: me[col] > 0 && !me.hidden ? rank.n : 0, v: me[col] }, // 0 — рекорда ещё нет
   });
 }
 

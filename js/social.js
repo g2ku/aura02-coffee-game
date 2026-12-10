@@ -9,7 +9,8 @@ const socDev = () => {
   const q = new URLSearchParams(location.search), server = q.get("server") || "";
   return /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(server) ? { server, init: q.get("init") || "" } : {};
 };
-const socUrl = () => socDev().server || SOCIAL.server;
+// ?test — отдельное тестовое сохранение: в настоящий рейтинг его рекорды не отправляем
+const socUrl = () => socDev().server || (TEST_MODE ? "" : SOCIAL.server);
 const socInit = () => socDev().init || tg?.initData || "";
 const socConfigured = () => !!(socUrl() && socInit());
 
@@ -35,7 +36,7 @@ async function socApi(path, body = {}) {
 
 function socScore() {
   const rec = state.fr?.rec || {};
-  return { stars: state.fr?.total || 0, day: rec.dayRev?.v || 0, combo: Math.max(rec.combo?.v || 0, state.bestCombo || 0) };
+  return { prestige: cityScore(), stars: state.fr?.total || 0, day: rec.dayRev?.v || 0, combo: Math.max(rec.combo?.v || 0, state.bestCombo || 0) };
 }
 
 async function socSync() {
@@ -53,7 +54,7 @@ async function socSync() {
   Soc.online = !!data;
   if (data) Soc.data = data;
   const fresh = data?.rewards?.length;
-  if (data && state.screen === "friends" && !Soc.top && s.share === true) socLoadTop("stars"); // игру перезагрузили на экране друзей
+  if (data && state.screen === "friends" && !Soc.top && s.share === true) socLoadTop(); // игру перезагрузили на экране друзей
   // перерисовываем только спокойные экраны: во время дня таймер трогать нельзя
   if ((changed || fresh) && ["hub", "settings", "friends", "frrecords"].includes(state.screen)) render();
 }
@@ -86,13 +87,14 @@ function socClaim() {
   socApi("/ack", { ids });
 }
 
-async function socLoadTop(by) {
-  Soc.top = { by, loading: true };
+// scope: "all" — все игроки, "chat" — друзья из чата
+async function socLoadTop(by = Soc.top?.by || SOCIAL.tabs[0].id, scope = Soc.top?.scope || "all") {
+  const req = Soc.top = { by, scope, loading: true };
   if (state.screen === "friends") render();
   await socSync(); // сначала свежие рекорды
-  const data = await socApi("/top", { by });
-  if (Soc.top?.by !== by) return; // уже переключили вкладку
-  Soc.top = data ? { by, ...data } : { by, failed: true };
+  const data = await socApi("/top", { by, scope });
+  if (Soc.top !== req) return; // уже переключили вкладку
+  Soc.top = data ? { by, scope, ...data } : { by, scope, failed: true };
   if (state.screen === "friends") render();
 }
 
@@ -116,7 +118,7 @@ function socSettingsRow() {
   if (!Soc.online) return `<div class="kv"><span>🔔 Напоминания от бота</span><b class="muted">скоро</b></div>`;
   const on = Soc.data.remind.on;
   return `<div class="kv"><span>🔔 Напоминания от бота <small class="muted">не чаще раза в день</small></span><button class="switch ${on ? "on" : ""}" data-action="toggle-remind" aria-label="Напоминания"><i></i></button></div>
-    ${socState().share === true ? `<div class="kv"><span>👥 Мои рекорды видны друзьям</span><button class="switch on" data-action="soc-share" data-v="0" aria-label="Таблица друзей"><i></i></button></div>` : ""}`;
+    ${socState().share === true ? `<div class="kv"><span>👥 Мои рекорды видны игрокам</span><button class="switch on" data-action="soc-share" data-v="0" aria-label="Участие в рейтинге"><i></i></button></div>` : ""}`;
 }
 
 // ---------- Позвать друга ----------
@@ -133,25 +135,27 @@ function socInvite() {
 
 // ---------- Экран «Друзья» ----------
 const socButton = () => (Soc.online ? `
-  <button class="menu-btn wide" data-action="open-friends"><span>👥</span><div><b>Друзья</b><small>таблица рекордов и приглашения</small></div></button>` : "");
+  <button class="menu-btn wide" data-action="open-friends"><span>🏆</span><div><b>Рейтинг игроков</b><small>топ лидеров, друзья и приглашения</small></div></button>` : "");
 
 function socTopPanel() {
-  const t = Soc.top, tab = SOCIAL.tabs.find((x) => x.id === (t?.by || "stars"));
+  const t = Soc.top, tab = SOCIAL.tabs.find((x) => x.id === t?.by) || SOCIAL.tabs[0], all = t?.scope !== "chat";
   if (socState().share !== true) return `
     <div class="panel">
-      <h3>🏆 Таблица чата</h3>
-      <p class="muted">Друзья из того же чата увидят твоё имя в Telegram, уровень и рекорды: звёзды франшизы, лучший день и комбо. Больше ничего. Выйти можно в любой момент в настройках.</p>
+      <h3>🏆 Топ лидеров</h3>
+      <p class="muted">Здесь соревнуются живые игроки. Все участники увидят твоё имя в Telegram, уровень и рекорды: престиж, звёзды франшизы, лучший день и комбо. Больше ничего. Выйти можно в любой момент в настройках.</p>
       <button class="btn small primary" data-action="soc-share" data-v="1">Участвовать</button>
     </div>`;
   const body = !t || t.loading ? `<p class="muted">Загружаю…</p>`
     : t.failed ? `<p class="muted">Сервер не ответил. Попробуй позже.</p>`
-    : !t.chat ? `<p class="muted">Пока не знаю, из какого ты чата. Отправь ссылку-приглашение в чат с друзьями и открой игру по ней.</p>`
+    : !all && !t.chat ? `<p class="muted">Пока не знаю, из какого ты чата. Отправь ссылку-приглашение в чат с друзьями и открой игру по ней.</p>`
     : `${t.list.map((r, i) => `<div class="kv ${r.me ? "me" : ""}"><span>${["🥇", "🥈", "🥉"][i] || `${i + 1}.`} ${esc(r.name)} <small class="muted">ур. ${r.level}</small></span><b class="gold">${tab.unit(r.v)}</b></div>`).join("")}
-       ${t.me && t.me.rank > t.list.length ? `<div class="kv me"><span>${t.me.rank}. Ты</span><b class="gold">${tab.unit(t.me.v)}</b></div>` : ""}
-       ${t.total < 2 ? `<p class="muted">Здесь пока только ты — позови друзей.</p>` : ""}`;
+       ${t.me?.rank > t.list.length ? `<div class="kv me"><span>${t.me.rank}. Ты</span><b class="gold">${tab.unit(t.me.v)}</b></div>` : ""}
+       ${!t.me?.rank ? `<p class="muted">Твоего рекорда здесь пока нет — сыграй ещё день.</p>` : ""}
+       <p class="muted">${t.total < 2 ? "Соперников пока нет — позови друзей." : `Всего в таблице: ${fmt(t.total)}. Твой лучший результат сохраняется, даже если начать заново.`}</p>`;
   return `
     <div class="panel">
-      <h3>🏆 Таблица чата</h3>
+      <h3>🏆 Топ лидеров</h3>
+      <div class="seg" role="tablist" aria-label="Кого показать">${[["all", "🌍 Все игроки"], ["chat", "👥 Мой чат"]].map(([id, name]) => `<button class="${(id === "all") === all ? "on" : ""}" role="tab" aria-selected="${(id === "all") === all}" data-action="friends-scope" data-id="${id}">${name}</button>`).join("")}</div>
       <div class="row soc-tabs">${SOCIAL.tabs.map((x) => `<button class="btn small ${x.id === tab.id ? "primary" : "ghost"}" data-action="friends-tab" data-id="${x.id}">${x.name}</button>`).join("")}</div>
       ${body}
     </div>`;
@@ -163,9 +167,9 @@ const socScreens = {
     return `
       <section class="screen">
         <p class="step">Telegram</p>
-        <h2>👥 Друзья</h2>
+        <h2>🏆 Рейтинг игроков</h2>
         ${state.toast ? `<p class="note">${state.toast}</p>` : ""}
-        ${!Soc.online ? `<div class="panel"><p class="muted">Таблица друзей — скоро.</p></div>` : `
+        ${!Soc.online ? `<div class="panel"><p class="muted">Рейтинг игроков — скоро.</p></div>` : `
         ${socTopPanel()}
         ${socInviteLink() ? `<div class="panel">
           <h3>🤝 Позвать друга</h3>
@@ -179,13 +183,14 @@ const socScreens = {
 };
 
 const socActions = {
-  "open-friends": () => { window.scrollTo(0, 0); go({ screen: "friends", toast: "" }); socLoadTop("stars"); },
+  "open-friends": () => { window.scrollTo(0, 0); go({ screen: "friends", toast: "" }); socLoadTop(); },
   "friends-tab": (el) => { haptic(); socLoadTop(el.dataset.id); },
+  "friends-scope": (el) => { haptic(); socLoadTop(undefined, el.dataset.id); },
   "soc-share": (el) => {
     haptic();
     socState().share = el.dataset.v === "1";
-    keepScroll({ toast: socState().share ? "" : "Тебя больше нет в таблицах друзей." });
-    if (state.screen === "friends") socLoadTop(Soc.top?.by || "stars"); else socSync();
+    keepScroll({ toast: socState().share ? "" : "Тебя больше нет в рейтинге." });
+    if (state.screen === "friends") socLoadTop(); else socSync();
   },
   "toggle-remind": () => { haptic(); socSetRemind(!Soc.data?.remind.on); },
   "invite-friend": () => socInvite(),

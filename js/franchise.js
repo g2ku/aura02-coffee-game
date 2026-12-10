@@ -359,7 +359,7 @@ const frScreens = {
         </div>
         ${(fr.hist || []).length ? `<div class="panel"><h3>🤝 Продажи сетей</h3>
           ${[...fr.hist].reverse().slice(0, 6).map((h) => `<div class="kv"><span>${cityById(h.city).icon} ${cityById(h.city).name}<small class="muted"> · ${daysWord(h.days)} · ${h.points} точ.</small></span><b class="gold">+${h.stars} ⭐</b></div>`).join("")}</div>` : ""}
-        ${Soc.online ? `<button class="btn small ghost" data-action="open-friends">👥 Таблица друзей</button>` : `<p class="muted">Рекорды хранятся на этом устройстве. Таблица с друзьями из Telegram — скоро.</p>`}
+        ${Soc.online ? `<button class="btn small ghost" data-action="open-friends">🏆 Рейтинг игроков</button>` : `<p class="muted">Рекорды хранятся на этом устройстве. Рейтинг игроков из Telegram — скоро.</p>`}
       </section>
       ${bar(frCanSell() || fr.circles ? `<button class="btn ghost" data-action="open-franchise">← К франшизе</button>` : backBtn())}`;
   },

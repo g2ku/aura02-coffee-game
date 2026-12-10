@@ -236,6 +236,7 @@ const hookScreens = {
           <p class="muted">Престиж растёт за чашки, рейтинг, филиалы, закрытые контракты, друзей-гостей, дуэли и идеальные VIP-заказы за стойкой.</p>
           ${info.next ? `<p class="note">Следующая цель: <b>${info.next.icon} #${info.next.rank} ${esc(info.next.name)}</b> — ещё ${fmt(Math.max(1, info.next.score - info.score))} очков (награда +${money(info.next.reward)}).</p>` : `<p class="note">👑 Ты обогнал всех в этом городе!</p>`}
         </div>
+        ${Soc.online ? `<button class="btn small primary" data-action="open-friends">🌍 Рейтинг живых игроков</button>` : ""}
         ${typeof duelHubCard === "function" ? duelHubCard() : ""}
         ${typeof cupHubStrip === "function" ? cupHubStrip() : ""}
         ${typeof recipeBookPanel === "function" ? recipeBookPanel() : ""}

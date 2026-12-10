@@ -1,7 +1,7 @@
 // Проверка сервера без Telegram и Cloudflare: поддельные initData, подписанные ТЕСТОВЫМ токеном.  node --test
 import test from "node:test";
 import assert from "node:assert/strict";
-import worker, { sendReminders, LIMITS } from "../src/index.js";
+import worker, { sendReminders, cleanName, LIMITS } from "../src/index.js";
 import { signInitData } from "../src/auth.js";
 import { makeD1 } from "./d1.js";
 
@@ -169,4 +169,42 @@ test("/start боту не лишает нового игрока приглаш
   await call(env, "/telegram", { message: { chat: { type: "private" }, from: { id: 2 }, text: "/start" } }, { "x-telegram-bot-api-secret-token": "hook" });
   await sync(env, 2, { start: "ref_1" });
   assert.equal(env.DB.raw.prepare("SELECT inviter FROM referrals WHERE invitee = 2").get().inviter, 1);
+});
+
+test("общий рейтинг: игроки из разных чатов и без чата, место, скрытые и отказавшиеся", async () => {
+  const { env } = setup();
+  const score = (prestige) => ({ share: true, score: { prestige } });
+  await sync(env, 1, { chat: "A", name: "Аня" }, score(500));
+  await sync(env, 2, { chat: "B", name: "Борис" }, score(900));
+  await sync(env, 3, { name: "Вика" }, score(700));          // чата нет
+  await sync(env, 4, { name: "Гена" });                       // не участвует
+  await sync(env, 5, { name: "Даша" }, score(0));             // ещё без рекорда
+  const top = async (id, by = "prestige") => call(env, "/top", { initData: await init(env, id), by, scope: "all" });
+  const t = await top(1);
+  assert.deepEqual(t.list.map((r) => [r.name, r.v, r.me]), [["Борис", 900, false], ["Вика", 700, false], ["Аня", 500, true]]);
+  assert.deepEqual([t.me.rank, t.total], [3, 3]);
+  assert.equal(t.list.some((r) => "tg_id" in r || "id" in r), false, "id игроков наружу не отдаём");
+  assert.equal((await top(5)).me.rank, 0);
+  assert.equal((await top(4)).joined, false);
+  // чат по-прежнему показывает только своих
+  assert.equal((await call(env, "/top", { initData: await init(env, 1, { chat: "A" }), by: "prestige", scope: "chat" })).list.length, 1);
+  // начал игру заново — рекорд остался
+  await sync(env, 2, {}, score(10));
+  assert.equal((await top(2)).me.v, 900);
+  // владелец скрыл накрутчика
+  env.DB.raw.exec("UPDATE players SET hidden = 1 WHERE tg_id = 2");
+  assert.deepEqual((await top(1)).list.map((r) => r.name), ["Вика", "Аня"]);
+  assert.equal((await top(2)).me.rank, 0);
+  // отказ стирает рекорд
+  await sync(env, 3, {}, { share: false });
+  assert.equal((await top(1)).list.length, 1);
+  assert.equal(env.DB.raw.prepare("SELECT prestige FROM players WHERE tg_id = 3").get().prestige, 0);
+});
+
+test("имя в общем рейтинге: без ссылок, невидимых символов и простыней", () => {
+  assert.equal(cleanName("Аня"), "Аня");
+  assert.equal(cleanName("Казино https://x.io/a @spam"), "Казино");
+  assert.equal(cleanName("t.me/spam"), "Игрок");
+  assert.equal(cleanName("\u202Eabc\n"), "abc");
+  assert.equal([...cleanName("☕".repeat(50))].length, 24);
 });

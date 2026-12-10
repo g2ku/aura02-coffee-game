@@ -656,7 +656,7 @@ textarea.code.dev-rep { min-height: 220px; font-size: 12px; }
 .day-card img { width: 100%; max-height: 56vh; object-fit: contain; border-radius: 12px; flex: none; }
 .day-card .btn { flex: none; }
 a.btn { display: block; text-align: center; text-decoration: none; }
-.soc-tabs { display: flex; gap: 6px; }
+.row.soc-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .soc-tabs .btn { flex: 1; min-width: 0; padding: 11px 4px; }
 
 /* Сезон (этап 13) */

@@ -38,11 +38,13 @@ test("клиент и сервер: таблица, приглашение с н
   b.run(`state.soc.share = true; state.fr.total = 3;`);
   await b.run("socSync()");
   for (const g of [a, b]) {
-    await g.run(`state.screen = "friends"; socLoadTop("stars")`);
-    const html = g.run("screens.friends ? screens.friends() : socScreens.friends()");
-    assert.match(html, /Аня/);
-    assert.match(html, /Борис/);
-    assert.doesNotMatch(html, /undefined|NaN/);
+    for (const scope of ["all", "chat"]) {
+      await g.run(`state.screen = "friends"; socLoadTop("stars", "${scope}")`);
+      const html = g.run("socScreens.friends()");
+      assert.match(html, /Аня/);
+      assert.match(html, /Борис/);
+      assert.doesNotMatch(html, /undefined|NaN/);
+    }
   }
 
   now += 600;
@@ -52,12 +54,12 @@ test("клиент и сервер: таблица, приглашение с н
   for (const g of [a, b]) {
     const before = g.run("state.cash"), beans = g.run("state.beans");
     g.run("socClaim()");
-    assert.equal(g.run("state.cash") - before, 500000);
-    assert.equal(g.run("state.beans") - beans, 25);
+    assert.equal(g.run("state.cash") - before, 50000);
+    assert.equal(g.run("state.beans") - beans, 40);
     await new Promise((r) => setImmediate(r));
     await g.run("socSync()");
     g.run("socClaim()");
-    assert.equal(g.run("state.cash") - before, 500000, "награда один раз");
+    assert.equal(g.run("state.cash") - before, 50000, "награда один раз");
   }
 
   assert.match(a.run("socSettingsRow()"), /switch on/);
@@ -81,4 +83,14 @@ test("без адреса сервера клиент ничего не отпр
   await g.run("socSync()");
   assert.equal(calls, 0);
   assert.equal(g.run("socButton() + socSettingsRow()"), "");
+});
+
+test("престиж из игры попадает в общий рейтинг, а тестовое сохранение — нет", async () => {
+  const g = makeGame(1, "normal");
+  g.run(`migrateSoc(); state.history = [{ day: 1, served: 1000, profit: 0, rating: 4 }]; state.ratings = [4.2];`);
+  assert.equal(g.run("socScore().prestige"), g.run("cityScore()"));
+  assert.ok(g.run("socScore().prestige") >= 140);
+  g.ctx.location = { hostname: "g2ku.github.io", search: "?test" };
+  g.run(`SOCIAL.server = "https://real.example"`);
+  assert.equal(g.run("TEST_MODE ? socUrl() : ''"), "");
 });
