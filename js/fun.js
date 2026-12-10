@@ -563,3 +563,49 @@ function cafePulseLine(d) {
   const idx = strHash(`${state.dayNum}|${hr}|pulse`) % lines.length;
   return `<div class="cafe-pulse">💬 <span>${lines[idx]}</span></div>`;
 }
+
+// ---------- 8. Компактная панель активностей дня и отдача в итогах (Этап 33) ----------
+function hubActionDock() {
+  if ((state.dayNum || 0) < 1) return "";
+  const tiles = [];
+  const d = dialInToday();
+  if (d) {
+    tiles.push(`<div class="act-tile ${d.tier === "miss" ? "bad" : "done"}"><span>🎛️ Помол</span><b>${d.q > 0 ? "+" : ""}${d.q} кач.</b></div>`);
+  } else {
+    tiles.push(`<button class="act-tile ready" data-action="open-dial"><span>🎛️ Помол 9 бар</span><b class="gold">сыграть →</b></button>`);
+  }
+  const ml = activeMicrolot();
+  const lot = auctionSlotLot();
+  if (ml) {
+    tiles.push(`<div class="act-tile done"><span>${ml.icon} Микролот</span><b>+${ml.q} кач. · +${ml.checkPct}%</b></div>`);
+  } else if (lot) {
+    tiles.push(`<button class="act-tile ready" data-action="open-auction"><span>🔨 Аукцион</span><b class="gold">${esc(lot.name.split(" ")[0])} →</b></button>`);
+  }
+  if (cupAvailable()) {
+    const cant = state.cash < BARISTA_CUP.fee;
+    tiles.push(`<button class="act-tile ready" data-action="open-cup" ${cant ? "disabled" : ""}><span>🏆 Кубок бариста</span><b class="gold">${moneyShort(BARISTA_CUP.fee)} →</b></button>`);
+  }
+  if (state.duel) {
+    const du = state.duel;
+    tiles.push(`<button class="act-tile hot" data-action="open-ladder"><span>⚔️ Дуэль ${du.day + 1}/${du.days}</span><b>${du.myScore} : ${du.rvScore}</b></button>`);
+  } else if (duelAvailable()) {
+    tiles.push(`<button class="act-tile" data-action="open-ladder"><span>⚔️ Бросить вызов</span><b class="muted">Топ-10 →</b></button>`);
+  }
+  if (!tiles.length) return "";
+  return `<div class="act-dock" aria-label="Активности дня">${tiles.join("")}</div>`;
+}
+
+function dayTacticsSummary(day) {
+  const rows = [];
+  const d = state.dialIn && state.dialIn.day === day.dayNum ? state.dialIn : null;
+  if (d) rows.push(`<div class="kv"><span>🎛️ Помол 9 бар (${d.label})</span><b class="${d.q >= 0 ? "pos" : "neg"}">${d.q > 0 ? "+" : ""}${d.q} кач.</b></div>`);
+  const cm = comboToday();
+  if (cm) {
+    const ev = comboEval(cm.drink, cm.food, day.dayNum, day.weather);
+    const badge = ev.score === 2 ? "🔥 ИДЕАЛЬНО (+18% еды, +6% гостей)" : ev.score === 1 ? "👍 Хорошо (+9% еды)" : "Обычное (+4% еды)";
+    rows.push(`<div class="kv"><span>✨ Комбо дня</span><b class="${ev.score === 2 ? "pos" : "muted"}">${badge}</b></div>`);
+  }
+  const ml = activeMicrolot(day.dayNum);
+  if (ml) rows.push(`<div class="kv"><span>${ml.icon} Микролот «${esc(ml.name)}»</span><b class="pos">+${ml.q} кач. · +${ml.checkPct}% чек</b></div>`);
+  return rows.join("");
+}

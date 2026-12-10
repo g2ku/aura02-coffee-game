@@ -511,9 +511,7 @@ const screens = {
         ${state.toast ? `<p class="note">${state.toast}</p>` : ""}
         ${typeof ladderHubStrip === "function" ? ladderHubStrip() : ""}
         ${typeof duelHubCard === "function" && state.duel ? duelHubCard() : ""}
-        ${typeof dialHubStrip === "function" ? dialHubStrip() : ""}
-        ${typeof auctionHubStrip === "function" ? auctionHubStrip() : ""}
-        ${typeof cupHubStrip === "function" ? cupHubStrip() : ""}
+        ${typeof hubActionDock === "function" ? hubActionDock() : ""}
         ${typeof comboHubCard === "function" ? comboHubCard() : ""}
         ${daily}
         ${payStrip()}
@@ -907,6 +905,7 @@ const screens = {
           ${(d.peaks || []).map((x) => `<div class="kv"><span>🔥 Час пик ${x.hour}:00 · верно ${x.correct}/${x.total} · серия ${x.best}</span>${x.training ? '<b class="muted">тренировка</b>' : `<b class="${x.revBonus + x.tips >= 0 ? "pos" : "neg"}">${signMoney(x.revBonus + x.tips)}</b>`}</div>`).join("")}
           ${regDayLine(d)}
           ${d.hero ? `<div class="kv"><span>🙌 Ты за стойкой: удержал ${d.hero.saved}, допродал ${d.hero.upsold}</span><b class="pos">+${money(d.hero.profit)}</b></div>` : ""}
+          ${typeof dayTacticsSummary === "function" ? dayTacticsSummary(d) : ""}
         </div>
         <div class="panel">
           <div class="kv"><span>Выручка</span><b class="pos">+${money(t.revenue)}</b></div>

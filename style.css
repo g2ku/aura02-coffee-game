@@ -1242,6 +1242,15 @@ details.panel:not(.fold):not(.done-fold) > summary { min-height: 48px; display: 
 .cup-strip { width: 100%; text-align: left; display: flex; flex-direction: column; gap: 4px; cursor: pointer; border-color: var(--gold); background: linear-gradient(135deg, rgba(240, 199, 102, .22), var(--card)); color: var(--text); font: inherit; }
 .cup-picks { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
 .cafe-pulse { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 7px 10px; font-size: 13px; color: var(--muted); font-style: italic; text-align: center; }
+.act-dock { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.act-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 9px 11px; border-radius: 14px; border: var(--b) solid var(--line); background: var(--card); color: var(--text); font: inherit; text-align: left; min-width: 0; }
+.act-tile span { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.act-tile b { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+button.act-tile { cursor: pointer; }
+.act-tile.ready { border-color: var(--gold); background: linear-gradient(135deg, rgba(240, 199, 102, .18), var(--card)); }
+.act-tile.done { border-color: var(--sage); background: linear-gradient(135deg, rgba(111, 154, 115, .14), var(--card)); }
+.act-tile.bad { border-color: var(--terra); }
+.act-tile.hot { border-color: var(--terra); background: linear-gradient(135deg, rgba(201, 111, 74, .16), var(--card)); }
 
 /* Полноэкранный Telegram (ярлык на рабочем столе): контент не уходит под статус-бар и кнопки «Закрыть / ⌄ •••» */
 .screen { padding-top: calc(14px + var(--safe-top)); }
