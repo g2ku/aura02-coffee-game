@@ -26,6 +26,8 @@ function skyAt(h) {
   return { top: mixRgb(hex2rgb(a[1]), hex2rgb(b[1]), t), bot: mixRgb(hex2rgb(a[2]), hex2rgb(b[2]), t), night: a[3] + (b[3] - a[3]) * t };
 }
 
+// Этап 41: сколько мс сцены бариста готовит одну чашку (делится на число бариста, но не быстрее SERVE_MIN_MS)
+const SERVE_MS = 2600, SERVE_MIN_MS = 1000;
 class CafeScene {
   constructor() {
     this.W = 360; this.H = 220;
@@ -89,12 +91,13 @@ class CafeScene {
 
   // Гости за отрезок времени: served — купят, lost — развернутся у двери
   spawn(served, lost, spreadMs, revenue = 0) {
-    const shownServed = Math.min(served, 6);
-    const shownLost = Math.min(lost, 4);
+    // этап 41: чашка готовится заметное время (SERVE_MS на одного бариста), без выдачи «за полсекунды».
+    // На сцене столько гостей, сколько бариста реально успеют за отрезок; каждый человечек — группа настоящих гостей.
+    const gap = Math.max(SERVE_MIN_MS, SERVE_MS / Math.max(1, this.cfg.baristas));
+    const shownServed = served > 0 ? Math.min(served, 5, Math.max(1, Math.floor(spreadMs / gap))) : 0;
+    const shownLost = Math.min(lost, 3);
     const now = this.t;
-    // бариста на картинке успевают ровно столько, сколько продано в этот час
-    const base = 1400 / Math.max(1, this.cfg.baristas);
-    this.serviceMs = shownServed ? Math.max(120, Math.min(base, spreadMs / shownServed * 0.8)) : base;
+    this.serviceMs = gap;
     const servedGroup = Math.max(1, Math.round(served / Math.max(1, shownServed)));
     for (let i = 0; i < shownServed; i++) this.pending.push({ at: now + Math.random() * spreadMs, lost: false, group: servedGroup, value: revenue ? revenue / shownServed : this.cfg.price });
     // один ушедший человечек на сцене = группа реальных гостей, чтобы вместе они давали ровно lost
@@ -209,7 +212,7 @@ class CafeScene {
     }
 
     const queue = this.guests.filter((g) => g.state === "queue" || g.state === "enter");
-    const service = (this.serviceMs || 1400 / Math.max(1, this.cfg.baristas)) * (this.cfg.broken ? 2 : 1);
+    const service = (this.serviceMs || Math.max(SERVE_MIN_MS, SERVE_MS / Math.max(1, this.cfg.baristas))) * (this.cfg.broken ? 2 : 1);
     const tables = this.tables;
 
     queue.forEach((g, i) => {

@@ -253,7 +253,7 @@ const SC_K = 360 / SC.w;
     }
     const peakN = this.guests.filter((g) => g.peakId && g.state !== "leave").length;
     const queue = this.guests.filter((g) => g.state === "queue" || g.state === "enter");
-    const service = (this.serviceMs || 1400 / Math.max(1, cfg.baristas)) * (cfg.broken ? 2 : 1);
+    const service = (this.serviceMs || Math.max(SERVE_MIN_MS, SERVE_MS / Math.max(1, cfg.baristas))) * (cfg.broken ? 2 : 1);
     const stage = this.stageC(), seats = SC.seats(stage);
     // видимых в очереди — не больше пяти; остальные ждут за кадром (в час пик обычная очередь скрыта)
     queue.forEach((g, i) => { const vis = !peakN && i < SC.queueMax, s = SC.queue(Math.min(i, SC.queueMax - 1)); g.hidden = !vis; g.tx = s.x; g.ty = s.y; if (!vis && !peakN) { g.x = SC.door[0]; g.y = SC.door[1]; g.dest = null; g.path = []; } });
@@ -277,8 +277,10 @@ const SC_K = 360 / SC.w;
         this.goTo(g, g.tx, g.ty);
         const arrived = g.hidden ? true : this.stepGuest(g, dt);
         if (arrived) g.flip = false; // лицом к витрине
+        g.makeP = null;
         if (queue[0] === g && arrived) {
           g.timer += dt;
+          g.makeP = g.hidden ? null : Math.min(1, g.timer / service); // кольцо «готовим ваш напиток» над головой
           if (g.timer > service) {
             g.cup = true; g.timer = 0; g.upsell = false;
             this.onServe?.();
@@ -606,6 +608,15 @@ const SC_K = 360 / SC.w;
     c.save(); c.translate(g.x, g.y); c.scale(1, 0.24); c.translate(-g.x, -g.y); c.fillStyle = sg; c.beginPath(); c.arc(g.x, g.y, w * 0.42, 0, 7); c.fill(); c.restore();
     c.save(); c.translate(g.x, g.y - bob); c.scale((g.flip ? -1 : 1), breath); c.drawImage(img, -w / 2, -hh, w, hh);
     c.restore();
+    // этап 41: напиток готовится — кольцо над головой первого в очереди
+    if (g.makeP != null && g.state === "queue" && !g.cup) {
+      const rx = g.x - w * 0.46, ry = g.y - hh * 0.62; // сбоку, у плеча: над головой бывает пузырь допродажи
+      c.fillStyle = "rgba(255,250,243,0.92)"; c.strokeStyle = "#3a2619"; c.lineWidth = 3;
+      c.beginPath(); c.arc(rx, ry, 20, 0, 7); c.fill(); c.stroke();
+      c.strokeStyle = "#c96f4a"; c.lineWidth = 6; c.lineCap = "round";
+      c.beginPath(); c.arc(rx, ry, 13, -Math.PI / 2, -Math.PI / 2 + g.makeP * Math.PI * 2); c.stroke(); c.lineCap = "butt";
+      c.fillStyle = "#3a2619"; c.beginPath(); c.arc(rx, ry + 2, 4, 0, 7); c.fill();
+    }
     // кофе в руке: небольшая чашка (рисуется кодом в палитре C)
     if (g.cup) {
       const cx = g.x + (g.flip ? -w * 0.3 : w * 0.3), cy = g.y - hh * 0.46 - bob;
