@@ -227,6 +227,8 @@ function startDay() {
     }
   }
   day.reg = rollRegularVisit(dayNum, weather); // постоянный гость дня (js/guests.js)
+  const gmix = typeof guestMix === "function" ? guestMix(dayNum) : null; // публика дня (этап 39)
+  if (gmix) { day.mix = gmix.id; day.hours[0].events.unshift(`${gmix.icon} Публика дня: ${gmix.name}. ${gmix.desc}`); }
   day.morningPick = state.morningPick?.day === dayNum ? state.morningPick : null;
   const s = shopStats();
   day.facts = dayFacts(day, s); // «Почему так» (js/advice.js)
@@ -382,6 +384,10 @@ function startDay() {
       if (!Array.isArray(state.comboBook)) state.comboBook = [];
       if (!state.comboBook.includes(ck)) { state.comboBook = [...state.comboBook, ck]; save(); }
     }
+  }
+  if (typeof regDriftDay === "function") {
+    const rMsg = regDriftDay(day, s, dayNum);
+    if (rMsg) { day.hours[day.hours.length - 1].events.push(rMsg); state.toast = rMsg; save(); }
   }
   if (typeof checkLadderProgress === "function") {
     const lMsgs = checkLadderProgress();

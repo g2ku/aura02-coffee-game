@@ -133,9 +133,9 @@ function comboEval(drinkId, foodId, dayNum = (state.dayNum || 0) + 1, weather = 
   const rule = COMBO_SYNERGY.find((r) => r.cond(w, wk)) || COMBO_SYNERGY[2];
   const dOk = rule.drinks.includes(drinkId);
   const fOk = rule.foods.includes(foodId);
-  if (dOk && fOk) return { score: 2, pastryPct: 18, trafficPct: 6, label: rule.label };
-  if (dOk || fOk) return { score: 1, pastryPct: 9, trafficPct: 2, label: rule.label };
-  return { score: 0, pastryPct: 4, trafficPct: 0, label: rule.label };
+  if (dOk && fOk) return { score: 2, pastryPct: 10, trafficPct: 2, label: rule.label };
+  if (dOk || fOk) return { score: 1, pastryPct: 4, trafficPct: 0, label: rule.label };
+  return { score: 0, pastryPct: -4, trafficPct: -1, label: rule.label };
 }
 
 function comboFx(key, dayNum = (state.dayNum || 0) + 1) {
@@ -157,7 +157,7 @@ function comboHubCard() {
   return `
     <details class="panel combo-card" data-fold="combo" ${typeof UI_OPEN !== "undefined" && UI_OPEN.combo ? "open" : ""}>
       <summary class="kv"><span>✨ <b>Комбо дня:</b> ${esc(dObj.name)} + ${esc(fObj.name)}</span><span class="gold">настроить</span></summary>
-      <p class="muted">Подбери пару под ${w ? `${w.icon} ${w.name.toLowerCase()}` : "погоду"} и ${typeof isWeekend === "function" && isWeekend(nextD) ? "выходной" : "будний день"} — удачное комбо даёт до +18% продаж еды и +6% гостей!</p>
+      <p class="muted">Подбери пару под ${w ? `${w.icon} ${w.name.toLowerCase()}` : "погоду"} и ${typeof isWeekend === "function" && isWeekend(nextD) ? "выходной" : "будний день"} — удачное комбо даёт до +10% продаж еды и +2% гостей, а неудачное отпугивает.</p>
       <small class="muted">Напиток:</small>
       <div class="combo-chips">${drinks.map((m) => `<button class="chip ${m.id === dObj.id ? "active" : ""}" data-action="set-combo" data-k="drink" data-id="${m.id}">${m.icon} ${esc(m.name)}</button>`).join("")}</div>
       <small class="muted">Еда к напитку:</small>
@@ -603,7 +603,7 @@ function dayTacticsSummary(day) {
   const cm = comboToday();
   if (cm) {
     const ev = comboEval(cm.drink, cm.food, day.dayNum, day.weather);
-    const badge = ev.score === 2 ? "🔥 ИДЕАЛЬНО (+18% еды, +6% гостей)" : ev.score === 1 ? "👍 Хорошо (+9% еды)" : "Обычное (+4% еды)";
+    const badge = ev.score === 2 ? "🔥 ИДЕАЛЬНО (+10% еды, +2% гостей)" : ev.score === 1 ? "👍 Хорошо (+4% еды)" : "Мимо (−4% еды, −1% гостей)";
     rows.push(`<div class="kv"><span>✨ Комбо дня</span><b class="${ev.score === 2 ? "pos" : "muted"}">${badge}</b></div>`);
   }
   const ml = activeMicrolot(day.dayNum);

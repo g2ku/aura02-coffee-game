@@ -9,7 +9,7 @@
 
 // ---------- Огненная серия (Streak) ----------
 const streakCount = () => state.streak || 0;
-const streakTipBonusPct = () => Math.min(36, streakCount() * 4);
+const streakTipBonusPct = () => Math.min(15, streakCount() * 2);
 
 function streakTickDay(day) {
   const ok = (day.profit || 0) > 0 && (day.rating || 0) >= 4.1;

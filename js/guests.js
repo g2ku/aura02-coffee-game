@@ -167,7 +167,8 @@ function regCorrect(id) {
   let xp = XP.regRight, cash = 0;
   if (x.n === 0) xp += XP.regMeet;
   const maxed = fr >= GUESTS.friendMax && x.fr < GUESTS.friendMax;
-  if (maxed) {
+  if (x.hurt) regSet(id, { hurt: 0 }); // помирились: бонус вернулся, подарок второй раз не дают
+  if (maxed && !x.hurt) {
     xp += XP.regFriend;
     cash = GUESTS.friendCash[r.rarity] || 0;
     state.cash += cash;
@@ -180,6 +181,21 @@ function regCorrect(id) {
   if (x.n === 0) questEvent("regMeet", 1, { nosave: true });
   if (maxed) questEvent("regFriend", 1, { nosave: true });
   return { id, ok: true, fr, maxed, xp, cash };
+}
+// Этап 39: в плохой день друг может обидеться — дружба −1, бонус пропадает до следующего верного заказа (REG_DRIFT в data.js)
+function regDriftDay(day, s, dayNum = state.dayNum) {
+  const D = typeof REG_DRIFT !== "undefined" ? REG_DRIFT : null;
+  if (!D || dayNum < D.fromDay) return "";
+  const friends = regFriends();
+  if (!friends.length) return "";
+  const t = day.totals || {};
+  const lostShare = (t.lost || 0) / Math.max(1, t.guests || 0);
+  const bad = (day.rating || 5) < D.minRating || (s?.quality ?? 100) < D.minQuality || lostShare > D.lostShare;
+  if (!bad || Math.random() >= Math.min(D.maxChance, D.chance + friends.length * D.perFriend)) return "";
+  const r = friends[randInt(0, friends.length - 1)];
+  regSet(r.id, { fr: GUESTS.friendMax - 1, hurt: 1 });
+  const why = (day.rating || 5) < D.minRating ? "низкая оценка дня" : lostShare > D.lostShare ? "долгая очередь" : "кофе стал хуже";
+  return `💔 ${firstName(r)} ${gform(r, "обиделся", "обиделась")} (${why}): бонус «${r.bonus.name}» пропал, пока снова не угадаешь ${gform(r, "его", "её")} заказ.`;
 }
 function regWrong(id) {
   const x = regOf(id);

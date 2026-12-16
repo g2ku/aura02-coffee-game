@@ -32,7 +32,7 @@ function waveFx(key, dayNum = state.dayNum, ctx = null) {
     let v = f.trafficPct || 0;
     if (f.bloggerCheck) {
       const avg = typeof recentRating === "function" ? recentRating() : 4.2;
-      if (avg >= 4.4) v += 13;
+      if (avg >= 4.4) v += 8;
       else if (avg < 4.0) v -= 14;
     }
     if (f.complianceCheck && typeof complianceOverdueCount === "function") {
@@ -42,7 +42,7 @@ function waveFx(key, dayNum = state.dayNum, ctx = null) {
   }
   if (key === "checkPct") {
     let v = f.checkPct || 0;
-    if (f.specialtyCheck && ctx && (ctx.quality || 0) >= 72) v += 10;
+    if (f.specialtyCheck && ctx) v += (ctx.quality || 0) >= 75 ? 6 : -4;
     return v;
   }
   if (key === "rivalMul") return f.rivalMul || 1;
@@ -60,6 +60,40 @@ function waveHubCard() {
       <div class="kv"><b>${w.icon} Неделя: ${esc(w.name)}</b><span class="muted">ещё ${daysWord(w.daysLeft)}</span></div>
       <p>${esc(w.desc)}</p>
       <small class="muted">${esc(w.tip)}</small>
+    </div>`;
+}
+
+// ---------- Этап 39: публика дня (GUEST_MIX в data.js) ----------
+const GUEST_MIX_FROM = 4;
+function guestMix(dayNum = (state.dayNum || 0) + 1) {
+  if (typeof GUEST_MIX === "undefined" || !GUEST_MIX.length || dayNum < GUEST_MIX_FROM) return null;
+  const h = strHash(`gm|${state.city || "almaty"}|${state.difficulty || "normal"}|${dayNum}`);
+  if (h % 100 >= GUEST_MIX_CHANCE) return null;
+  let idx = Math.floor(h / 100) % GUEST_MIX.length;
+  const prev = guestMixId(dayNum - 1);
+  if (prev && GUEST_MIX[idx].id === prev) idx = (idx + 1) % GUEST_MIX.length; // одна и та же публика два дня подряд — скучно
+  return GUEST_MIX[idx];
+}
+function guestMixId(dayNum) {
+  if (typeof GUEST_MIX === "undefined" || dayNum < GUEST_MIX_FROM) return "";
+  const h = strHash(`gm|${state.city || "almaty"}|${state.difficulty || "normal"}|${dayNum}`);
+  return h % 100 < GUEST_MIX_CHANCE ? GUEST_MIX[Math.floor(h / 100) % GUEST_MIX.length].id : "";
+}
+// ctx.quality — для гостей, которым важно качество (needQ): не дотянул — вместо плюса минус (failFx)
+function mixFx(key, dayNum = (state.dayNum || 0) + 1, ctx = null) {
+  const m = guestMix(dayNum);
+  if (!m) return 0;
+  if (m.needQ && ctx && (ctx.quality || 0) < m.needQ) return (m.failFx || {})[key] || 0;
+  return (m.fx || {})[key] || 0;
+}
+function mixHubCard() {
+  const m = guestMix();
+  if (!m) return "";
+  const cls = m.type === "bad" ? "bad" : m.type === "good" ? "good" : "";
+  return `
+    <div class="panel wave-card ${cls}">
+      <div class="kv"><b>${m.icon} Завтра в зале: ${esc(m.name)}</b><span class="muted">1 день</span></div>
+      <p>${esc(m.desc)}</p>
     </div>`;
 }
 
