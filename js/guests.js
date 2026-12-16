@@ -191,7 +191,8 @@ function regDriftDay(day, s, dayNum = state.dayNum) {
   const t = day.totals || {};
   const lostShare = (t.lost || 0) / Math.max(1, t.guests || 0);
   const bad = (day.rating || 5) < D.minRating || (s?.quality ?? 100) < D.minQuality || lostShare > D.lostShare;
-  if (!bad || Math.random() >= Math.min(D.maxChance, D.chance + friends.length * D.perFriend)) return "";
+  const sMul = (D.season || {})[seasonId(dayNum)] || 1; // зимой и летом друзья обидчивее
+  if (!bad || Math.random() >= Math.min(D.maxChance, (D.chance + friends.length * D.perFriend) * sMul)) return "";
   const r = friends[randInt(0, friends.length - 1)];
   regSet(r.id, { fr: GUESTS.friendMax - 1, hurt: 1 });
   const why = (day.rating || 5) < D.minRating ? "низкая оценка дня" : lostShare > D.lostShare ? "долгая очередь" : "кофе стал хуже";

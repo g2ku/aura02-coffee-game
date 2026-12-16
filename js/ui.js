@@ -529,6 +529,7 @@ const screens = {
         ${typeof morningOrderCard === "function" ? morningOrderCard() : ""}
         ${typeof waveHubCard === "function" ? waveHubCard() : ""}
         ${typeof mixHubCard === "function" ? mixHubCard() : ""}
+        ${typeof seasonMgmtCard === "function" ? seasonMgmtCard() : ""}
         ${typeof contractHubCard === "function" ? contractHubCard() : ""}
         ${stockStrip()}
         <p class="now-k">Сейчас важно</p>

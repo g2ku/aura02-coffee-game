@@ -726,7 +726,7 @@ const EFFECT_LABELS = {
 // ============================================================
 //  Непредвиденные мелкие расходы прямо во время дня
 // ============================================================
-const UNEXPECTED_CHANCE = 13; // % в день
+const UNEXPECTED_CHANCE = 16; // % в день
 const UNEXPECTED = [
   { text: "Разбилась коробка стаканов", cost: 15_000 },
   { text: "Сломался холодильник витрины — вызвали мастера", cost: 60_000 },
@@ -1091,10 +1091,27 @@ const TEAM = {
 const START_DATE = [2025, 8, 1]; // год, месяц (0 = январь), число
 WEATHER.push({ id: "snow", icon: "❄️", name: "Снегопад", traffic: -30, weight: 0 });
 const SEASONS = {
-  winter: { name: "Зима", icon: "❄️", traffic: -8,  weights: { snow: 25, rain: 3, cloud: 57, sun: 15 } },
-  spring: { name: "Весна", icon: "🌷", traffic: 0,  weights: { snow: 2, rain: 25, cloud: 50, sun: 23 } },
-  summer: { name: "Лето", icon: "☀️", traffic: 5,   weights: { snow: 0, rain: 10, cloud: 45, sun: 45 } },
-  autumn: { name: "Осень", icon: "🍂", traffic: 0,  weights: { snow: 2, rain: 28, cloud: 55, sun: 15 } },
+  // cupCostPct (этап 39): зимой молоко и доставка дороже, летом молоко портится и нужен лёд
+  winter: { name: "Зима", icon: "❄️", traffic: -10, cupCostPct: 6, weights: { snow: 25, rain: 3, cloud: 57, sun: 15 } },
+  spring: { name: "Весна", icon: "🌷", traffic: 4,  cupCostPct: 0, weights: { snow: 2, rain: 25, cloud: 50, sun: 23 } },
+  summer: { name: "Лето", icon: "☀️", traffic: 0,   cupCostPct: 4, weights: { snow: 0, rain: 10, cloud: 45, sun: 45 } },
+  autumn: { name: "Осень", icon: "🍂", traffic: 6,  cupCostPct: 0, weights: { snow: 2, rain: 28, cloud: 55, sun: 15 } },
+};
+// Этап 39: сезонное управление. Лучшая касса — осень (сентябрь–ноябрь: учёба, офисы) и весна. Лето — как подготовишься.
+// Зима — тяжёлое время: сверх сезонного спада теряешь до `miss` % гостей, если не подготовился (касса −30…45% при плохом управлении).
+// Каждый выполненный пункт снимает свою долю штрафа (w — доля, сумма = 1). Летом то же самое с холодным меню и верандой.
+const SEASON_MGMT = {
+  winter: { miss: 32, title: "Зима: касса может упасть на 30–45%", checks: [
+    { id: "warm", w: 0.3, label: "2+ согревающих напитка в меню (какао, раф, пряный, глинтвейн, тыквенный)", drinks: ["cocoa", "raf", "spiced", "glint", "pumpkin"], need: 2 },
+    { id: "quality", w: 0.25, label: "Качество кофе от 75", quality: 75 },
+    { id: "rating", w: 0.25, label: "Средняя оценка за неделю от 4,4", rating: 4.4 },
+    { id: "food", w: 0.2, label: "Есть витрина с едой", food: 1 },
+  ] },
+  summer: { miss: 12, bonus: 6, title: "Лето: без холодного меню гости уходят к соседям", checks: [
+    { id: "cold", w: 0.5, label: "Холодные напитки в меню (айс-латте, матча, абрикосовый)", drinks: ["ice_latte", "matcha", "apricot"], need: 1 },
+    { id: "terrace", w: 0.3, label: "Работает веранда", terrace: 1 },
+    { id: "rating", w: 0.2, label: "Средняя оценка за неделю от 4,4", rating: 4.4 },
+  ] },
 };
 const TERRACE_MONTHS = [4, 5, 6, 7, 8]; // май–сентябрь: веранда работает
 
@@ -1365,15 +1382,15 @@ const DECOR = [
 const BRANCH = {
   max: 7,                 // филиалов (вместе с главной — 8 точек, по числу районов)
   fitout: 2_500_000,      // ремонт и оборудование сверх стоимости помещения
-  costMul: [0.65, 0.85, 1.0, 1.15, 1.3, 1.45, 1.6], // множитель стоимости открытия: 1-й, 2-й… филиал
+  costMul: [0.75, 1.0, 1.15, 1.35, 1.5, 1.7, 1.9], // множитель стоимости открытия: 1-й, 2-й… филиал
   levels: [9, 11, 13, 15, 18, 21, 24],         // с какого уровня можно открыть 1-й, 2-й… филиал
   staffMonthly: 1_600_000,  // два бариста филиала (зарплата управляющего — отдельно)
   baristas: 2,
-  busyFrom: 9_000_000, busyShare: 0.22, // этап 17/28: сменные бариста — 22% выручки филиала сверх 9 млн в месяц
-  rampDays: 45,           // за сколько дней филиал выходит на полную мощность
+  busyFrom: 9_000_000, busyShare: 0.26, // этап 17/28/39: сменные бариста — 26% выручки филиала сверх 9 млн в месяц
+  rampDays: 60,           // за сколько дней филиал выходит на полную мощность
   share: 0.9,             // доля от потолка гостей района
   startPop: 30,           // постоянных гостей в день в первый день
-  cannibal: 0.04,         // −4% гостей у каждой точки за каждую точку сверх двух (соседи делят гостей)
+  cannibal: 0.06,         // −6% гостей у каждой точки за каждую точку сверх двух (соседи делят гостей)
   specChange: 800_000,    // смена специализации (поток сбрасывается наполовину)
   mgrChange: 150_000,     // выходное пособие и поиск нового управляющего
   standard: 0.6,          // какую долю прокачки качества главной (курсы, обучение, молотки) перенимают филиалы
@@ -1853,8 +1870,8 @@ const CHAIN_REPEAT_AFTER = 120; // через сколько дней обычн
 // ============================================================
 const DIFFICULTY = {
   easy:   { icon: "🌱", name: "Спокойнее",   desc: "10 млн на старте, аренда и сырьё чуть ниже, без НДС. Первый месяц всё равно непростой.", money: 10_000_000, traffic: 0.98, badEvents: 0.85, costs: 0.96, rent: 0.96, noVat: true },
-  normal: { icon: "☕", name: "Как в жизни", desc: "8,4 млн, полная аренда +5%, рост цен, волны рынка, поломки и злые конкуренты. Ошибки ведут в долги.", money: 8_400_000,  traffic: 0.89, badEvents: 1.35, costs: 1.03, rent: 1.05, inflation: 0.0055, inflationCap: 0.12, rival: 1.35 },
-  hard:   { icon: "🔥", name: "Выживание",   desc: "7,5 млн, дорогая аренда и сырьё, жёсткая инфляция, кризисы и агрессивный конкурент. Выживают единицы.", money: 7_500_000, traffic: 0.83, badEvents: 1.65, costs: 1.07, rent: 1.12, inflation: 0.0075, inflationCap: 0.16, rival: 1.6 },
+  normal: { icon: "☕", name: "Как в жизни", desc: "8,4 млн, полная аренда +5%, рост цен, волны рынка, поломки и злые конкуренты. Ошибки ведут в долги.", money: 8_400_000,  traffic: 0.89, badEvents: 1.5, costs: 1.03, rent: 1.05, inflation: 0.007, inflationCap: 0.15, rival: 1.35 },
+  hard:   { icon: "🔥", name: "Выживание",   desc: "7,5 млн, дорогая аренда и сырьё, жёсткая инфляция, кризисы и агрессивный конкурент. Выживают единицы.", money: 7_500_000, traffic: 0.83, badEvents: 1.85, costs: 1.07, rent: 1.12, inflation: 0.009, inflationCap: 0.2, rival: 1.6 },
 };
 
 // ============================================================
@@ -2241,7 +2258,7 @@ const PEAK = {
   minHourGuests: 4,       // меньше гостей в этот час — пик не наступает
   maxQueue: 3,            // сколько гостей ждут одновременно
   arrive: [2300, 1500],   // пауза между гостями, мс: в начале → в конце
-  patience: [6000, 4000], // терпение гостя, мс: в начале → в конце
+  patience: [5500, 3600], // терпение гостя, мс: в начале → в конце
   grace: 4000,            // после конца времени ещё столько ждём оставшихся
   faces: ["🙂", "😀", "😎", "🤓", "😊", "🥱"],
   kinds: [
@@ -2314,25 +2331,35 @@ const GUESTS = {
 };
 // Этап 39: дружба не навсегда. В плохой день (низкая оценка, слабое качество или много ушедших из очереди) один из друзей может обидеться:
 // дружба падает на ступень, его бонус пропадает, пока снова не угадаешь его заказ (подарка второй раз нет). Чем больше друзей — тем выше риск.
-const REG_DRIFT = { minRating: 4.1, minQuality: 68, lostShare: 0.12, chance: 0.2, perFriend: 0.012, maxChance: 0.5, fromDay: 10 };
+// winter/summer — множитель шанса обиды по сезону (зимой все хмурые, летом разъезжаются)
+const REG_DRIFT = { minRating: 4.2, minQuality: 70, lostShare: 0.1, chance: 0.3, perFriend: 0.015, maxChance: 0.6, fromDay: 10, season: { winter: 1.3, summer: 1.2 } };
 
 // Этап 39: кто сегодня ходит. Через день-два публика меняется — у каждого типа свои плюсы и минусы.
 // fx: trafficPct (% гостей), checkPct (% к чеку), pastryPct (% к продажам еды), ratingAdd (к оценке дня). Можно добавлять свои строки.
-const GUEST_MIX_CHANCE = 50; // % дней с особой публикой (с 4-го дня)
+const GUEST_MIX_CHANCE = 65; // % дней с особой публикой (с 4-го дня)
+// seasons — в какие сезоны такая публика бывает (нет поля — круглый год). Сезоны: winter, spring, summer, autumn.
 const GUEST_MIX = [
-  { id: "students", icon: "🎒", type: "mixed", name: "Студенческий наплыв", desc: "Гостей +12%, но берут самое дешёвое: чек −12%.", fx: { trafficPct: 12, checkPct: -12 } },
+  { id: "students", seasons: ["autumn", "winter", "spring"], icon: "🎒", type: "mixed", name: "Студенческий наплыв", desc: "Гостей +12%, но берут самое дешёвое: чек −12%.", fx: { trafficPct: 12, checkPct: -12 } },
   { id: "coupons", icon: "🏷️", type: "bad", name: "Охотники за скидками", desc: "Пришли по чужому купону: гостей +6%, чек −15%, ворчат на цены.", fx: { trafficPct: 6, checkPct: -15, ratingAdd: -0.05 } },
-  { id: "tourists", icon: "🧳", type: "mixed", name: "Автобус туристов", desc: "Чек +10%, еду берут охотно, но строгие к сервису: оценка −0,05.", fx: { checkPct: 10, pastryPct: 15, ratingAdd: -0.05 } },
+  { id: "tourists", seasons: ["spring", "summer"], icon: "🧳", type: "mixed", name: "Автобус туристов", desc: "Чек +10%, еду берут охотно, но строгие к сервису: оценка −0,05.", fx: { checkPct: 10, pastryPct: 15, ratingAdd: -0.05 } },
   { id: "critics", icon: "🧐", type: "bad", name: "Придирчивая публика", desc: "Сегодня все эксперты: оценка дня −0,15.", fx: { ratingAdd: -0.15 } },
   { id: "complainers", icon: "😤", type: "bad", name: "День жалобщиков", desc: "Кто-то с утра не в духе: гостей −5%, оценка −0,1.", fx: { trafficPct: -5, ratingAdd: -0.1 } },
   { id: "office_rush", icon: "💼", type: "good", name: "Офисный аврал", desc: "Соседние офисы пьют кофе литрами: гостей +8%, чек +4%.", fx: { trafficPct: 8, checkPct: 4 } },
   { id: "pensioners", icon: "👵", type: "mixed", name: "Пенсионеры с утра", desc: "Душевно, но небогато: гостей −4%, чек −8%, оценка +0,1.", fx: { trafficPct: -4, checkPct: -8, ratingAdd: 0.1 } },
-  { id: "laptops", icon: "💻", type: "bad", name: "Ноутбуки на весь день", desc: "Заняли столы с одной чашкой: гостей −10%.", fx: { trafficPct: -10 } },
+  { id: "laptops", seasons: ["autumn", "winter"], icon: "💻", type: "bad", name: "Ноутбуки на весь день", desc: "Заняли столы с одной чашкой: гостей −10%.", fx: { trafficPct: -10 } },
   { id: "birthday", icon: "🎂", type: "good", name: "Компания на день рождения", desc: "Берут торт и всё к нему: еда +25%, чек +6%.", fx: { pastryPct: 25, checkPct: 6 } },
-  { id: "fitness", icon: "🏃", type: "mixed", name: "Бегуны после забега", desc: "Кофе без сахара и без десертов: еда −25%, гостей +5%.", fx: { pastryPct: -25, trafficPct: 5 } },
+  { id: "fitness", seasons: ["spring", "summer", "autumn"], icon: "🏃", type: "mixed", name: "Бегуны после забега", desc: "Кофе без сахара и без десертов: еда −25%, гостей +5%.", fx: { pastryPct: -25, trafficPct: 5 } },
   { id: "families", icon: "👨‍👩‍👧", type: "mixed", name: "Семьи с детьми", desc: "Какао и сладкое: еда +20%, но шумно — оценка −0,05, чек −4%.", fx: { pastryPct: 20, checkPct: -4, ratingAdd: -0.05 } },
   { id: "tiktok", icon: "🤳", type: "mixed", name: "Тиктокеры снимают", desc: "Гостей +7%, но мешают очереди: оценка −0,05.", fx: { trafficPct: 7, ratingAdd: -0.05 } },
-  { id: "quiet", icon: "🌫️", type: "bad", name: "Пустые улицы", desc: "Полгорода в отпусках и пробках: гостей −12%.", fx: { trafficPct: -12 } },
+  { id: "quiet", seasons: ["summer"], icon: "🏖️", type: "bad", name: "Пустые улицы", desc: "Полгорода в отпусках: гостей −12%.", fx: { trafficPct: -12 } },
+  // только своё время года
+  { id: "flu", seasons: ["winter"], icon: "🤧", type: "bad", name: "Город простыл", desc: "Грипп: гостей −10%, берут чай и какао подешевле — чек −5%.", fx: { trafficPct: -10, checkPct: -5 } },
+  { id: "corporate", seasons: ["winter"], icon: "🎄", type: "good", name: "Новогодние корпоративы", desc: "Офисы заказывают кофе и десерты: еда +20%, чек +6%, но очередь злит — оценка −0,05.", fx: { pastryPct: 20, checkPct: 6, ratingAdd: -0.05 } },
+  { id: "icy", seasons: ["winter"], icon: "🧊", type: "bad", name: "Гололёд", desc: "Люди сидят по домам: гостей −14%.", fx: { trafficPct: -14 } },
+  { id: "heat", seasons: ["summer"], icon: "🥵", type: "mixed", name: "Жара +35°", desc: "Горячий кофе не берут: гостей −8%, десерты тают — еда −15%.", fx: { trafficPct: -8, pastryPct: -15 } },
+  { id: "nauryz", seasons: ["spring"], icon: "🌷", type: "good", name: "Гуляния в парках", desc: "Город на улице: гостей +10%, но шумно — оценка −0,05.", fx: { trafficPct: 10, ratingAdd: -0.05 } },
+  { id: "school_start", seasons: ["autumn"], icon: "📚", type: "mixed", name: "Родители после линейки", desc: "Гостей +8%, но торопятся: оценка −0,1.", fx: { trafficPct: 8, ratingAdd: -0.1 } },
+  { id: "rain_week", seasons: ["autumn", "spring"], icon: "☔", type: "bad", name: "Слякоть", desc: "Мокрые и хмурые: гостей −7%, оценка −0,05.", fx: { trafficPct: -7, ratingAdd: -0.05 } },
   { id: "gourmets", icon: "🍷", type: "good", name: "Гурманы", desc: "Готовы платить за вкус: чек +8%, если качество кофе от 75, иначе оценка −0,2.", fx: { checkPct: 8 }, needQ: 75, failFx: { ratingAdd: -0.2 } },
 ];
 

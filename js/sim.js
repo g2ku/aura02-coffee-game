@@ -24,7 +24,8 @@ function simulateDay(d, weather, opts = {}) {
   const priceGap = s.priceGap;
   const weekendPct = d >= 3 && isWeekend(d) ? (locFx().weekend || 0) + (brn ? branchFx("weekendPct") : 0) + (typeof waveFx === "function" ? waveFx("weekendPct", d) : 0) : 0;
   const demand = clamp(1 - 0.9 * priceGap + (s.quality - 60) / 120, 0.25, 1.4);
-  const seasonPct = d >= 3 ? seasonOf(d).traffic : 0;
+  const sMgmt = typeof seasonMgmt === "function" ? seasonMgmt(d, s) : null; // этап 39: зима/лето — как подготовился
+  const seasonPct = d >= 3 ? seasonOf(d).traffic + (sMgmt ? sMgmt.pct : 0) : 0;
   const rivalMul = typeof waveFx === "function" ? waveFx("rivalMul", d) : 1;
   const rivalEff = d >= 3 ? (brn ? ptExtraPct(brn, d, s.quality) : -Math.round(rivalPct(s, d) * rivalMul)) : 0; // у филиала — конкурент района, соседи, сезон
   const trafficEff = effectSum("traffic") + s.trafficPct + weekendPct + (d >= 3 && isWeekend(d) ? regFx("weekendPct") : 0) + seasonPct + rivalEff + (plan.traffic || 0);

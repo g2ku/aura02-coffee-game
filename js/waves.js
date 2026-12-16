@@ -63,21 +63,55 @@ function waveHubCard() {
     </div>`;
 }
 
+// ---------- Этап 39: сезонное управление (SEASON_MGMT в data.js) ----------
+// Возвращает { pct, rows }: pct — добавка к потоку гостей (минус за неподготовленность, летом плюс за полную подготовку)
+function seasonMgmt(d = (state.dayNum || 0) + 1, s = null) {
+  const cfg = typeof SEASON_MGMT !== "undefined" ? SEASON_MGMT[seasonId(d)] : null;
+  if (!cfg || d < 3) return null;
+  s = s || shopStats();
+  const rate = avgRating((state.ratings || []).slice(-7)) || 0;
+  const rows = cfg.checks.map((c) => {
+    let ok = true;
+    if (c.drinks) ok = c.drinks.filter((id) => isUnlocked("drink", id) && state.menu?.[id] !== false).length >= c.need;
+    if (c.quality) ok = (s.quality || 0) >= c.quality;
+    if (c.rating) ok = rate >= c.rating;
+    if (c.food) ok = typeof foodTier === "function" && foodTier() > 0;
+    if (c.terrace) ok = !!upLevel("terrace") && terraceOpen(d);
+    return { ...c, ok };
+  });
+  const done = rows.reduce((a, r) => a + (r.ok ? r.w : 0), 0);
+  const pct = Math.round(-cfg.miss * (1 - done) + (done >= 0.999 ? cfg.bonus || 0 : 0));
+  return { pct, rows, title: cfg.title, done };
+}
+function seasonMgmtCard() {
+  const m = seasonMgmt();
+  if (!m) return "";
+  const cls = m.pct < -10 ? "bad" : m.pct >= 0 ? "good" : "";
+  return `
+    <div class="panel wave-card ${cls}">
+      <div class="kv"><b>${SEASONS[seasonId((state.dayNum || 0) + 1)].icon} ${esc(m.title)}</b><span class="${m.pct < 0 ? "neg" : "pos"}">${m.pct > 0 ? "+" : ""}${m.pct}% гостей</span></div>
+      ${m.rows.map((r) => `<small class="${r.ok ? "pos" : "muted"}">${r.ok ? "✅" : "⬜"} ${esc(r.label)}</small>`).join("")}
+    </div>`;
+}
+
 // ---------- Этап 39: публика дня (GUEST_MIX в data.js) ----------
 const GUEST_MIX_FROM = 4;
-function guestMix(dayNum = (state.dayNum || 0) + 1) {
+// Публика своего времени года: у строки GUEST_MIX без seasons — круглый год
+const guestMixPool = (dayNum) => GUEST_MIX.filter((m) => !m.seasons || m.seasons.includes(seasonId(dayNum)));
+function guestMixRaw(dayNum) {
   if (typeof GUEST_MIX === "undefined" || !GUEST_MIX.length || dayNum < GUEST_MIX_FROM) return null;
   const h = strHash(`gm|${state.city || "almaty"}|${state.difficulty || "normal"}|${dayNum}`);
-  if (h % 100 >= GUEST_MIX_CHANCE) return null;
-  let idx = Math.floor(h / 100) % GUEST_MIX.length;
-  const prev = guestMixId(dayNum - 1);
-  if (prev && GUEST_MIX[idx].id === prev) idx = (idx + 1) % GUEST_MIX.length; // одна и та же публика два дня подряд — скучно
-  return GUEST_MIX[idx];
+  const pool = guestMixPool(dayNum);
+  if (h % 100 >= GUEST_MIX_CHANCE || !pool.length) return null;
+  return { pool, idx: Math.floor(h / 100) % pool.length };
 }
-function guestMixId(dayNum) {
-  if (typeof GUEST_MIX === "undefined" || dayNum < GUEST_MIX_FROM) return "";
-  const h = strHash(`gm|${state.city || "almaty"}|${state.difficulty || "normal"}|${dayNum}`);
-  return h % 100 < GUEST_MIX_CHANCE ? GUEST_MIX[Math.floor(h / 100) % GUEST_MIX.length].id : "";
+function guestMix(dayNum = (state.dayNum || 0) + 1) {
+  const r = guestMixRaw(dayNum);
+  if (!r) return null;
+  let idx = r.idx;
+  const p = guestMixRaw(dayNum - 1);
+  if (p && r.pool[idx].id === p.pool[p.idx].id) idx = (idx + 1) % r.pool.length; // одна и та же публика два дня подряд — скучно
+  return r.pool[idx];
 }
 // ctx.quality — для гостей, которым важно качество (needQ): не дотянул — вместо плюса минус (failFx)
 function mixFx(key, dayNum = (state.dayNum || 0) + 1, ctx = null) {
@@ -92,7 +126,7 @@ function mixHubCard() {
   const cls = m.type === "bad" ? "bad" : m.type === "good" ? "good" : "";
   return `
     <div class="panel wave-card ${cls}">
-      <div class="kv"><b>${m.icon} Завтра в зале: ${esc(m.name)}</b><span class="muted">1 день</span></div>
+      <div class="kv"><b>${m.icon} Завтра в зале: ${esc(m.name)}</b><span class="muted">${m.seasons && m.seasons.length === 1 ? `${SEASONS[m.seasons[0]].icon} ${SEASONS[m.seasons[0]].name.toLowerCase()}` : "1 день"}</span></div>
       <p>${esc(m.desc)}</p>
     </div>`;
 }

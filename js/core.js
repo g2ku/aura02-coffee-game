@@ -666,7 +666,7 @@ function isRecordDay(d) {
 
 // Общий множитель закупочных цен: персонаж, улучшения, сложность, город
 const inflation = () => 1 + Math.min(diff().inflationCap || 0, Math.floor(state.dayNum / CONFIG.monthDays) * (diff().inflation || 0)); // сложная: закупки дорожают каждый месяц
-const cupEcon = () => inflation() * (1 - bonus("economy") / 100) * (1 + (pFx("cupCostPct") + regFx("cupCostPct") + netFx("cupCostPct") + (typeof waveFx === "function" ? waveFx("cupCostPct") : 0)) / 100) * diff().costs * (curCity().cost || 1);
+const cupEcon = () => inflation() * (1 - bonus("economy") / 100) * (1 + (pFx("cupCostPct") + regFx("cupCostPct") + netFx("cupCostPct") + (typeof waveFx === "function" ? waveFx("cupCostPct") : 0) + (seasonOf((state.dayNum || 0) + 1).cupCostPct || 0)) / 100) * diff().costs * (curCity().cost || 1);
 // Себестоимость одной чашки по статьям (рецептура напитка × цены выбранных поставщиков)
 function itemParts(it) {
   const econ = cupEcon();
