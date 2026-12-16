@@ -40,6 +40,7 @@ function costLine(o) {
   if (o.monthly) parts.push(`${money(costMonth(o))}/мес`);
   if (o.perCup) parts.push(`${money(costCup(o))} за порцию`);
   if (o.footTraffic) parts.push(`трафик ~${o.footTraffic} чел/д`);
+  if (o.fx?.maxDaily) parts.push(`потолок ~${Math.round(o.fx.maxDaily * premMul(o, "maxDailyMul") * LOC_CAP.dayMul)} гостей/д`); // этап 42
   if (!parts.length) parts.push("бесплатно");
   return parts.join(" · ") + (d ? ` <span class="pos">(−${d}%)</span>` : "");
 }

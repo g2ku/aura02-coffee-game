@@ -31,10 +31,12 @@ function simulateDay(d, weather, opts = {}) {
   const trafficEff = effectSum("traffic") + s.trafficPct + weekendPct + (d >= 3 && isWeekend(d) ? regFx("weekendPct") : 0) + seasonPct + rivalEff + (plan.traffic || 0);
 
   let target;
+  const caps = locCaps(s); // этап 42: потолок локации
   const hype = !brn && OPEN_DECAY[d] ? openCupsFor(d) * OPEN_DECAY[d] : 0; // дни после открытия: гости расходятся постепенно
   if (d === 1) target = s.traffic * (1 + s.attract / 300 + s.promo / 150) * Math.min(demand, 1.1) * s.menuFactor * rand(0.92, 1.08);
-  else if (hype) target = hype * (1 + (weather.traffic / 100) * 0.4) * (plan.traffic ? 1 + plan.traffic / 100 : 1) * clamp(demand, 0.6, 1.1) * rand(0.95, 1.05);
-  else target = curPop() * s.menuFactor * (1 + trafficEff / 100) * (1 + weather.traffic / 100) * clamp(demand, 0.6, 1.15) * rand(0.9, 1.1);
+  else if (hype) target = hype * (1 + (weather.traffic / 100) * 0.4) * (plan.traffic ? 1 + plan.traffic / 100 : 1) * clamp(demand, 0.3, 1.1) * rand(0.95, 1.05);
+  // этап 42: сначала потолок места (бонусы потока его не пробьют), потом цена и качество — дорого для района значит меньше гостей
+  else target = Math.min(caps.day, curPop() * s.menuFactor * (1 + trafficEff / 100) * (1 + weather.traffic / 100) * rand(0.9, 1.1)) * clamp(demand, 0.25, 1.15);
   if (!hype) target *= diff().traffic;
   target = Math.max(0, Math.round(target));
 
@@ -74,6 +76,12 @@ function simulateDay(d, weather, opts = {}) {
     const x = n * ((i <= 3 ? mPct : 0) + (i >= 8 ? ePct : 0)) / 100;
     perHour[i] += Math.floor(x) + (Math.random() < x % 1 ? 1 : 0);
   });
+
+  // Этап 42: потолок локации — сверх него гости просто не помещаются (без злости и без штрафа к оценке)
+  let full = 0;
+  perHour.forEach((n, i) => { if (n > caps.hour) { full += n - caps.hour; perHour[i] = caps.hour; } });
+  let inDay = perHour.reduce((a, b) => a + b, 0);
+  while (inDay > caps.day) { const i = pickWeighted(hourIdx.filter((k) => perHour[k] > 0), (k) => perHour[k]); perHour[i]--; inDay--; full++; }
 
   let ratingAdj = 0, unexpected = 0, tips = d >= 3 ? regFx("dayTips") : 0;
   const unexpectedList = [];
@@ -206,7 +214,7 @@ function simulateDay(d, weather, opts = {}) {
   return {
     dayNum: d, weather, hours, totals: t, top, foodTop, clearanceSold, unexpected, unexpectedList, tips, tax, profit, rating, plan: plan.id,
     weekday: weekdayIdx(d), weekendPct, decision: null, decisionLines: [],
-    demand, quality: s.quality, capacity, effectsToday: state.effects.map((e) => ({ ...e })),
+    demand, quality: s.quality, capacity, full, caps, effectsToday: state.effects.map((e) => ({ ...e })),
     cashBefore: state.cash, cashAfter: state.cash + profit, at: state.at, use,
   };
 }
@@ -229,6 +237,10 @@ function startDay() {
   }
   day.reg = rollRegularVisit(dayNum, weather); // постоянный гость дня (js/guests.js)
   const gmix = typeof guestMix === "function" ? guestMix(dayNum) : null; // публика дня (этап 39)
+  if (day.full > 0) { // этап 42: упёрлись в потолок места
+    const hi = day.hours.reduce((m, h, i, arr) => (h.served > arr[m].served ? i : m), 0);
+    day.hours[hi].events.push(`🚪 Зал полон: ${day.full} ${plural(day.full, "гость прошёл", "гостя прошли", "гостей прошли")} мимо — больше ~${day.caps.day} в день это место не вмещает.`);
+  }
   if (gmix) { day.mix = gmix.id; day.hours[0].events.unshift(`${gmix.icon} Публика дня: ${gmix.name}. ${gmix.desc}`); }
   day.morningPick = state.morningPick?.day === dayNum ? state.morningPick : null;
   const s = shopStats();

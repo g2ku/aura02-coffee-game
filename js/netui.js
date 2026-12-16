@@ -118,7 +118,7 @@ function districtCard(id) {
     <div class="dhead"><h3>${d.icon} ${esc(d.name)}</h3><span class="muted">${esc(d.aud)}</span></div>
     <p class="muted">${esc(d.desc)}</p>
     <div class="dstats">
-      <div><small>Поток</small><b>до ~${Math.round(L.fx.maxDaily * BRANCH.share)}</b><span class="muted">гостей в день</span></div>
+      <div><small>Потолок</small><b>~${Math.round(L.fx.maxDaily * (d.premium?.traffic || 1) * LOC_CAP.dayMul)}</b><span class="muted">гостей в день максимум</span></div>
       <div><small>Аренда</small><b>${moneyTile(L.monthly)}</b><span class="muted">в месяц</span></div>
       <div><small>Чек</small><b>${tol >= 1.2 ? "высокий" : tol >= 1 ? "средний" : "скромный"}</b><span class="muted">${tol >= 1.2 ? "платят хорошо" : tol >= 1 ? "нормально" : "считают деньги"}</span></div>
       <div><small>Выходные</small><b class="${L.fx.weekend >= 0 ? "pos" : "neg"}">${L.fx.weekend > 0 ? "+" : ""}${L.fx.weekend}%</b><span class="muted">к гостям</span></div>

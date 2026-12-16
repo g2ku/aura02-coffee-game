@@ -370,6 +370,10 @@ const RECOMMENDED = {
   downgrade: [["promo", "nopromo"], ["furniture", "eco"], ["grinder", "basic"], ["machine", "used"], ["staff", "solo"], ["location", "sleep"]],
 };
 
+// Этап 42: потолок локации — сколько гостей вообще помещается и проходит мимо. Бонусы его не пробивают:
+// гостей сверх потолка дня или часа нет («зал полон, прошли мимо»), они не злятся и не бьют по оценке.
+// Потолок дня = maxDaily локации × dayMul (Арбат 220 → ~320 гостей, Орбита 110 → ~160), часа — доля потолка дня.
+const LOC_CAP = { dayMul: 1.45, hourShare: 0.17 };
 const BARISTA_CAPACITY = 35;      // чашек в час на одного бариста
 const BASE_PRICE_EXPECTATION = 1800; // «нормальная» цена при tolerance = 1
 const INVESTOR_OFFER = { amount: 3_000_000, share: 25 };
@@ -1416,7 +1420,7 @@ const DISTRICTS = [
     rival: { name: "Business Roast", pct: 12 }, fit: { takeaway: 12, cowork: 6 } },
   { id: "center", icon: "🏛️", name: "Арбат и Золотой квадрат", short: "Арбат", aud: "туристы и горожане", x: 168, y: 140, mx: 165, my: 175, base: "center",
     desc: "Пешеходный центр: огромный поток, дорогая аренда. Выходные — лучшие дни.",
-    rival: { name: "Старый город Кофе", pct: 15 }, fit: { dessert: 10, night: 8 }, premium: { upfront: 1.7, monthly: 1.15, traffic: 0.9 } },
+    rival: { name: "Старый город Кофе", pct: 15 }, fit: { dessert: 10, night: 8 }, premium: { upfront: 1.7, monthly: 1.15, traffic: 1.0 } },
   { id: "station", icon: "🚉", name: "Алматы-2", short: "Алматы-2", aud: "пассажиры и таксисты", x: 292, y: 150, mx: 277, my: 159,
     upfront: 2_800_000, monthly: 1_450_000, fx: { traffic: 110, maxDaily: 170, tolerance: 0.9, weekend: 0 },
     desc: "Привокзальная площадь: все спешат и берут кофе на бегу без выходных.",
@@ -1427,7 +1431,7 @@ const DISTRICTS = [
   { id: "mall", icon: "🛍️", name: "Mega Alma-Ata", short: "Mega", aud: "шопинг и семьи", x: 262, y: 218, mx: 282, my: 238,
     upfront: 4_000_000, monthly: 2_250_000, fx: { traffic: 100, maxDaily: 200, tolerance: 1.15, weekend: 30 },
     desc: "Выходные — аншлаг. Идут за покупками на Розыбакиева и берут десерт «для настроения».",
-    rival: { name: "Mall Coffee", pct: 13 }, fit: { dessert: 12, night: 6 }, premium: { upfront: 1.7, monthly: 1.9, traffic: 0.9 } },
+    rival: { name: "Mall Coffee", pct: 13 }, fit: { dessert: 12, night: 6 }, premium: { upfront: 1.7, monthly: 1.9, traffic: 1.1 } },
   { id: "embank", icon: "🌊", name: "Терренкур / Есентай", short: "Терренкур", aud: "прогулки, бегуны и свидания", x: 150, y: 246, mx: 166, my: 287,
     upfront: 3_000_000, monthly: 2_600_000, fx: { traffic: 90, maxDaily: 150, tolerance: 1.1, weekend: 45 },
     desc: "Прогулки вдоль реки: летом — толпы, зимой — тихо. В выходные поток вдвое больше.",

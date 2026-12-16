@@ -611,6 +611,12 @@ function shopStats() {
   };
 }
 
+// Этап 42: потолок локации (LOC_CAP в data.js): гостей в день и в час, больше не поместится ни с какими бонусами
+function locCaps(s = shopStats()) {
+  const day = Math.max(20, Math.round((s.maxDaily || 150) * LOC_CAP.dayMul));
+  return { day, hour: Math.max(5, Math.round(day * LOC_CAP.hourShare)) };
+}
+
 // ---------- Стиль ----------
 const themeOf = () => THEMES.find((t) => t.id === (state.theme || "classic")) || BEAN_THEMES.find((t) => t.id === state.theme) || THEMES[0];
 const styleAtmosphere = () => (themeOf().atmosphere || 0) + DECOR.reduce((s, d) => s + (state.decor?.[d.id] ? d.atmosphere : 0), 0);
